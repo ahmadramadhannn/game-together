@@ -13,8 +13,47 @@
   </head>
   <body>
     <div id="app">
-      <section id="landing" class="screen landing">
-        <div class="confetti-field" id="confetti-field" aria-hidden="true"></div>
+      <section id="splash" class="screen splash" aria-labelledby="splash-title">
+        <div class="splash-sun" aria-hidden="true"></div>
+        <svg class="splash-wheel" viewBox="0 0 240 240" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="120" cy="120" r="86" />
+            <circle cx="120" cy="120" r="8" />
+            <path d="M120 34v86M120 120l86-86M120 120h86M120 120l86 86M120 120v86M120 120l-86 86M120 120H34M120 120L34 34" />
+          </g>
+          <g fill="currentColor">
+            <circle cx="120" cy="34" r="7" /><circle cx="181" cy="59" r="7" /><circle cx="206" cy="120" r="7" />
+            <circle cx="181" cy="181" r="7" /><circle cx="120" cy="206" r="7" /><circle cx="59" cy="181" r="7" />
+            <circle cx="34" cy="120" r="7" /><circle cx="59" cy="59" r="7" />
+          </g>
+        </svg>
+        <header class="topbar splash-topbar">
+          <div class="brand">
+            <span class="brand-badge">🎡</span>
+            <span class="brand-word">together<em>land</em></span>
+          </div>
+          <div class="topbar-right">
+            <button class="icon-btn" id="splash-sound" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
+            <button class="icon-btn" id="splash-help" type="button" aria-label="How to play" title="How to play">?</button>
+          </div>
+        </header>
+        <main class="splash-main">
+          <div class="splash-card">
+            <div class="splash-sticker">A tiny shared theme park</div>
+            <h1 id="splash-title">Wander in.<br /><span class="squiggle">Find your</span> <span class="accent">happy</span> place.</h1>
+            <p class="splash-lede">Design a little you, then explore a living carnival of rides, snacks and friendly faces. Everyone you meet is a real visitor — just like you.</p>
+            <div class="splash-ticket" aria-label="What's inside">
+              <span>🎢 Rides</span><span>👋 Live friends</span><span>🍿 Snacks</span><span>🎠 Carousel</span>
+            </div>
+            <button class="primary-btn splash-cta" id="splash-cta" type="button"><span>Enter the park</span><span class="btn-arrow">→</span></button>
+            <button class="ghost-btn splash-edit" id="splash-edit" type="button" hidden>Change my look</button>
+            <p class="splash-note" id="splash-note">No downloads. No sign-up. Just a park.</p>
+          </div>
+        </main>
+        <footer class="splash-foot">WASD / arrows to walk · Enter to chat · 1–5 emotes</footer>
+      </section>
+
+      <section id="landing" class="screen landing" hidden>
         <header class="topbar">
           <a class="brand" href="#" aria-label="Togetherland home">
             <span class="brand-badge">🎡</span>
@@ -27,11 +66,11 @@
           </div>
         </header>
         <main class="landing-main">
-          <section class="hero" aria-labelledby="hero-title">
-            <div class="hero-copy">
-              <div class="eyebrow"><span class="eyebrow-dot"></span> A tiny shared theme park</div>
-              <h1 id="hero-title">Wander in.<br /><span class="squiggle">Find your</span> <span class="accent">happy</span> place.</h1>
-              <p class="lede">Design a little you, then explore a living carnival of rides, snacks and friendly faces. Everyone you meet is a real visitor — just like you.</p>
+          <section class="hero lobby-hero" aria-labelledby="lobby-title">
+            <div class="lobby-intro">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> Your visitor pass</div>
+              <h1 class="lobby-title" id="lobby-title">Who's <span class="accent">stepping in?</span></h1>
+              <p class="lobby-lede">Make a little you. The park is already humming.</p>
             </div>
             <div class="preview-wrap">
               <div class="preview-card">
@@ -43,14 +82,12 @@
               <div class="float-balloon balloon-b" aria-hidden="true"></div>
               <div class="float-balloon balloon-c" aria-hidden="true"></div>
             </div>
-            <div class="chips" aria-label="Park highlights">
-              <span class="chip">🎢 Coaster runs</span><span class="chip">🎠 Carousel</span><span class="chip">🍿 Snack lane</span><span class="chip">👋 Meet friends</span>
-            </div>
+            <p class="lobby-note"><strong>Saved on this device</strong> — your visitor will be right here next time.</p>
           </section>
           <aside class="creator" aria-label="Character creator">
             <div class="creator-head">
               <div>
-                <p class="creator-kicker">Your visitor pass</p>
+                <p class="creator-kicker">Visitor details</p>
                 <h2>Make yourself</h2>
               </div>
               <button class="mini-btn" id="randomize" type="button" title="Randomize character">🎲 Surprise me</button>
@@ -94,8 +131,8 @@
           </aside>
         </main>
         <footer class="landing-foot">
-          <span>Built with Phaser, confetti and a little bit of magic</span>
-          <span>WASD / arrows to walk · Enter to chat · 1–4 emotes</span>
+          <span>Made with Phaser, confetti and a little bit of magic</span>
+          <span>WASD / arrows to walk · Enter to chat · 1–5 emotes</span>
         </footer>
       </section>
 
@@ -116,7 +153,7 @@
           </div>
           <div class="minimap-wrap"><canvas id="minimap" class="minimap" width="180" height="144"></canvas><span class="minimap-label">PARK MAP</span></div>
           <div class="online-badge" id="online-badge"><span class="status-dot"></span><span id="online-label">Solo</span></div>
-          <div class="hud-controls-hint" id="controls-hint">WASD move · Enter chat · 1–4 emote</div>
+          <div class="hud-controls-hint" id="controls-hint">WASD move · Enter chat · 1–5 emote</div>
           <div class="joystick" id="joystick" aria-hidden="true"><div class="joystick-knob" id="joystick-knob"></div></div>
           <div class="hud-emotes" id="emotes">
             <button type="button" data-emote="wave" title="Wave (1)">👋</button>

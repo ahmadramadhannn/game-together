@@ -1516,7 +1516,7 @@ kbd {
   .landing { padding: 14px 14px 16px; }
   .topbar { align-items: flex-start; }
   .topbar-right { gap: 6px; }
-  .park-status { padding: 8px 11px; font-size: 11px; max-width: 160px; }
+  .park-status { padding: 8px 11px; font-size: 11px; max-width: 210px; }
   .park-status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .icon-btn { width: 38px; height: 38px; border-radius: 12px; font-size: 15px; }
   .brand-badge { width: 40px; height: 40px; font-size: 20px; border-radius: 14px; }
@@ -1570,4 +1570,252 @@ kbd {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ---------------------------------------------------------- */
+/* Splash & lobby                                             */
+/* ---------------------------------------------------------- */
+
+.splash {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 22px clamp(18px, 4vw, 56px) 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255, 200, 87, 0.38), transparent 32%),
+    radial-gradient(circle at 92% 78%, rgba(95, 211, 173, 0.26), transparent 30%),
+    linear-gradient(180deg, #fff9ec 0%, #ffedcd 100%);
+  animation: screen-in 0.6s ease both;
+}
+
+.splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(52, 38, 63, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.35;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 70%, transparent 100%);
+}
+
+.splash-sun {
+  position: absolute;
+  top: -160px;
+  right: -90px;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #ffe7a3, #ffc857 65%, #f5ae38);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.splash-wheel {
+  position: absolute;
+  top: 50%;
+  right: 2vw;
+  width: clamp(240px, 24vw, 420px);
+  height: auto;
+  color: #5b4568;
+  opacity: 0.13;
+  transform: translateY(-46%) rotate(-4deg);
+  pointer-events: none;
+}
+
+.splash-topbar { z-index: 2; }
+
+.splash-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vh, 44px) 0;
+}
+
+.splash-card {
+  position: relative;
+  width: min(620px, 100%);
+  padding: clamp(30px, 4.2vw, 48px) clamp(22px, 4vw, 52px) clamp(26px, 3.4vw, 38px);
+  text-align: center;
+  background: rgba(255, 252, 244, 0.94);
+  border: 2px solid rgba(52, 38, 63, 0.9);
+  border-radius: 34px;
+  box-shadow: 0 12px 0 rgba(52, 38, 63, 0.9), 0 30px 70px -20px rgba(52, 38, 63, 0.4);
+  animation: fade-up 0.7s 0.06s ease both;
+}
+
+.splash-sticker {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  padding: 7px 15px;
+  border: 1.5px solid rgba(52, 38, 63, 0.88);
+  border-radius: 10px;
+  background: var(--sun);
+  box-shadow: 0 3px 0 rgba(52, 38, 63, 0.8);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #4a3524;
+}
+
+.splash h1 {
+  margin: 22px 0 0;
+  font-size: clamp(46px, 5.4vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.055em;
+}
+
+.splash-lede {
+  max-width: 440px;
+  margin: 25px auto 0;
+  color: var(--ink-2);
+  font-size: clamp(15px, 1.3vw, 17px);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.splash-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 22px 0 24px;
+}
+
+.splash-ticket span {
+  padding: 7px 12px;
+  border: 1.5px dashed rgba(52, 38, 63, 0.26);
+  border-radius: 10px;
+  background: #fff6e6;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.splash-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(320px, 100%);
+  margin: 0 auto;
+  font-size: 18px;
+  padding: 15px 22px;
+}
+
+.splash-edit {
+  display: block;
+  margin: 11px auto 0;
+  font-size: 12.5px;
+}
+
+.splash-note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.splash-foot {
+  position: relative;
+  z-index: 1;
+  padding-top: 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.lobby-intro {
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.lobby-hero .eyebrow { animation: none; }
+
+.lobby-title {
+  margin: 14px 0 0;
+  font-size: clamp(38px, 4.2vw, 58px);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  animation: none;
+}
+
+.lobby-lede {
+  max-width: 390px;
+  margin: 12px auto 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.lobby-hero .preview-wrap { margin-top: 22px; }
+
+.lobby-note {
+  max-width: 380px;
+  margin: 16px auto 0;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.lobby-note strong { color: var(--ink); }
+
+@media (max-width: 1180px) {
+  .lobby-hero { align-items: center; }
+  .lobby-intro { max-width: 470px; }
+}
+
+@media (max-width: 760px) {
+  .splash { padding: 14px 14px 16px; }
+  .splash-main { padding: 22px 0 14px; }
+  .splash-card {
+    padding: 30px 20px 24px;
+    border-radius: 27px;
+    box-shadow: 0 9px 0 rgba(52, 38, 63, 0.9), 0 22px 40px -18px rgba(52, 38, 63, 0.4);
+  }
+  .splash-wheel { display: none; }
+  .splash-sun { width: 300px; height: 300px; top: -120px; right: -80px; }
+  .splash h1 { margin-top: 20px; font-size: clamp(37px, 10.5vw, 48px); }
+  .splash-lede { margin-top: 14px; font-size: 14px; line-height: 1.55; }
+  .splash-ticket { margin: 16px 0 18px; gap: 5px; }
+  .splash-ticket span { padding: 6px 9px; font-size: 10.5px; }
+  .splash-cta { font-size: 17px; padding: 14px 18px; }
+  .splash-note { margin-top: 13px; font-size: 10.5px; }
+  .splash-foot { font-size: 10px; }
+  .splash-topbar { align-items: center; }
+  .lobby-title { font-size: clamp(34px, 9.5vw, 44px); }
+  .lobby-lede { font-size: 13.5px; }
+  .lobby-hero .preview-wrap { width: min(100%, 300px); }
+  .lobby-note { margin-top: 12px; }
+  .splash-lede { margin-top: 20px; }
+}
+
+@media (max-width: 480px) {
+  .lobby-hero .preview-wrap { width: min(100%, 238px); }
+  .lobby-intro { max-width: 100%; }
+  .lobby-note { font-size: 11px; }
+}
+
+@media (max-height: 660px) and (max-width: 760px) {
+  .splash-sticker { top: -13px; }
+  .splash-card { padding-top: 26px; }
+  .splash h1 { font-size: clamp(32px, 9vw, 40px); }
+  .splash-ticket { display: none; }
+  .splash-main { padding-top: 14px; }
 }

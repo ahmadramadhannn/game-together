@@ -1,6 +1,7 @@
 import './style.css';
 import { createPark, type ParkHandle } from './game/park';
 import { parkAudio } from './game/audio';
+import { loadProfile } from './data/profile';
 import { Creator } from './ui/creator';
 import { ParkHud } from './ui/hud';
 import { closeModal, isModalOpen, openModal, wireModal } from './ui/modal';
@@ -21,11 +22,13 @@ function readSound(): boolean {
 let soundOn = readSound();
 
 function paintSoundButton(): void {
-  const btn = document.getElementById('sound-toggle');
-  if (!btn) return;
-  btn.textContent = soundOn ? '🔊' : '🔇';
-  btn.setAttribute('aria-pressed', String(soundOn));
-  btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
+  for (const id of ['sound-toggle', 'splash-sound']) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    btn.textContent = soundOn ? '🔊' : '🔇';
+    btn.setAttribute('aria-pressed', String(soundOn));
+    btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
+  }
 }
 
 function saveSound(): void {
@@ -48,9 +51,11 @@ function toggleSound(): boolean {
 
 function wireSound(): void {
   paintSoundButton();
-  document.getElementById('sound-toggle')?.addEventListener('click', () => {
-    toggleSound();
-  });
+  for (const id of ['sound-toggle', 'splash-sound']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      toggleSound();
+    });
+  }
 }
 
 const HELP_BODY = `
@@ -58,7 +63,7 @@ const HELP_BODY = `
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
-    <li><kbd>1</kbd>–<kbd>4</kbd> to wave, send love, dance or laugh</li>
+    <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
   </ul>
   <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
@@ -66,9 +71,11 @@ const HELP_BODY = `
 `;
 
 function wireHelp(): void {
-  document.getElementById('help-button')?.addEventListener('click', () => {
-    openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Let me in', primary: true }] });
-  });
+  for (const id of ['help-button', 'splash-help']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Let me in', primary: true }] });
+    });
+  }
 }
 
 async function refreshParkStatus(): Promise<void> {
@@ -95,15 +102,18 @@ const creator = new Creator({
     void enterPark(payload);
   },
 });
+const savedProfile = loadProfile();
 
 let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
 let booting = false;
 
 function showGameScreen(): void {
+  const splash = document.getElementById('splash');
   const landing = document.getElementById('landing');
   const game = document.getElementById('game-screen');
   const loading = document.getElementById('loading-screen');
+  if (splash) splash.hidden = true;
   if (landing) landing.hidden = true;
   if (game) game.hidden = false;
   if (loading) loading.hidden = false;
@@ -111,13 +121,54 @@ function showGameScreen(): void {
 }
 
 function showLanding(): void {
+  const splash = document.getElementById('splash');
   const landing = document.getElementById('landing');
   const game = document.getElementById('game-screen');
   const loading = document.getElementById('loading-screen');
+  if (splash) splash.hidden = true;
   if (landing) landing.hidden = false;
   if (game) game.hidden = true;
   if (loading) loading.hidden = true;
   document.body.classList.remove('is-playing', 'game-ready');
+  window.scrollTo({ top: 0 });
+}
+
+function showLobby(): void {
+  const splash = document.getElementById('splash');
+  if (splash) splash.hidden = true;
+  showLanding();
+}
+
+function paintSplash(): void {
+  const cta = document.getElementById('splash-cta');
+  const note = document.getElementById('splash-note');
+  const edit = document.getElementById('splash-edit');
+  if (!cta || !note || !edit) return;
+  const name = savedProfile?.name.trim();
+  const label = document.createElement('span');
+  const arrow = document.createElement('span');
+  arrow.className = 'btn-arrow';
+  arrow.textContent = '→';
+  if (name) {
+    label.textContent = 'Continue as ' + name;
+    note.textContent = 'Welcome back. Your name and look are saved on this device.';
+    edit.hidden = false;
+  } else {
+    label.textContent = 'Enter the park';
+    note.textContent = 'No downloads. No sign-up. Just a park.';
+    edit.hidden = true;
+  }
+  cta.replaceChildren(label, arrow);
+}
+
+function startFromSplash(): void {
+  if (document.body.classList.contains('is-playing') || handle || booting) return;
+  const name = savedProfile?.name.trim();
+  if (savedProfile && name) {
+    void enterPark({ name, look: savedProfile.look, mode: 'online' });
+    return;
+  }
+  showLobby();
 }
 
 function waitForFonts(): Promise<void> {
@@ -228,8 +279,11 @@ function leavePark(): void {
 }
 
 creator.mount();
+paintSplash();
 wireSound();
 wireHelp();
+document.getElementById('splash-cta')?.addEventListener('click', startFromSplash);
+document.getElementById('splash-edit')?.addEventListener('click', showLobby);
 void refreshParkStatus();
 window.setInterval(refreshParkStatus, 20000);
 
@@ -238,5 +292,9 @@ window.addEventListener('keydown', (event) => {
   if (isModalOpen()) return;
   if (event.key === 'Escape') {
     (document.activeElement as HTMLElement | null)?.blur();
+  }
+  if (event.key === 'Enter' && !document.getElementById('splash')?.hidden) {
+    event.preventDefault();
+    startFromSplash();
   }
 });

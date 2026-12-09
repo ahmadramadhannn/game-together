@@ -8,7 +8,9 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 
 ## Highlights
 
+- **Splash, then the lobby** — a one-card hello, then straight into making your visitor. No marketing page in the way.
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
+- **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the splash offers *Continue as …* and drops you straight into the park (the cookie survives port changes, the same way the park does).
 - **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
 - **Shared multiplayer** — visitors see each other move, chat in-world and send emotes in real time. The server owns the park's wanderers, so everyone meets the same cast.
 - **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
@@ -81,6 +83,7 @@ server/
 src/
   data/
     customization.ts  Palettes, hair/hat/outfit catalogues, look validation
+    profile.ts        Visitor pass: localStorage + cookie persistence
   game/
     audio.ts          Procedural waltz + chimes
     character-view.ts Sprites, tags, speech bubbles, emotes
@@ -94,10 +97,10 @@ src/
     protocol.ts       Shared message types and sanitizers
     staff.ts          The park's eight resident wanderers (client + server)
   ui/
-    creator.ts        Name + character creator
+    creator.ts        Lobby character creator
     hud.ts            In-park HUD, chat, minimap, touch joystick
     modal.ts          Small dialog helper
-  main.ts             App bootstrap and screen transitions
+  main.ts             App bootstrap: splash → lobby → park
 index.html, src/style.css
 ```
 
@@ -109,7 +112,8 @@ index.html, src/style.css
 - [x] Multiplayer server with shared NPCs, chat and emotes
 - [x] Solo fallback, minimap, procedural soundtrack and touch controls
 - [ ] Postcards, park events and more rides
-- [ ] Persistent visitor profiles and friend lists
+- [x] Persistent visitor profile (name + look)
+- [ ] Friend lists and visiting a friend's park
 
 ## License
 

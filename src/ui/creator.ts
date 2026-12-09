@@ -17,9 +17,7 @@ import {
   type Palette,
 } from '../data/customization';
 import { animatePortrait, paintThumbnail, type PortraitHandle } from '../game/painter';
-
-const STORAGE_LOOK = 'togetherland.look';
-const STORAGE_NAME = 'togetherland.name';
+import { loadProfile, saveProfile } from '../data/profile';
 
 export interface CreatorEvents {
   onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo' }) => void;
@@ -40,8 +38,9 @@ export class Creator {
 
   constructor(events: CreatorEvents = {}) {
     this.events = events;
-    this.look = this.loadLook();
-    this.name = this.loadName();
+    const saved = loadProfile();
+    this.look = saved?.look ?? { ...DEFAULT_LOOK };
+    this.name = saved?.name ?? '';
     this.root = document.querySelector('.creator') ?? document.body;
     this.previewName = document.getElementById('preview-name')!;
     this.nameInput = document.getElementById('name-input') as HTMLInputElement;
@@ -91,31 +90,8 @@ export class Creator {
     return this.name.trim();
   }
 
-  private loadLook(): Look {
-    try {
-      const raw = localStorage.getItem(STORAGE_LOOK);
-      if (raw) return normalizeLook(JSON.parse(raw));
-    } catch {
-      /* ignore a broken saved look */
-    }
-    return { ...DEFAULT_LOOK };
-  }
-
-  private loadName(): string {
-    try {
-      return localStorage.getItem(STORAGE_NAME) ?? '';
-    } catch {
-      return '';
-    }
-  }
-
   private save(): void {
-    try {
-      localStorage.setItem(STORAGE_LOOK, JSON.stringify(this.look));
-      localStorage.setItem(STORAGE_NAME, this.name);
-    } catch {
-      /* storage can be full or blocked; the park still works */
-    }
+    saveProfile(this.name, this.look);
   }
 
   private refreshName(): void {
