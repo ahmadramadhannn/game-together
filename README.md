@@ -56,7 +56,7 @@ npm start
 | `Space` | Hop |
 | `Enter` or `/` | Open chat |
 | `Esc` | Close chat or a dialog |
-| `1` – `4` | Wave, heart, dance, laugh |
+| `1` – `5` | Wave, heart, dance, laugh, twinkle-hop |
 | Touch joystick | Walk (appears on touch screens) |
 
 ## How the park works

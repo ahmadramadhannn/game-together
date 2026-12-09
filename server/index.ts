@@ -302,7 +302,10 @@ http.on('upgrade', (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 
+wss.on('error', (error) => console.warn('park socket error:', error.message));
+
 wss.on('connection', (socket: WebSocket) => {
+  socket.on('error', () => undefined);
   let guest: Guest | null = null;
   let joined = false;
   let tokens = 40;

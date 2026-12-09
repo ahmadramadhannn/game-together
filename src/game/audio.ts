@@ -43,10 +43,10 @@ class ParkAudio {
       if (!Ctor) return;
       this.ctx = new Ctor();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.enabled ? 0.85 : 0;
+      this.master.gain.value = this.enabled ? 0.9 : 0;
       this.master.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.32;
+      this.musicGain.gain.value = 0.5;
       this.musicGain.connect(this.master);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -61,7 +61,7 @@ class ParkAudio {
       if (this.master && this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     } else {
       this.unlock();
-      if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.85, this.ctx.currentTime, 0.08);
+      if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.08);
       if (this.playing) this.startScheduler();
     }
   }
@@ -120,15 +120,15 @@ class ParkAudio {
     const beat = step % 3;
 
     if (beat === 0) {
-      this.note(BASS[bar], at, 1.35, 'triangle', 0.045, music);
+      this.note(BASS[bar], at, 1.35, 'triangle', 0.055, music);
       const chord = CHORDS[bar];
-      chord.forEach((freq, i) => this.note(freq, at + i * 0.025, 1.5, 'sine', 0.018, music));
+      chord.forEach((freq, i) => this.note(freq, at + i * 0.025, 1.5, 'sine', 0.022, music));
     }
 
     const melody = MELODY[step];
     if (melody > 0) {
-      this.note(melody, at, 0.48, 'triangle', 0.028, music);
-      this.note(melody * 2, at + 0.01, 0.3, 'sine', 0.008, music);
+      this.note(melody, at, 0.48, 'triangle', 0.038, music);
+      this.note(melody * 2, at + 0.01, 0.3, 'sine', 0.012, music);
     }
 
     if (beat === 2 && bar % 2 === 0) {
@@ -157,3 +157,10 @@ class ParkAudio {
 }
 
 export const parkAudio = new ParkAudio();
+
+// Browsers park audio contexts while a tab is hidden; wake the park back up.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) parkAudio.unlock();
+  });
+}
