@@ -7,7 +7,7 @@ export interface PaletteColor {
   shade: string;
 }
 
-type Palette = PaletteColor[];
+export type Palette = PaletteColor[];
 
 function palette(entries: [string, string, string][]): Palette {
   return entries.map(([name, hex, shade], id) => ({ id, name, hex, shade }));

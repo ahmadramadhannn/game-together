@@ -321,6 +321,8 @@ h1 {
   animation: fade-up 0.9s 0.24s ease both;
 }
 
+.preview-card.is-popping { animation: card-pop 0.45s var(--ease-pop); }
+
 .preview-card {
   position: relative;
   border-radius: var(--radius-xl);
@@ -1419,6 +1421,7 @@ kbd {
 /* ---------------------------------------------------------- */
 
 @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-pop { 0% { transform: scale(1); } 40% { transform: scale(1.03) rotate(-0.5deg); } 100% { transform: scale(1); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pane-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }

@@ -210,11 +210,11 @@ function drawFrontHair(ctx: Ctx, style: string, col: Colors, view: View, yaw: nu
     ctx.beginPath();
     ctx.ellipse(cx, y - 0.6, 10, 9.7, 0, Math.PI * 1.02, Math.PI * 1.98);
     if (view === 'front') {
-      ctx.quadraticCurveTo(cx + 8.4, y + 0.6, cx + 7.2, y - 1.2);
-      ctx.quadraticCurveTo(cx + 5.6, y + 1.8, cx + 3.2, y - 0.8);
-      ctx.quadraticCurveTo(cx + 1.4, y + 2.2, cx - 1, y - 0.8);
-      ctx.quadraticCurveTo(cx - 3.2, y + 2.2, cx - 5.4, y - 0.6);
-      ctx.quadraticCurveTo(cx - 7.4, y + 1.6, cx - 9.4, y - 1.4);
+      ctx.quadraticCurveTo(cx + 8.4, y - 1.4, cx + 7.2, y - 3);
+      ctx.quadraticCurveTo(cx + 5.6, y - 0.2, cx + 3.2, y - 2.8);
+      ctx.quadraticCurveTo(cx + 1.4, y + 0.2, cx - 1, y - 2.8);
+      ctx.quadraticCurveTo(cx - 3.2, y + 0.2, cx - 5.4, y - 2.6);
+      ctx.quadraticCurveTo(cx - 7.4, y - 0.4, cx - 9.4, y - 3.4);
     } else {
       ctx.lineTo(cx - 9.8, y - 1.2);
       ctx.lineTo(cx + 9.8, y - 1.2);
@@ -273,8 +273,8 @@ function drawFrontHair(ctx: Ctx, style: string, col: Colors, view: View, yaw: nu
     fillAt(ctx, col.hair, () => {
       ctx.beginPath();
       ctx.moveTo(cx + 6, y - 6.4);
-      ctx.quadraticCurveTo(cx + 8.6, y - 1.4, cx + 6.4, y + 3.4);
-      ctx.quadraticCurveTo(cx + 6.8, y - 2.4, cx + 4.2, y - 5.4);
+      ctx.quadraticCurveTo(cx + 8.6, y - 2, cx + 6.4, y + 1.6);
+      ctx.quadraticCurveTo(cx + 6.8, y - 2.6, cx + 4.2, y - 5.4);
       ctx.closePath();
     });
   }
@@ -291,28 +291,25 @@ function drawHat(ctx: Ctx, id: string, col: Colors, view: View, walk: number): v
   const flap = Math.sin(walk * Math.PI * 2);
 
   switch (id) {
-    case 'cap':
+    case 'cap': {
+      const cy = y - 2.4;
       fillAt(ctx, col.hat, () => {
-        ctx.beginPath();
-        ctx.ellipse(cx, y - 1.4, 10.4, 9.6, 0, Math.PI, Math.PI * 2);
+        ctx.ellipse(cx, cy - 1.2, 9.8, 7, 0, Math.PI, Math.PI * 2);
         ctx.closePath();
       });
       if (!back) {
         fillAt(ctx, col.hat, () => {
-          ctx.beginPath();
-          ctx.ellipse(cx + (view === 'side' ? 2.4 : 0), y - 0.2, 11, 4.2, 0, 0, Math.PI);
-          ctx.fill();
+          ctx.ellipse(cx + (view === 'side' ? 1.8 : 0), cy, 10.2, 2.6, 0, 0, Math.PI);
         });
         fillAt(ctx, col.hatShade, () => {
-          ctx.beginPath();
-          ctx.ellipse(cx + (view === 'side' ? 2.4 : 0), y + 0.2, 11, 2, 0, 0, Math.PI);
-          ctx.fill();
+          ctx.ellipse(cx + (view === 'side' ? 1.8 : 0), cy + 0.3, 9.7, 1.1, 0, 0, Math.PI);
         });
       }
-      fillAt(ctx, col.hatShade, () => rr(ctx, cx - 2.2, y - 9.8, 4.4, 2.2, 1));
-      fillAt(ctx, rgba(col.hatLight, 0.75), () => ellipse(ctx, cx - 3.6, y - 6.2, 3.4, 1.6, -0.5));
-      if (front) fillAt(ctx, col.hatLight, () => rr(ctx, cx + 1.6, y - 3.6, 3, 2.6, 0.6));
+      fillAt(ctx, col.hatShade, () => rr(ctx, cx - 2, cy - 6.4, 4, 1.9, 1));
+      fillAt(ctx, rgba(col.hatLight, 0.75), () => ellipse(ctx, cx - 3.4, cy - 4, 3.2, 1.5, -0.5));
+      if (front) fillAt(ctx, col.hatLight, () => rr(ctx, cx + 1.4, cy - 2.6, 2.8, 2.2, 0.6));
       break;
+    }
     case 'beanie':
       fillAt(ctx, col.hat, () => {
         ctx.beginPath();
@@ -941,11 +938,11 @@ export function paintThumbnail(canvas: HTMLCanvasElement, look: Look, dir: Dir =
   const h = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const s = (w / SPRITE_W) * 0.9;
+  const s = Math.min(w / (SPRITE_W + 8), h / (SPRITE_H + 6));
   ctx.save();
-  ctx.translate(w / 2, h * 0.95);
+  ctx.translate(w / 2, h * 0.97);
   ctx.scale(s, s);
-  ctx.translate(-22, -61);
+  ctx.translate(-22, -60.5);
   paintCharacter(ctx, look, dir, {});
   ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -963,14 +960,122 @@ export function paintAvatar(canvas: HTMLCanvasElement, look: Look, dir: Dir = 'd
   grad.addColorStop(1, '#ffc9c0');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  const s = (w / 30) * 1.5;
+  const s = (h / SPRITE_H) * 0.88;
   ctx.save();
-  ctx.translate(w / 2, h / 2 + 12 * (w / 30));
+  ctx.translate(w / 2, h * 0.88);
   ctx.scale(s, s);
-  ctx.translate(-22, -31);
+  ctx.translate(-22, -60.5);
   paintCharacter(ctx, look, dir, {});
   ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+export interface PortraitHandle {
+  stop(): void;
+  repaint(): void;
+}
+
+/**
+ * Draws the big creator portrait: a soft park backdrop, a bobbing character,
+ * blinking and the occasional wave so the preview feels alive.
+ */
+export function animatePortrait(canvas: HTMLCanvasElement, getLook: () => Look): PortraitHandle {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { stop() {}, repaint() {} };
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let raf = 0;
+  let start = performance.now();
+  let stopped = false;
+
+  const draw = (now: number) => {
+    const t = reduced ? 0 : (now - start) / 1000;
+    const look = getLook();
+    const w = canvas.width;
+    const h = canvas.height;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#ffe8bd');
+    grad.addColorStop(0.55, '#ffd3c0');
+    grad.addColorStop(1, '#ffc0c6');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft sun rings behind the visitor.
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#fff6df';
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      ctx.arc(w / 2, h * 0.46, w * (0.28 + i * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Park ground with a lazy checker pattern.
+    const groundY = h * 0.78;
+    ctx.fillStyle = '#9ad9b4';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, groundY + h * 0.12, w * 0.85, h * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const scale = (h / SPRITE_H) * 0.74;
+    const bob = Math.sin(t * 1.6) * 1.1;
+    const blink = Math.sin(t * 0.9) > 0.985;
+    const happy = Math.sin(t * 0.55) > 0.4;
+
+    // Park sparkles drifting up behind the visitor.
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    for (let i = 0; i < 5; i += 1) {
+      const phase = (t * 0.16 + i * 0.21) % 1;
+      const x = w * (0.12 + ((i * 0.19 + 0.06) % 0.78));
+      const y = h * (0.74 - phase * 0.55);
+      const r = w * 0.008 + Math.sin(phase * Math.PI) * w * 0.006;
+      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.7;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(w / 2, h * 0.855 + bob * 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-22, -60.5);
+    paintCharacter(ctx, look, 'down', {
+      turn: reduced ? 0 : Math.sin(t * 1.1) * 0.1,
+      blink,
+      happy
+    });
+    ctx.restore();
+
+    // Ground shadow, drawn under the feet.
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#34263f';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h * 0.872, w * 0.16, h * 0.026, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (!stopped) raf = requestAnimationFrame(draw);
+  };
+
+  raf = requestAnimationFrame(draw);
+
+  return {
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    },
+    repaint() {
+      start = performance.now();
+    },
+  };
 }
 
 export { colorsFor };
