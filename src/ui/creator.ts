@@ -159,8 +159,8 @@ export class Creator {
         btn.appendChild(empty);
       } else {
         const canvas = document.createElement('canvas');
-        canvas.width = 104;
-        canvas.height = 104;
+        canvas.width = 192;
+        canvas.height = 192;
         const label = document.createElement('span');
         label.textContent = item.label;
         btn.append(canvas, label);
