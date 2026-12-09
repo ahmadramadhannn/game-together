@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#fff3dc" />
+    <meta name="description" content="Togetherland is a cozy little multiplayer theme park. Make a character, step through the gates and wander with friends." />
+    <title>Togetherland — a tiny theme park for everyone</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23ff6b6b%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-size=%2736%27 text-anchor=%27middle%27%3E%F0%9F%8E%A1%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="landing" class="screen landing">
+        <div class="confetti-field" id="confetti-field" aria-hidden="true"></div>
+        <header class="topbar">
+          <a class="brand" href="#" aria-label="Togetherland home">
+            <span class="brand-badge">🎡</span>
+            <span class="brand-word">together<em>land</em></span>
+          </a>
+          <div class="topbar-right">
+            <span class="park-status" id="park-status"><span class="status-dot"></span><span id="park-status-text">Checking the gates…</span></span>
+            <button class="icon-btn" id="sound-toggle" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
+            <button class="icon-btn" id="help-button" type="button" aria-label="How to play" title="How to play">?</button>
+          </div>
+        </header>
+        <main class="landing-main">
+          <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> A tiny shared theme park</div>
+              <h1 id="hero-title">Wander in.<br /><span class="squiggle">Find your</span> <span class="accent">happy</span> place.</h1>
+              <p class="lede">Design a little you, then explore a living carnival of rides, snacks and friendly faces. Everyone you meet is a real visitor — just like you.</p>
+            </div>
+            <div class="preview-wrap">
+              <div class="preview-card">
+                <canvas id="preview" width="480" height="600" aria-label="Your character preview"></canvas>
+                <div class="preview-plaque"><span id="preview-name">New friend</span><span>visitor</span></div>
+                <div class="preview-sticker">✦ looking good</div>
+              </div>
+              <div class="float-balloon balloon-a" aria-hidden="true"></div>
+              <div class="float-balloon balloon-b" aria-hidden="true"></div>
+              <div class="float-balloon balloon-c" aria-hidden="true"></div>
+            </div>
+            <div class="chips" aria-label="Park highlights">
+              <span class="chip">🎢 Coaster runs</span><span class="chip">🎠 Carousel</span><span class="chip">🍿 Snack lane</span><span class="chip">👋 Meet friends</span>
+            </div>
+          </section>
+          <aside class="creator" aria-label="Character creator">
+            <div class="creator-head">
+              <div>
+                <p class="creator-kicker">Your visitor pass</p>
+                <h2>Make yourself</h2>
+              </div>
+              <button class="mini-btn" id="randomize" type="button" title="Randomize character">🎲 Surprise me</button>
+            </div>
+            <label class="name-field">
+              <span>Your name</span>
+              <input id="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="e.g. Juniper" />
+            </label>
+            <div class="creator-tabs" role="tablist" aria-label="Customize your visitor">
+              <button class="creator-tab is-active" data-tab="face" role="tab" aria-selected="true" type="button">Face</button>
+              <button class="creator-tab" data-tab="hair" role="tab" aria-selected="false" type="button">Hair &amp; hats</button>
+              <button class="creator-tab" data-tab="outfit" role="tab" aria-selected="false" type="button">Outfit</button>
+              <button class="creator-tab" data-tab="extras" role="tab" aria-selected="false" type="button">Extras</button>
+            </div>
+            <div class="creator-body">
+              <div class="creator-pane is-active" data-pane="face">
+                <div class="option-group"><h3>Skin tone</h3><div class="swatches" id="skin-swatches"></div></div>
+                <div class="option-group"><h3>Hair style</h3><div class="thumbs" id="hairstyles"></div></div>
+                <div class="option-group"><h3>Hair color</h3><div class="swatches" id="haircolors"></div></div>
+              </div>
+              <div class="creator-pane" data-pane="hair">
+                <div class="option-group"><h3>Hat</h3><div class="thumbs" id="hats"></div></div>
+                <div class="option-group"><h3>Hat color</h3><div class="swatches" id="hatcolors"></div></div>
+              </div>
+              <div class="creator-pane" data-pane="outfit">
+                <div class="option-group"><h3>Outfit</h3><div class="thumbs" id="outfits"></div></div>
+                <div class="option-group"><h3>Outfit color</h3><div class="swatches" id="outfitcolors"></div></div>
+                <div class="option-group"><h3>Shoes</h3><div class="thumbs" id="shoes"></div></div>
+                <div class="option-group"><h3>Shoe color</h3><div class="swatches" id="shoecolors"></div></div>
+              </div>
+              <div class="creator-pane" data-pane="extras">
+                <div class="option-group"><h3>Accessory</h3><div class="thumbs" id="accessories"></div></div>
+                <div class="tip-card"><strong>Park tip</strong> Everything you pick stays on your visitor pass, so you can hop back in with the same look anytime.</div>
+              </div>
+            </div>
+            <div class="enter-area">
+              <button class="primary-btn" id="enter-online" type="button"><span>Enter the park</span><span class="btn-arrow">→</span></button>
+              <button class="ghost-btn" id="enter-solo" type="button">Stroll solo</button>
+              <p class="enter-note" id="enter-note">Multiplayer · share the link with a friend</p>
+            </div>
+          </aside>
+        </main>
+        <footer class="landing-foot">
+          <span>Built with Phaser, confetti and a little bit of magic</span>
+          <span>WASD / arrows to walk · Enter to chat · 1–4 emotes</span>
+        </footer>
+      </section>
+
+      <section id="game-screen" class="screen game-screen" hidden>
+        <div id="game-root" class="game-root"></div>
+        <div id="hud" class="hud">
+          <div class="hud-top-left">
+            <div class="me-card">
+              <div class="me-avatar"><canvas id="hud-avatar" width="96" height="96"></canvas></div>
+              <div class="me-meta"><strong id="hud-name">…</strong><span id="hud-mode">Solo</span></div>
+            </div>
+            <div class="hud-people" id="hud-people">Just you and the park</div>
+          </div>
+          <div class="hud-top-right">
+            <button class="hud-btn" id="hud-sound" type="button" title="Sound" aria-label="Toggle sound">🔊</button>
+            <button class="hud-btn" id="hud-help" type="button" title="How to play" aria-label="How to play">?</button>
+            <button class="hud-btn hud-leave" id="hud-leave" type="button" title="Leave the park" aria-label="Leave the park">↩</button>
+          </div>
+          <div class="minimap-wrap"><canvas id="minimap" class="minimap" width="180" height="144"></canvas><span class="minimap-label">PARK MAP</span></div>
+          <div class="online-badge" id="online-badge"><span class="status-dot"></span><span id="online-label">Solo</span></div>
+          <div class="hud-controls-hint" id="controls-hint">WASD move · Enter chat · 1–4 emote</div>
+          <div class="hud-emotes" id="emotes">
+            <button type="button" data-emote="wave" title="Wave (1)">👋</button>
+            <button type="button" data-emote="heart" title="Send love (2)">💖</button>
+            <button type="button" data-emote="dance" title="Dance (3)">🕺</button>
+            <button type="button" data-emote="laugh" title="Laugh (4)">😄</button>
+          </div>
+          <div class="chat-dock" id="chat-dock">
+            <div class="toast-stack" id="toasts"></div>
+            <div class="chat-log" id="chat-log"></div>
+            <form id="chat-form" class="chat-form" hidden>
+              <button type="button" class="chat-close" id="chat-close" aria-label="Close chat">×</button>
+              <input id="chat-input" maxlength="140" autocomplete="off" placeholder="Say hi to the park…" />
+              <button type="submit" class="chat-send">Send</button>
+            </form>
+            <button class="chat-open" id="chat-open" type="button">💬 Press Enter to chat</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="loading-screen" class="overlay loading-screen" hidden>
+      <div class="loading-card">
+        <div class="loader-wheel" aria-hidden="true"><div class="loader-hub"></div><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <h2 id="loading-title">Opening the gates…</h2>
+        <p id="loading-sub">Waking up the carousel.</p>
+      </div>
+    </div>
+
+    <div id="modal-layer" class="modal-layer" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" id="modal-close" type="button" aria-label="Close">×</button>
+        <h2 id="modal-title">How to play</h2>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-actions" class="modal-actions"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
