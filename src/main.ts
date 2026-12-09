@@ -1,6 +1,8 @@
 import './style.css';
+import { createPark, type ParkHandle } from './game/park';
 import { Creator } from './ui/creator';
-import { isModalOpen, openModal, wireModal } from './ui/modal';
+import { ParkHud } from './ui/hud';
+import { closeModal, isModalOpen, openModal, wireModal } from './ui/modal';
 
 document.documentElement.classList.add('js-ready');
 wireModal();
@@ -25,30 +27,39 @@ function paintSoundButton(): void {
   btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
 }
 
+function saveSound(): void {
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
+  } catch {
+    /* ignore */
+  }
+}
+
+function toggleSound(): boolean {
+  soundOn = !soundOn;
+  saveSound();
+  paintSoundButton();
+  window.dispatchEvent(new CustomEvent('togetherland:sound', { detail: soundOn }));
+  return soundOn;
+}
+
 function wireSound(): void {
   paintSoundButton();
   document.getElementById('sound-toggle')?.addEventListener('click', () => {
-    soundOn = !soundOn;
-    try {
-      localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
-    } catch {
-      /* ignore */
-    }
-    paintSoundButton();
-    window.dispatchEvent(new CustomEvent('togetherland:sound', { detail: soundOn }));
+    toggleSound();
   });
 }
 
 const HELP_BODY = `
-  <p><strong>Make yourself</strong> first — pick a face, hair, an outfit and a little something extra. Your look is saved on this device, so the park remembers you.</p>
-  <p>Then head through the gates:</p>
+  <p><strong>Stroll the park.</strong> Everyone you pass is a real visitor — the park is shared. Wave, chat, or just wander together.</p>
   <ul>
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to stroll around</li>
-    <li><kbd>Enter</kbd> to chat with everyone nearby</li>
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
+    <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
     <li><kbd>1</kbd>–<kbd>4</kbd> to wave, send love, dance or laugh</li>
-    <li><kbd>Esc</kbd> closes chat and menus</li>
+    <li><kbd>Space</kbd> for a little hop</li>
   </ul>
-  <p>Other visitors are real people. Say hi — the park is friendlier that way. 🌷</p>
+  <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
+  <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
 `;
 
 function wireHelp(): void {
@@ -78,9 +89,135 @@ async function refreshParkStatus(): Promise<void> {
 
 const creator = new Creator({
   onEnter: (payload) => {
-    window.dispatchEvent(new CustomEvent('togetherland:enter', { detail: payload }));
+    void enterPark(payload);
   },
 });
+
+let handle: ParkHandle | null = null;
+let hud: ParkHud | null = null;
+let booting = false;
+
+function showGameScreen(): void {
+  const landing = document.getElementById('landing');
+  const game = document.getElementById('game-screen');
+  const loading = document.getElementById('loading-screen');
+  if (landing) landing.hidden = true;
+  if (game) game.hidden = false;
+  if (loading) loading.hidden = false;
+  document.body.classList.add('is-playing');
+}
+
+function showLanding(): void {
+  const landing = document.getElementById('landing');
+  const game = document.getElementById('game-screen');
+  const loading = document.getElementById('loading-screen');
+  if (landing) landing.hidden = false;
+  if (game) game.hidden = true;
+  if (loading) loading.hidden = true;
+  document.body.classList.remove('is-playing', 'game-ready');
+}
+
+function waitForFonts(): Promise<void> {
+  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (!fonts) return Promise.resolve();
+  return Promise.race([
+    fonts.ready.then(() => undefined),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 1400)),
+  ]);
+}
+
+function finishBoot(): void {
+  const loading = document.getElementById('loading-screen');
+  if (loading) loading.hidden = true;
+  document.body.classList.add('game-ready');
+}
+
+async function enterPark(payload: { name: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
+  if (booting || handle) return;
+  booting = true;
+  closeModal();
+  showGameScreen();
+  const sub = document.getElementById('loading-sub');
+  if (sub) sub.textContent = payload.mode === 'online' ? 'Opening the gates and finding friends…' : 'Opening the gates…';
+
+  await waitForFonts();
+
+  try {
+    handle = createPark({ name: payload.name, look: payload.look }, payload.mode, {
+      onReady: () => {
+        if (!handle) return;
+        finishBoot();
+        if (payload.mode === 'online') {
+          hud?.toast('The gates are open — say hi to whoever wanders by.');
+        }
+      },
+      onNet: (state) => hud?.setNet(state),
+      onPeople: (total, online) => hud?.setPeople(total, online),
+      onChat: (name, text, self) => hud?.addChat(name, text, self),
+      onZone: (zone) => hud?.setZone(zone),
+      onToast: (text) => hud?.toast(text),
+    });
+
+    const active = handle;
+    hud = new ParkHud({
+      name: payload.name,
+      look: payload.look,
+      mode: payload.mode,
+      onChat: (text) => active.say(text),
+      onEmote: (kind) => active.emote(kind),
+      onChatOpen: (open) => active.setChatting(open),
+      onLeave: () => askLeave(),
+      onSound: () => toggleSound(),
+      onHelp: () => openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the park', primary: true }] }),
+      snapshot: () => active.snapshot(),
+    });
+    hud.setSound(soundOn);
+    hud.setNet(payload.mode === 'online' ? 'connecting' : 'solo');
+
+    // A safety net in case the first frame never reports back.
+    window.setTimeout(() => {
+      if (handle && !document.body.classList.contains('game-ready')) finishBoot();
+    }, 8000);
+  } catch (error) {
+    showLanding();
+    booting = false;
+    openModal({
+      title: 'The gates jammed',
+      body: '<p>The park ran into a tangle of bunting. Try again — or take a solo stroll while we untangle it.</p>',
+      actions: [{ label: 'Back to the creator', primary: true }],
+    });
+    console.error(error);
+    return;
+  } finally {
+    booting = false;
+  }
+}
+
+function askLeave(): void {
+  openModal({
+    title: 'Leave the park?',
+    body: '<p>Your visitor pass and look are saved on this device. The park will keep the lights on for you.</p>',
+    actions: [
+      { label: 'Stay', onClick: () => undefined },
+      {
+        label: 'Leave the park',
+        primary: true,
+        onClick: () => {
+          leavePark();
+        },
+      },
+    ],
+  });
+}
+
+function leavePark(): void {
+  hud?.destroy();
+  hud = null;
+  handle?.leave();
+  handle = null;
+  showLanding();
+  closeModal();
+}
 
 creator.mount();
 wireSound();
@@ -88,17 +225,6 @@ wireHelp();
 void refreshParkStatus();
 window.setInterval(refreshParkStatus, 20000);
 
-// The gates open once the park scene is wired in; until then, keep the
-// creator honest about where we are.
-window.addEventListener('togetherland:enter', () => {
-  if (!document.body.classList.contains('game-ready')) {
-    openModal({
-      title: 'Almost there!',
-      body: '<p>We are still painting the carousel and planting the flower beds. The gates swing open in just a moment — your visitor pass is ready to go.</p>',
-      actions: [{ label: 'Back to the creator', primary: true }],
-    });
-  }
-});
 
 window.addEventListener('keydown', (event) => {
   if (isModalOpen()) return;
@@ -106,4 +232,3 @@ window.addEventListener('keydown', (event) => {
     (document.activeElement as HTMLElement | null)?.blur();
   }
 });
-

@@ -1,0 +1,328 @@
+import Phaser from 'phaser';
+import { characterFrame, lookKey } from './painter';
+import { EMOTE_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
+
+export interface Actor {
+  id: string;
+  name: string;
+  look: Look;
+  npc: boolean;
+  self: boolean;
+  x: number;
+  y: number;
+  dir: Dir;
+  moving: boolean;
+  speed: number;
+  target?: { x: number; y: number };
+  netTarget?: { x: number; y: number };
+  waitUntil: number;
+  view: CharacterView;
+}
+
+const FEET_Y = 60.5;
+const SPRITE_H = 64;
+const SCALE = 2;
+
+const DIRS: Dir[] = ['down', 'up', 'left', 'right'];
+
+let tagSeed = 0;
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function makeTag(name: string, self: boolean): HTMLCanvasElement {
+  const dpr = 2;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = '800 26px "Baloo 2", Nunito, system-ui, sans-serif';
+  const textW = Math.ceil(ctx.measureText(name).width);
+  const w = textW + 48 + (self ? 26 : 0);
+  const h = 46;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = 'rgba(52, 38, 63, 0.82)';
+  roundRect(ctx, 1, 1, w - 2, h - 2, 22);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 246, 230, 0.4)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  let tx = w / 2 + (self ? 13 : 0);
+  if (self) {
+    const sx = 24;
+    const sy = h / 2;
+    ctx.fillStyle = '#ffc857';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? 9 : 4;
+      const px = sx + Math.cos(a) * rad;
+      const py = sy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    tx = w / 2 + 13;
+  }
+  ctx.fillStyle = '#fff6e6';
+  ctx.font = '800 26px "Baloo 2", Nunito, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(name, tx, h / 2 + 1);
+  return canvas;
+}
+
+function makeBubble(text: string): HTMLCanvasElement {
+  const dpr = 2;
+  const font = '600 32px "Nunito", system-ui, sans-serif';
+  const pad = 24;
+  const maxW = 380;
+  const measure = document.createElement('canvas').getContext('2d')!;
+  measure.font = font;
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? line + ' ' + word : word;
+    if (measure.measureText(test).width > maxW && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  if (!lines.length) lines.push('');
+  const textW = Math.max(...lines.map((l) => measure.measureText(l).width));
+  const w = Math.ceil(textW + pad * 2);
+  const lh = 40;
+  const h = lines.length * lh + pad * 2 + 14;
+  const canvas = document.createElement('canvas');
+  canvas.width = (w + 16) * dpr;
+  canvas.height = (h + 16) * dpr;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = 'rgba(52, 38, 63, 0.14)';
+  roundRect(ctx, 10, 10, w, h, 26);
+  ctx.fill();
+  ctx.fillStyle = '#fffaf0';
+  roundRect(ctx, 8, 6, w, h, 26);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52, 38, 63, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#fffaf0';
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 10, h + 5);
+  ctx.lineTo(w / 2 + 10, h + 5);
+  ctx.lineTo(w / 2, h + 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#34263f';
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, w / 2, pad + 8 + lh * (i + 0.5)));
+  return canvas;
+}
+
+export class CharacterView {
+  readonly actor: Actor;
+  private readonly scene: Phaser.Scene;
+  private sprite: Phaser.GameObjects.Sprite;
+  private shadow: Phaser.GameObjects.Image;
+  private tag: Phaser.GameObjects.Image;
+  private bubble?: Phaser.GameObjects.Image;
+  private bubbleUntil = 0;
+  private bubbleKey?: string;
+  private tagKey: string;
+  private emoteIcon?: Phaser.GameObjects.Text;
+  private readonly hash: string;
+  private blinkAt = 0;
+  private idleAt = 0;
+  private hopUntil = 0;
+  private hopStart = 0;
+
+  constructor(scene: Phaser.Scene, actor: Actor) {
+    this.scene = scene;
+    this.actor = actor;
+    this.hash = lookKey(actor.look);
+    this.ensureTextures();
+    this.ensureAnims();
+
+    this.shadow = scene.add.image(actor.x, actor.y + 3, 'actor-shadow').setAlpha(0.28).setDepth(actor.y - 1);
+    this.sprite = scene.add.sprite(actor.x, actor.y, this.texKey(actor.dir, 0)).setOrigin(0.5, FEET_Y / SPRITE_H);
+    this.sprite.setDepth(actor.y);
+
+    const tagCanvas = makeTag(actor.name, actor.self);
+    this.tagKey = 'tag-' + tagSeed++;
+    scene.textures.addCanvas(this.tagKey, tagCanvas);
+    this.tag = scene.add
+      .image(actor.x, actor.y - 128, this.tagKey)
+      .setOrigin(0.5, 1)
+      .setDisplaySize(tagCanvas.width / 2, tagCanvas.height / 2)
+      .setDepth(actor.self ? 90500 : 90000);
+
+    this.blinkAt = scene.time.now + 1800 + Math.random() * 3800;
+    this.idleAt = scene.time.now + 4000 + Math.random() * 6000;
+  }
+
+  private texKey(dir: Dir, frame: number): string {
+    return 'visitor-' + this.hash + '-' + dir + '-' + frame;
+  }
+
+  private ensureTextures(): void {
+    for (const dir of DIRS) {
+      for (let frame = 0; frame < 4; frame += 1) {
+        const key = this.texKey(dir, frame);
+        if (this.scene.textures.exists(key)) continue;
+        this.scene.textures.addCanvas(key, characterFrame(this.actor.look, dir, frame, SCALE));
+      }
+      const blinkKey = 'visitor-' + this.hash + '-' + dir + '-blink';
+      if (!this.scene.textures.exists(blinkKey)) {
+        this.scene.textures.addCanvas(blinkKey, characterFrame(this.actor.look, dir, 0, SCALE, true));
+      }
+    }
+  }
+
+  private ensureAnims(): void {
+    for (const dir of DIRS) {
+      const key = 'walk-' + this.hash + '-' + dir;
+      if (this.scene.anims.exists(key)) continue;
+      this.scene.anims.create({
+        key,
+        frames: [0, 1, 2, 3].map((frame) => ({ key: this.texKey(dir, frame) })),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+
+  get object(): Phaser.GameObjects.Sprite {
+    return this.sprite;
+  }
+
+  setDir(dir: Dir): void {
+    if (this.actor.dir === dir) return;
+    this.actor.dir = dir;
+    if (!this.actor.moving) this.sprite.setTexture(this.texKey(dir, 0));
+  }
+
+  hop(): void {
+    const now = this.scene.time.now;
+    if (now < this.hopUntil) return;
+    this.hopStart = now;
+    this.hopUntil = now + 650;
+  }
+
+  say(text: string, ms = 7000): void {
+    const canvas = makeBubble(text);
+    if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
+    this.bubbleKey = 'bubble-' + this.hash + '-' + tagSeed++;
+    this.scene.textures.addCanvas(this.bubbleKey, canvas);
+    this.bubble?.destroy();
+    this.bubble = this.scene.add
+      .image(this.actor.x, this.actor.y - 172, this.bubbleKey)
+      .setOrigin(0.5, 1)
+      .setDisplaySize(canvas.width / 2, canvas.height / 2)
+      .setDepth(90001)
+      .setAlpha(0);
+    this.scene.tweens.add({ targets: this.bubble, alpha: 1, y: this.actor.y - 180, duration: 180, ease: 'Back.out' });
+    this.bubbleUntil = this.scene.time.now + ms;
+  }
+
+  emote(kind: EmoteKind): void {
+    this.hop();
+    const icon = EMOTE_ICONS[kind] ?? '✨';
+    this.emoteIcon?.destroy();
+    const t = this.scene.add
+      .text(this.actor.x, this.actor.y - 132, icon, { fontSize: '34px' })
+      .setOrigin(0.5, 1)
+      .setDepth(90002);
+    this.emoteIcon = t;
+    this.scene.tweens.add({
+      targets: t,
+      y: t.y - 54,
+      alpha: { from: 1, to: 0 },
+      scale: { from: 0.7, to: 1.35 },
+      duration: 1100,
+      ease: 'Cubic.out',
+      onComplete: () => {
+        t.destroy();
+        if (this.emoteIcon === t) this.emoteIcon = undefined;
+      },
+    });
+  }
+
+  update(time: number, delta: number): void {
+    const a = this.actor;
+    const bob = a.moving ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
+    const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
+    const hopY = -hopT * 14;
+
+    this.sprite.setPosition(a.x, a.y + bob + hopY);
+    this.sprite.setDepth(a.y);
+    this.shadow.setPosition(a.x, a.y + 3);
+    this.shadow.setDepth(a.y - 1);
+    this.shadow.setScale(1 + hopT * 0.1, 1);
+    this.shadow.setAlpha(0.28 - hopT * 0.12);
+
+    if (a.moving) {
+      const key = 'walk-' + this.hash + '-' + a.dir;
+      if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
+        this.sprite.play(key, true);
+      }
+      this.sprite.setAngle((a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0) * 1.5);
+    } else {
+      if (this.sprite.anims.isPlaying) this.sprite.stop();
+      const blink = time < this.blinkAt + 160;
+      const tex = blink ? 'visitor-' + this.hash + '-' + a.dir + '-blink' : this.texKey(a.dir, 0);
+      if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
+      if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
+      this.sprite.setAngle(0);
+    }
+
+    this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
+
+    this.tag.setPosition(a.x, a.y - 128 + hopY);
+
+    if (this.bubble) {
+      if (time > this.bubbleUntil) {
+        const b = this.bubble;
+        this.bubble = undefined;
+        this.scene.tweens.add({
+          targets: b,
+          alpha: 0,
+          y: b.y - 10,
+          duration: 220,
+          onComplete: () => b.destroy(),
+        });
+      } else {
+        this.bubble.setPosition(a.x, a.y - 142 + hopY);
+      }
+    }
+    if (this.emoteIcon) this.emoteIcon.setX(a.x);
+  }
+
+  destroy(): void {
+    this.sprite.destroy();
+    this.shadow.destroy();
+    this.tag.destroy();
+    this.bubble?.destroy();
+    this.emoteIcon?.destroy();
+    if (this.tagKey && this.scene.textures.exists(this.tagKey)) this.scene.textures.remove(this.tagKey);
+    if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
+  }
+}

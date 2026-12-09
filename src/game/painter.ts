@@ -931,6 +931,31 @@ export function characterSprite(look: Look, dir: Dir, scale = 2): HTMLCanvasElem
   return canvas;
 }
 
+const frameCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * One pose of the walk cycle, rendered at the park's display scale. Frame 0
+ * and 2 are contact poses, 1 and 3 pass each other.
+ */
+export function characterFrame(look: Look, dir: Dir, frame: number, scale = 2, blink = false): HTMLCanvasElement {
+  const key = lookKey(look) + '|' + dir + '|' + frame + '|' + scale + (blink ? '|b' : '');
+  const hit = frameCache.get(key);
+  if (hit) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = SPRITE_W * scale;
+  canvas.height = SPRITE_H * scale;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  paintCharacter(ctx, look, dir, {
+    walk: (frame % 4) / 4,
+    blink,
+    turn: dir === 'left' ? -0.08 : dir === 'right' ? 0.08 : 0,
+  });
+  if (frameCache.size > 900) frameCache.clear();
+  frameCache.set(key, canvas);
+  return canvas;
+}
+
 export function paintThumbnail(canvas: HTMLCanvasElement, look: Look, dir: Dir = 'down'): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;

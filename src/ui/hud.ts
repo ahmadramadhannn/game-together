@@ -1,0 +1,355 @@
+import { paintAvatar } from '../game/painter';
+import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
+import type { ParkSnapshot } from '../game/park';
+import { isModalOpen } from './modal';
+import { EMOTE_ICONS, type EmoteKind, type Look } from '../shared/protocol';
+
+export interface HudOptions {
+  name: string;
+  look: Look;
+  mode: 'online' | 'solo';
+  onChat: (text: string) => void;
+  onEmote: (kind: EmoteKind) => void;
+  onChatOpen: (open: boolean) => void;
+  onLeave: () => void;
+  onSound: () => boolean;
+  onHelp: () => void;
+  snapshot: () => ParkSnapshot[];
+}
+
+function el<T extends HTMLElement>(id: string): T {
+  const node = document.getElementById(id);
+  if (!node) throw new Error('Missing element #' + id);
+  return node as T;
+}
+
+const MAP_W = 180;
+const MAP_H = 144;
+const MAP_S = Math.min(MAP_W / WORLD.w, MAP_H / WORLD.h);
+const MAP_OFF_Y = (MAP_H - WORLD.h * MAP_S) / 2;
+
+function mapX(x: number): number {
+  return x * MAP_S;
+}
+
+function mapY(y: number): number {
+  return y * MAP_S + MAP_OFF_Y;
+}
+
+function buildMapBase(): HTMLCanvasElement {
+  const dpr = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = MAP_W * dpr;
+  canvas.height = MAP_H * dpr;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#cfe6b4';
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+
+  // Grass mottling.
+  for (let i = 0; i < 90; i += 1) {
+    ctx.fillStyle = i % 2 ? 'rgba(120, 175, 120, 0.22)' : 'rgba(255, 255, 230, 0.18)';
+    ctx.beginPath();
+    ctx.arc(Math.random() * MAP_W, Math.random() * MAP_H, 2 + Math.random() * 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Paths.
+  for (const path of PATHS) {
+    ctx.beginPath();
+    path.points.forEach(([x, y], i) => {
+      const px = mapX(x);
+      const py = mapY(y);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#f0dfb6';
+    ctx.lineWidth = path.width * MAP_S;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 250, 236, 0.65)';
+    ctx.lineWidth = path.width * MAP_S * 0.55;
+    ctx.stroke();
+  }
+
+  // Plaza + entrance.
+  ctx.fillStyle = '#f5e6c6';
+  ctx.beginPath();
+  ctx.arc(mapX(1300), mapY(1000), 310 * MAP_S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(216, 185, 138, 0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Water.
+  ctx.fillStyle = '#7ec7e8';
+  ctx.beginPath();
+  ctx.ellipse(mapX(POND.x), mapY(POND.y), POND.rx * MAP_S, POND.ry * MAP_S, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#a9ddf0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Ride footprints.
+  ctx.fillStyle = 'rgba(255, 107, 107, 0.55)';
+  ctx.beginPath();
+  ctx.arc(mapX(620), mapY(830), 46 * MAP_S + 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(167, 139, 250, 0.55)';
+  ctx.beginPath();
+  ctx.arc(mapX(1960), mapY(1000), 150 * MAP_S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffb3a7';
+  ctx.fillRect(mapX(1300) - 4, mapY(1930) - 10, 8, 12);
+
+  // Little trees along the north fence.
+  ctx.fillStyle = 'rgba(71, 140, 96, 0.5)';
+  for (let x = 180; x < 2500; x += 220) {
+    ctx.beginPath();
+    ctx.arc(mapX(x), mapY(620), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Border vignette.
+  ctx.strokeStyle = 'rgba(52, 38, 63, 0.18)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, MAP_W - 3, MAP_H - 3);
+  return canvas;
+}
+
+export class ParkHud {
+  private readonly opts: HudOptions;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly base: HTMLCanvasElement;
+  private readonly log: HTMLElement;
+  private readonly toasts: HTMLElement;
+  private readonly form: HTMLFormElement;
+  private readonly input: HTMLInputElement;
+  private readonly openBtn: HTMLButtonElement;
+  private readonly badge: HTMLElement;
+  private readonly label: HTMLElement;
+  private readonly modeLabel: HTMLElement;
+  private readonly people: HTMLElement;
+  private readonly mapLabel: HTMLElement;
+  private readonly soundBtns: HTMLButtonElement[];
+  private open = false;
+  private soundOn = true;
+  private mapTimer = 0;
+  private lastZone: Zone | 'none' = 'none';
+  private keyHandler: (e: KeyboardEvent) => void;
+
+  constructor(opts: HudOptions) {
+    this.opts = opts;
+    this.canvas = el<HTMLCanvasElement>('minimap');
+    this.canvas.width = MAP_W * 2;
+    this.canvas.height = MAP_H * 2;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.base = buildMapBase();
+    this.log = el('chat-log');
+    this.toasts = el('toasts');
+    this.form = el<HTMLFormElement>('chat-form');
+    this.input = el<HTMLInputElement>('chat-input');
+    this.openBtn = el<HTMLButtonElement>('chat-open');
+    this.badge = el('online-badge');
+    this.label = el('online-label');
+    this.modeLabel = el('hud-mode');
+    this.people = el('hud-people');
+    this.mapLabel = document.querySelector('.minimap-label') as HTMLElement;
+    this.soundBtns = [el<HTMLButtonElement>('hud-sound')];
+
+    el('hud-name').textContent = opts.name;
+    this.modeLabel.textContent = opts.mode === 'online' ? 'Connecting…' : 'Solo';
+    const avatar = el<HTMLCanvasElement>('hud-avatar');
+    avatar.width = 96;
+    avatar.height = 96;
+    paintAvatar(avatar, opts.look, 'down');
+
+    this.openBtn.addEventListener('click', () => this.openChat());
+    el('chat-close').addEventListener('click', () => this.closeChat());
+    this.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.input.value.trim();
+      this.input.value = '';
+      if (text) this.opts.onChat(text);
+      this.closeChat();
+    });
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeChat();
+      }
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('#emotes [data-emote]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.emote as EmoteKind | undefined;
+        if (kind) this.opts.onEmote(kind);
+      });
+    });
+    el('hud-leave').addEventListener('click', () => this.opts.onLeave());
+    el('hud-help').addEventListener('click', () => this.opts.onHelp());
+    this.soundBtns.forEach((btn) => btn.addEventListener('click', () => this.toggleSound()));
+
+    this.keyHandler = (e) => this.onKey(e);
+    document.addEventListener('keydown', this.keyHandler);
+
+    this.drawMap();
+    this.mapTimer = window.setInterval(() => this.drawMap(), 280);
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    if (isModalOpen()) return;
+    if (e.key === 'Enter' || e.key === '/') {
+      e.preventDefault();
+      this.openChat();
+      return;
+    }
+    if (e.key === 'Escape' && this.open) {
+      this.closeChat();
+      return;
+    }
+    if (!this.open && /^[1-5]$/.test(e.key)) {
+      const kinds: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump'];
+      const kind = kinds[Number(e.key) - 1];
+      if (kind) this.opts.onEmote(kind);
+    }
+  }
+
+  private openChat(): void {
+    if (this.open) {
+      this.input.focus();
+      return;
+    }
+    this.open = true;
+    this.form.hidden = false;
+    this.openBtn.hidden = true;
+    this.opts.onChatOpen(true);
+    window.setTimeout(() => this.input.focus(), 30);
+  }
+
+  private closeChat(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.form.hidden = true;
+    this.openBtn.hidden = false;
+    this.input.blur();
+    this.opts.onChatOpen(false);
+  }
+
+  private toggleSound(): void {
+    this.soundOn = this.opts.onSound();
+    for (const btn of this.soundBtns) btn.textContent = this.soundOn ? '🔊' : '🔇';
+    this.toast(this.soundOn ? 'Sound on' : 'Sound off');
+  }
+
+  setSound(on: boolean): void {
+    this.soundOn = on;
+    for (const btn of this.soundBtns) btn.textContent = on ? '🔊' : '🔇';
+  }
+
+  setNet(state: 'connecting' | 'online' | 'solo'): void {
+    this.badge.classList.remove('is-solo', 'is-connecting');
+    if (state === 'online') {
+      this.label.textContent = 'Park online';
+      this.modeLabel.textContent = 'Online';
+    } else if (state === 'connecting') {
+      this.label.textContent = 'Finding friends…';
+      this.modeLabel.textContent = 'Connecting…';
+      this.badge.classList.add('is-connecting');
+    } else {
+      this.label.textContent = 'Solo stroll';
+      this.modeLabel.textContent = 'Solo';
+      this.badge.classList.add('is-solo');
+    }
+  }
+
+  setPeople(total: number, online: number): void {
+    const others = Math.max(0, total - 1);
+    if (online > 1) {
+      this.people.textContent = others === 1 ? 'You and 1 friend in the park' : 'You and ' + others + ' friends in the park';
+    } else if (others > 0) {
+      this.people.textContent = others + ' park friends pottering about';
+    } else {
+      this.people.textContent = 'The park is all yours';
+    }
+  }
+
+  setZone(zone: Zone): void {
+    this.lastZone = zone;
+    this.mapLabel.textContent = 'MAP · ' + ZONE_NAMES[zone].toUpperCase();
+  }
+
+  addChat(name: string, text: string, self: boolean): void {
+    const row = document.createElement('div');
+    row.className = 'chat-entry';
+    const who = document.createElement('strong');
+    who.textContent = self ? name + ' (you)' : name;
+    row.append(who, document.createTextNode(' ' + text));
+    this.log.appendChild(row);
+    while (this.log.children.length > 26) this.log.removeChild(this.log.firstElementChild!);
+    window.setTimeout(() => {
+      row.classList.add('is-fading');
+      window.setTimeout(() => row.remove(), 450);
+    }, 26000);
+  }
+
+  toast(text: string): void {
+    const node = document.createElement('div');
+    node.className = 'toast';
+    node.textContent = text;
+    this.toasts.appendChild(node);
+    while (this.toasts.children.length > 3) this.toasts.removeChild(this.toasts.firstElementChild!);
+    window.setTimeout(() => {
+      node.classList.add('is-leaving');
+      window.setTimeout(() => node.remove(), 320);
+    }, 4600);
+  }
+
+  private drawMap(): void {
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.base, 0, 0);
+
+    ctx.save();
+    ctx.scale(2, 2);
+    const people = this.opts.snapshot();
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.003);
+    for (const p of people) {
+      if (p.self) continue;
+      ctx.fillStyle = p.npc ? '#5fd3ad' : '#80bfff';
+      ctx.beginPath();
+      ctx.arc(mapX(p.x), mapY(p.y), p.npc ? 2.4 : 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.85)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+    for (const p of people) {
+      if (!p.self) continue;
+      ctx.fillStyle = 'rgba(255, 107, 107, 0.28)';
+      ctx.beginPath();
+      ctx.arc(mapX(p.x), mapY(p.y), 5 + pulse * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(mapX(p.x), mapY(p.y), 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fffaf0';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      break;
+    }
+    ctx.restore();
+  }
+
+  destroy(): void {
+    document.removeEventListener('keydown', this.keyHandler);
+    window.clearInterval(this.mapTimer);
+    this.opts.onChatOpen(false);
+  }
+}

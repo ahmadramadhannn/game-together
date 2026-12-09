@@ -1020,6 +1020,16 @@ h1 {
   text-align: center;
 }
 
+.online-badge.is-solo .status-dot {
+  background: var(--sun);
+  animation: none;
+  box-shadow: none;
+}
+
+.online-badge.is-connecting .status-dot {
+  background: var(--sky);
+}
+
 .online-badge {
   position: absolute;
   left: 16px;

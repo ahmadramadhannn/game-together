@@ -1,0 +1,249 @@
+// The park map: everything is measured in world pixels. The visitor's y
+// position doubles as the depth, so props are placed by their footprint.
+
+export const WORLD = { w: 2600, h: 2000 } as const;
+
+export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
+export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;
+export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
+export const SPAWN = { x: 1300, y: 1700 } as const;
+
+export interface PathDef {
+  points: [number, number][];
+  width: number;
+  style?: 'main' | 'lane' | 'stone';
+}
+
+export const PATHS: PathDef[] = [
+  { points: [[1300, 1990], [1300, 1210]], width: 230, style: 'main' },
+  { points: [[1050, 1030], [830, 1040], [650, 1130]], width: 150, style: 'lane' },
+  { points: [[1540, 950], [1790, 910], [1960, 1030]], width: 150, style: 'lane' },
+  { points: [[1470, 1470], [2380, 1470]], width: 170, style: 'stone' },
+  { points: [[1590, 1230], [1700, 1370], [1750, 1470]], width: 130, style: 'lane' },
+  { points: [[1010, 1420], [780, 1480], [590, 1390]], width: 130, style: 'lane' },
+  { points: [[900, 750], [1700, 750]], width: 140, style: 'lane' },
+  { points: [[2060, 1250], [2060, 1480]], width: 120, style: 'lane' },
+  { points: [[2110, 1050], [2260, 1210], [2260, 1470]], width: 130, style: 'lane' },
+  { points: [[1300, 1460], [1300, 1560]], width: 150, style: 'lane' },
+];
+
+export interface PropDef {
+  kind: string;
+  x: number;
+  y: number;
+  variant?: number;
+  label?: string;
+  flip?: boolean;
+}
+
+const trees: PropDef[] = [
+  { kind: 'tree', x: 250, y: 640, variant: 0 },
+  { kind: 'tree', x: 400, y: 720, variant: 2 },
+  { kind: 'tree', x: 180, y: 860, variant: 1 },
+  { kind: 'tree', x: 300, y: 1040, variant: 0 },
+  { kind: 'tree', x: 170, y: 1220, variant: 2 },
+  { kind: 'tree', x: 300, y: 1350, variant: 1 },
+  { kind: 'tree', x: 110, y: 1650, variant: 0 },
+  { kind: 'tree', x: 300, y: 1770, variant: 2 },
+  { kind: 'tree', x: 800, y: 1860, variant: 1 },
+  { kind: 'tree', x: 560, y: 1820, variant: 0 },
+  { kind: 'tree', x: 1040, y: 1900, variant: 1 },
+  { kind: 'tree', x: 1560, y: 1910, variant: 2 },
+  { kind: 'tree', x: 1820, y: 1850, variant: 0 },
+  { kind: 'tree', x: 2050, y: 1900, variant: 1 },
+  { kind: 'tree', x: 2340, y: 1840, variant: 2 },
+  { kind: 'tree', x: 2460, y: 1640, variant: 0 },
+  { kind: 'tree', x: 2420, y: 1400, variant: 1 },
+  { kind: 'tree', x: 2480, y: 1120, variant: 2 },
+  { kind: 'tree', x: 2420, y: 900, variant: 0 },
+  { kind: 'tree', x: 2340, y: 700, variant: 1 },
+  { kind: 'tree', x: 1500, y: 900, variant: 2 },
+  { kind: 'tree', x: 1120, y: 690, variant: 0 },
+  { kind: 'tree', x: 880, y: 980, variant: 1 },
+  { kind: 'tree', x: 760, y: 1660, variant: 2 },
+  { kind: 'tree', x: 980, y: 1720, variant: 0 },
+  { kind: 'tree', x: 2180, y: 800, variant: 1 },
+  { kind: 'tree', x: 1700, y: 1600, variant: 0 },
+  { kind: 'tree', x: 1980, y: 1690, variant: 2 },
+];
+
+const lamps: PropDef[] = [
+  { kind: 'lamp', x: 1170, y: 1880 },
+  { kind: 'lamp', x: 1440, y: 1880 },
+  { kind: 'lamp', x: 1160, y: 1560 },
+  { kind: 'lamp', x: 1450, y: 1560 },
+  { kind: 'lamp', x: 1020, y: 1180 },
+  { kind: 'lamp', x: 1580, y: 1180 },
+  { kind: 'lamp', x: 1080, y: 860 },
+  { kind: 'lamp', x: 1520, y: 860 },
+  { kind: 'lamp', x: 780, y: 1180 },
+  { kind: 'lamp', x: 1830, y: 1080 },
+  { kind: 'lamp', x: 1640, y: 1560 },
+  { kind: 'lamp', x: 1940, y: 1560 },
+  { kind: 'lamp', x: 2240, y: 1380 },
+  { kind: 'lamp', x: 1980, y: 1250 },
+];
+
+const benches: PropDef[] = [
+  { kind: 'bench', x: 1080, y: 1240, flip: true },
+  { kind: 'bench', x: 1520, y: 1240, flip: false },
+  { kind: 'bench', x: 900, y: 800, flip: false },
+  { kind: 'bench', x: 1500, y: 800, flip: true },
+  { kind: 'bench', x: 760, y: 1390, flip: false },
+  { kind: 'bench', x: 1660, y: 1560, flip: false },
+  { kind: 'bench', x: 1860, y: 1560, flip: true },
+  { kind: 'bench', x: 2230, y: 1560, flip: false },
+];
+
+const stalls: PropDef[] = [
+  { kind: 'stall', x: 1660, y: 1390, variant: 0, label: 'Popcorn' },
+  { kind: 'stall', x: 1870, y: 1390, variant: 1, label: 'Lemonade' },
+  { kind: 'stall', x: 2080, y: 1390, variant: 2, label: 'Ice cream' },
+  { kind: 'stall', x: 2290, y: 1390, variant: 3, label: 'Balloons' },
+];
+
+const flowers: PropDef[] = [
+  { kind: 'flowers', x: 980, y: 1110, variant: 0 },
+  { kind: 'flowers', x: 1620, y: 1110, variant: 1 },
+  { kind: 'flowers', x: 1160, y: 690, variant: 2 },
+  { kind: 'flowers', x: 1450, y: 690, variant: 0 },
+  { kind: 'flowers', x: 880, y: 1350, variant: 1 },
+  { kind: 'flowers', x: 2010, y: 1590, variant: 2 },
+  { kind: 'flowers', x: 2360, y: 1580, variant: 0 },
+  { kind: 'flowers', x: 320, y: 1480, variant: 1 },
+  { kind: 'flowers', x: 2140, y: 1180, variant: 2 },
+];
+
+const topiary: PropDef[] = [
+  { kind: 'topiary', x: 1150, y: 1750, variant: 0 },
+  { kind: 'topiary', x: 1450, y: 1750, variant: 0 },
+  { kind: 'topiary', x: 1100, y: 1470, variant: 1 },
+  { kind: 'topiary', x: 1500, y: 1470, variant: 1 },
+];
+
+const extras: PropDef[] = [
+  { kind: 'signpost', x: 1470, y: 1260 },
+  { kind: 'signpost', x: 1130, y: 1260 },
+  { kind: 'bin', x: 1180, y: 1300 },
+  { kind: 'bin', x: 1420, y: 1300 },
+  { kind: 'bin', x: 1600, y: 1580 },
+  { kind: 'bin', x: 1000, y: 1560 },
+  { kind: 'ballooncart', x: 1520, y: 1660 },
+  { kind: 'picnic', x: 880, y: 1330 },
+  { kind: 'picnic', x: 2160, y: 1710 },
+  { kind: 'picnic', x: 960, y: 1660 },
+];
+
+export const PROPS: PropDef[] = [
+  ...trees,
+  ...lamps,
+  ...benches,
+  ...stalls,
+  ...flowers,
+  ...topiary,
+  ...extras,
+];
+
+export interface WalkRect { kind: 'rect'; x: number; y: number; w: number; h: number }
+export interface WalkCircle { kind: 'circle'; x: number; y: number; r: number }
+export interface WalkEllipse { kind: 'ellipse'; x: number; y: number; rx: number; ry: number }
+export type Collider = WalkRect | WalkCircle | WalkEllipse;
+
+export const COLLIDERS: Collider[] = [
+  { kind: 'circle', x: 1300, y: 1000, r: 168 },
+  { kind: 'circle', x: 1960, y: 940, r: 205 },
+  { kind: 'rect', x: 620, y: 1010, w: 250, h: 120 },
+  { kind: 'rect', x: 520, y: 880, w: 200, h: 80 },
+  { kind: 'circle', x: 2060, y: 1290, r: 118 },
+  { kind: 'ellipse', x: POND.x, y: POND.y, rx: POND.rx + 10, ry: POND.ry + 8 },
+  { kind: 'rect', x: 1118, y: 1905, w: 66, h: 90 },
+  { kind: 'rect', x: 1482, y: 1905, w: 66, h: 90 },
+  { kind: 'rect', x: 1520, y: 1648, w: 78, h: 44 },
+  { kind: 'rect', x: 880, y: 1318, w: 104, h: 46 },
+  { kind: 'rect', x: 2160, y: 1698, w: 104, h: 46 },
+  { kind: 'rect', x: 960, y: 1648, w: 104, h: 46 },
+  ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
+  ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
+  ...benches.map((b) => ({ kind: 'rect', x: b.x, y: b.y - 8, w: 86, h: 34 }) as WalkRect),
+  ...trees.map((t) => ({ kind: 'circle', x: t.x, y: t.y - 4, r: 20 }) as WalkCircle),
+];
+
+export const WALK_BOUNDS = { minX: 90, maxX: WORLD.w - 90, minY: 585, maxY: WORLD.h - 70 };
+
+function hitsCollider(x: number, y: number, radius: number): boolean {
+  for (const c of COLLIDERS) {
+    if (c.kind === 'rect') {
+      const nx = Math.max(c.x - c.w / 2, Math.min(x, c.x + c.w / 2));
+      const ny = Math.max(c.y - c.h / 2, Math.min(y, c.y + c.h / 2));
+      const dx = x - nx;
+      const dy = y - ny;
+      if (dx * dx + dy * dy < radius * radius) return true;
+    } else if (c.kind === 'circle') {
+      const dx = x - c.x;
+      const dy = y - c.y;
+      const rr = c.r + radius;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    } else {
+      const nx = (x - c.x) / (c.rx + radius);
+      const ny = (y - c.y) / (c.ry + radius);
+      if (nx * nx + ny * ny < 1) return true;
+    }
+  }
+  return false;
+}
+
+export function isWalkable(x: number, y: number, radius = 14): boolean {
+  if (x < WALK_BOUNDS.minX || x > WALK_BOUNDS.maxX) return false;
+  if (y < WALK_BOUNDS.minY || y > WALK_BOUNDS.maxY) return false;
+  return !hitsCollider(x, y, radius);
+}
+
+/**
+ * Tries the intended step one axis at a time so visitors slide along
+ * fences, stalls and the fountain instead of sticking to them.
+ */
+export function moveWithCollision(
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  radius = 14,
+): { x: number; y: number } {
+  let nx = x;
+  let ny = y;
+  if (dx !== 0 && isWalkable(x + dx, y, radius)) nx = x + dx;
+  if (dy !== 0 && isWalkable(nx, y + dy, radius)) ny = y + dy;
+  return { x: nx, y: ny };
+}
+
+export const NPC_WAYPOINTS: [number, number][] = [
+  [1300, 1620], [1300, 1350], [1180, 1160], [1050, 960], [900, 820],
+  [760, 1120], [660, 1200], [860, 1350], [760, 1450], [560, 1320],
+  [1000, 1470], [1300, 1520], [1540, 1520], [1780, 1560], [2000, 1500],
+  [2200, 1440], [2220, 1300], [1960, 1150], [1740, 1000], [1700, 780],
+  [1300, 780], [1500, 900], [1640, 1540],
+];
+
+export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance';
+
+export function zoneAt(x: number, y: number): Zone {
+  if (Math.hypot(x - POND.x, y - POND.y) < 420) return 'pond';
+  if (y > 1380 && x > 1420) return 'snacks';
+  if (y > 1600) return 'entrance';
+  if (Math.hypot(x - PLAZA.x, y - PLAZA.y) < 380) return 'plaza';
+  if (x < 880 && y < 1250) return 'ferris';
+  if (x > 1700 && y < 1120) return 'carousel';
+  if (Math.hypot(x - 2060, y - 1300) < 240) return 'bandstand';
+  return 'gardens';
+}
+
+export const ZONE_NAMES: Record<Zone, string> = {
+  plaza: 'Fountain Plaza',
+  ferris: 'Sky Wheel Green',
+  carousel: 'Carousel Court',
+  snacks: 'Snack Lane',
+  pond: 'Duck Pond',
+  bandstand: 'Bandstand',
+  gardens: 'Flower Gardens',
+  entrance: 'The Gates',
+};
