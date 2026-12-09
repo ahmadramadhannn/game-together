@@ -659,7 +659,16 @@ class ParkScene extends Phaser.Scene {
     let vy = (down ? 1 : 0) - (up ? 1 : 0) + this.stickY;
     const len = Math.hypot(vx, vy);
 
-    if (len > 0.08 && this.seat) this.toggleSeat();
+    if (len > 0.08 && this.seat) this.toggleSeat({ x: vx, y: vy });
+    // Safety net: never try to walk from inside a collider (a seat sits
+    // inside the bench's collider by design) — step out to walkable ground
+    // first, in the direction the visitor is pushing, then move normally.
+    if (len > 0.08 && !isWalkable(this.self.x, this.self.y, 13)) {
+      const out = this.nearestWalkable(this.self.x, this.self.y, vx, vy);
+      this.self.x = out.x;
+      this.self.y = out.y;
+      this.self.netTarget = { x: out.x, y: out.y };
+    }
     if (len > 0.08) {
       if (len > 1) {
         vx /= len;
@@ -752,11 +761,51 @@ class ParkScene extends Phaser.Scene {
     actor.moving = false;
   }
 
-  private toggleSeat(): void {
+  /**
+   * Nearest walkable point to (x, y), searching outward ring by ring and
+   * preferring the given direction. Standing up happens inside the bench /
+   * picnic collider, so without this escape every step is rejected as
+   * unwalkable and the visitor appears stuck after sitting.
+   */
+  private nearestWalkable(x: number, y: number, prefX = 0, prefY = 1): { x: number; y: number } {
+    if (isWalkable(x, y, 13)) return { x, y };
+    const base = Math.atan2(prefY, prefX);
+    // First try walking straight out in the direction being pushed / faced,
+    // even if that exit is a little farther than the nearest one behind -
+    // standing up while holding ↑ should leave you heading north, not pop
+    // you south of the bench. Fall back to the nearest ring exit.
+    for (let d = 4; d <= 140; d += 2) {
+      const cx = x + Math.cos(base) * d;
+      const cy = y + Math.sin(base) * d;
+      if (isWalkable(cx, cy, 13)) return { x: cx, y: cy };
+    }
+    const offsets = [0, 45, -45, 90, -90, 135, -135, 180];
+    for (let d = 6; d <= 130; d += 3) {
+      for (const deg of offsets) {
+        const a = base + (deg * Math.PI) / 180;
+        const cx = x + Math.cos(a) * d;
+        const cy = y + Math.sin(a) * d;
+        if (isWalkable(cx, cy, 13)) return { x: cx, y: cy };
+      }
+    }
+    return { x, y };
+  }
+
+  private toggleSeat(dir?: { x: number; y: number }): void {
     if (this.seat) {
       const wasFishing = this.fishUntil !== 0;
+      // Step off the seat onto walkable ground (see nearestWalkable): the
+      // sitting spot itself is inside the bench collider. Default to the
+      // way the seat faces when the visitor stands up with the action key.
+      const facingVec = { down: { x: 0, y: 1 }, up: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[this.seat.facing];
+      const pref = dir && (dir.x !== 0 || dir.y !== 0) ? dir : facingVec;
+      const out = this.nearestWalkable(this.self.x, this.self.y, pref.x, pref.y);
+      this.self.x = out.x;
+      this.self.y = out.y;
+      this.self.netTarget = { x: out.x, y: out.y };
       this.seat = null;
       this.setSeated(this.self, false);
+      this.sendMoveNow();
       this.refreshPrompt();
       parkAudio.sfx('hop');
       this.hooks.onAct('sit', 'Standing back up');
