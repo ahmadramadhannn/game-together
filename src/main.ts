@@ -61,9 +61,9 @@ const HELP_BODY = `
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
-    <li><kbd>E</kbd> (or the floating button) to take a seat, cast a line or pick an apple</li>
+    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick apples, feed the ducks or grab a balloon</li>
   </ul>
-  <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets by the fountain, walk out onto the pond jetty and fish for a while, and shake the trees by the north fence for apples — a few of them are golden.</p>
+  <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, shake apples out of the trees (a few are golden), and take a balloon from the cart by the gate. Whatever you do, everyone else can see it.</p>
   <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
   <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
 `;

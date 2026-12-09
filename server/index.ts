@@ -53,7 +53,7 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0, feed: 0, balloon: 0 };
 
 
 function personOf(g: Guest): Person {
@@ -171,13 +171,16 @@ const APPLES = ['red', 'golden'];
 function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
   const now = Date.now();
   if (g.lastActionAt && now - g.lastActionAt < 800) return;
-  if (msg.action !== 'sit' && msg.action !== 'stand' && msg.action !== 'fish' && msg.action !== 'apple') return;
+  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'apple', 'feed', 'balloon'];
+  if (!allowed.includes(msg.action)) return;
   if (typeof msg.target !== 'string' || msg.target.length > 24) return;
   g.lastActionAt = now;
   let item: Item | undefined;
   if (msg.action === 'fish') {
     item = { id: 'fish-' + now, kind: 'fish', variant: FISH[Math.floor(Math.random() * FISH.length)] };
     tally.fish += 1;
+  } else if (msg.action === 'feed' || msg.action === 'balloon') {
+    tally[msg.action] += 1;
   } else if (msg.action === 'apple') {
     // Sometimes the tree just drops a leaf on you.
     if (Math.random() > 0.18) {
@@ -186,7 +189,7 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
     }
   }
   broadcast({ t: 'action', id: g.id, action: msg.action, target: msg.target, item });
-  if (item) broadcast({ t: 'state', tally });
+  if (item || msg.action === 'feed' || msg.action === 'balloon') broadcast({ t: 'state', tally });
 }
 
 function handleMove(g: Guest, msg: Extract<ClientMessage, { t: 'move' }>): void {

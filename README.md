@@ -13,6 +13,7 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
 - **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does).
 - **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
+- **Things to do, not just places to go** — take a seat on a bench or picnic blanket, fish off the pond jetty, shake apples out of the trees, feed the ducks and take a balloon from the cart by the gate. Each one is shared: everyone sees you sit, cast, pluck and drift past with a balloon.
 - **Shared multiplayer** — visitors see each other move, chat in-world and send emotes in real time. The server owns the park's wanderers, so everyone meets the same cast.
 - **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
 - **A little soundtrack** — a generated music-box waltz and soft chimes. Toggle it with the speaker button.
@@ -60,7 +61,9 @@ npm start
 | `Enter` or `/` | Open chat |
 | `Esc` | Close chat or a dialog |
 | `1` – `5` | Wave, heart, dance, laugh, twinkle-hop |
+| `E` | Do the thing you're standing next to (sit, fish, pick, feed, balloon) |
 | Touch joystick | Walk (appears on touch screens) |
+| Touch action pill | Same as `E` (appears when something is in reach) |
 
 ## How the park works
 
@@ -73,8 +76,8 @@ npm start
 
 - `GET /api/status` → `{ ok, park, players, visitors, uptime }`
 - `WS /ws` → JSON messages:
-  - client: `join`, `move`, `chat`, `emote`
-  - server: `hello`, `join`, `leave`, `move`, `chat`, `emote`, `count`
+  - client: `join`, `move`, `chat`, `emote`, `action`
+  - server: `hello`, `join`, `leave`, `move`, `chat`, `emote`, `count`, `action`, `state`
 
 ## Project layout
 

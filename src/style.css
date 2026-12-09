@@ -1114,6 +1114,8 @@ h1 {
 
 .hud-action[data-kind='fish'] { border-color: rgba(64, 148, 196, 0.42); }
 .hud-action[data-kind='apple'] { border-color: rgba(214, 92, 92, 0.4); }
+.hud-action[data-kind='feed'] { border-color: rgba(196, 148, 64, 0.42); }
+.hud-action[data-kind='balloon'] { border-color: rgba(196, 92, 160, 0.4); }
 .hud-action[data-kind='stand'] { background: rgba(52, 38, 63, 0.82); color: #fff8ea; border-color: rgba(255, 248, 234, 0.3); }
 
 .hud-action-icon { font-size: 19px; line-height: 1; }

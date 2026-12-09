@@ -25,6 +25,8 @@ const ACTION_ICONS: Record<string, string> = {
   stand: '🧍',
   fish: '🎣',
   apple: '🍎',
+  feed: '🦆',
+  balloon: '🎈',
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -419,9 +421,12 @@ export class ParkHud {
     if (fish) bits.push(fish + ' fish');
     if (apples) bits.push(apples + ' ' + (apples === 1 ? 'apple' : 'apples'));
     if (seats) bits.push('sat ' + seats + '×');
-    this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — try the pond';
-    this.pack.hidden = state.items.length === 0;
-    this.pack.classList.toggle('is-empty', state.items.length === 0);
+    if (state.tally.feed) bits.push('fed ' + state.tally.feed + '×');
+    if (state.tally.balloon) bits.push('balloons ' + state.tally.balloon + '×');
+    this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — go play';
+    const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon;
+    this.pack.hidden = empty;
+    this.pack.classList.toggle('is-empty', empty);
   }
 
   setZone(zone: Zone): void {

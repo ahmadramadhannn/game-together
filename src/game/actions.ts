@@ -1,4 +1,4 @@
-import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt, type Ctx } from './art';
+import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt, type Ctx } from './art';
 import { POND } from './world';
 import type { Item, ItemKind } from '../shared/protocol';
 
@@ -339,6 +339,41 @@ export function fishShadowTexture(): HTMLCanvasElement {
   g.addColorStop(0, 'rgba(52, 38, 63, 0.34)');
   g.addColorStop(1, 'rgba(52, 38, 63, 0)');
   fillAt(ctx, g, () => ellipse(ctx, 70, 45, 46, 26));
+  return canvas;
+}
+
+/** Bank spots where the ducks come to be fed, with the water point in front. */
+export const FEED_SPOTS = [
+  { id: 'feed-west', x: 236, y: 1560, wx: 320, wy: 1560 },
+  { id: 'feed-north', x: 470, y: 1372, wx: 470, wy: 1442 },
+  { id: 'feed-east', x: 726, y: 1660, wx: 660, wy: 1640 },
+];
+
+/** The balloon cart by the gate. */
+export const BALLOON_SPOT = { id: 'balloon-cart', x: 1520, y: 1700 };
+
+/** A scatter of bread crumbs for the ducks. */
+export function crumbTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(14, 14);
+  fillAt(ctx, '#f4d9a8', () => {
+    ellipse(ctx, 5, 6, 3.4, 2.6, 0.4);
+    ellipse(ctx, 9.5, 8.5, 3, 2.2, -0.5);
+    ellipse(ctx, 8, 4, 2.4, 1.8, 0.9);
+  });
+  fillAt(ctx, 'rgba(255,255,255,0.6)', () => ellipse(ctx, 4.4, 5, 1.2, 0.9, 0.3));
+  return canvas;
+}
+
+/** A balloon on a string, coloured to match the cart. */
+export function balloonTexture(color: string): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(46, 74);
+  strokeAt(ctx, 'rgba(80,64,92,0.5)', 1.4, () => {
+    ctx.moveTo(23, 44);
+    ctx.bezierCurveTo(20, 54, 27, 60, 23, 72);
+  });
+  fillAt(ctx, color, () => ellipse(ctx, 23, 26, 15, 18));
+  fillAt(ctx, 'rgba(255,255,255,0.55)', () => ellipse(ctx, 17, 18, 4.6, 6, -0.4));
+  fillAt(ctx, shade(color, -0.14), () => ellipse(ctx, 23, 43, 4.2, 3));
   return canvas;
 }
 

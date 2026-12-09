@@ -8,11 +8,15 @@ import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props'
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import {
   APPLE_TREES,
+  BALLOON_SPOT,
   CAST_SPOT,
   DOCK,
+  FEED_SPOTS,
   appleTexture,
   appleTreeTexture,
+  balloonTexture,
   benchEyesTexture,
+  crumbTexture,
   dockDistance,
   fishShadowTexture,
   fishTexture,
@@ -131,12 +135,15 @@ class ParkScene extends Phaser.Scene {
   private carousel!: Carousel;
   private coaster!: Coaster;
   private fountain!: Fountain;
-  private ducks: { img: Phaser.GameObjects.Image; angle: number }[] = [];
+  private ducks: { img: Phaser.GameObjects.Image; angle: number; cx: number; cy: number }[] = [];
+  private crumbsAt = 0;
+  private balloon: Phaser.GameObjects.Image | null = null;
+  private remoteBalloons = new Map<string, Phaser.GameObjects.Image>();
   /** Where the visitor's body rests while sitting; null when on their feet. */
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0, feed: 0, balloon: 0 };
   private myItems: Item[] = [];
   private fishUntil = 0;
   private fishTimer?: Phaser.Time.TimerEvent;
@@ -307,7 +314,7 @@ class ParkScene extends Phaser.Scene {
     if (!this.textures.exists('pond-duck')) this.textures.addCanvas('pond-duck', duckTexture());
     for (let i = 0; i < 4; i += 1) {
       const img = this.add.image(POND.x, POND.y, 'pond-duck').setDepth(1560).setScale(0.9 + (i % 2) * 0.15);
-      this.ducks.push({ img, angle: (i / 4) * Math.PI * 2 });
+      this.ducks.push({ img, angle: (i / 4) * Math.PI * 2, cx: POND.x, cy: POND.y });
     }
   }
 
@@ -623,6 +630,7 @@ class ParkScene extends Phaser.Scene {
     this.coaster.update(delta);
     this.fountain.update(delta);
     this.updateDucks(dt);
+    this.updateBalloon(time);
     this.updateAmbient(time, dt);
     this.sendMove(time);
 
@@ -711,6 +719,16 @@ class ParkScene extends Phaser.Scene {
       const d = Math.hypot(tree.x - x, tree.y + 40 - y);
       if (d < 108) options.push({ d: d - 8, prompt: { kind: 'apple', label: 'Pick an apple', target: tree.id } });
     }
+    for (const spot of FEED_SPOTS) {
+      const d = Math.hypot(spot.x - x, spot.y - y);
+      if (d < 96) options.push({ d, prompt: { kind: 'feed', label: 'Feed the ducks', target: spot.id } });
+    }
+    {
+      const d = Math.hypot(BALLOON_SPOT.x - x, BALLOON_SPOT.y - y);
+      if (d < 104 && !this.balloon) {
+        options.push({ d, prompt: { kind: 'balloon', label: 'Take a balloon', target: BALLOON_SPOT.id } });
+      }
+    }
     if (!options.length) return null;
     options.sort((a, b) => a.d - b.d);
     return options[0].prompt;
@@ -720,6 +738,8 @@ class ParkScene extends Phaser.Scene {
     if (kind === 'sit') this.toggleSeat();
     else if (kind === 'fish') this.startFishing();
     else if (kind === 'apple') this.pickApple();
+    else if (kind === 'feed') this.feedDucks();
+    else if (kind === 'balloon') this.takeBalloon();
   }
 
   /** Marks an actor as sitting so the character view folds them onto the bench. */
@@ -874,6 +894,98 @@ class ParkScene extends Phaser.Scene {
     else clear();
   }
 
+  private feedDucks(): void {
+    const spot = nearest(FEED_SPOTS, this.self.x, this.self.y, (s) => ({ x: s.x, y: s.y }), 96);
+    if (!spot) return;
+    if (!this.textures.exists('pond-crumb')) this.textures.addCanvas('pond-crumb', crumbTexture());
+    this.self.view.setDir('up');
+    this.crumbsAt = this.time.now;
+
+    // Toss a handful of crumbs out over the water.
+    for (let i = 0; i < 7; i += 1) {
+      const crumb = this.add
+        .image(this.self.x, this.self.y - 40, 'pond-crumb')
+        .setDepth(spot.wy + 6)
+        .setScale(0.7 + Math.random() * 0.5);
+      this.tweens.add({
+        targets: crumb,
+        x: spot.wx + (Math.random() * 70 - 35),
+        y: spot.wy + (Math.random() * 40 - 20),
+        duration: 420 + i * 40,
+        ease: 'Quad.out',
+      });
+      this.tweens.add({
+        targets: crumb,
+        alpha: 0,
+        scale: 0.3,
+        delay: 2600 + i * 200,
+        duration: 900,
+        onComplete: () => crumb.destroy(),
+      });
+    }
+
+    // The ducks paddle over, then wander back to the middle later.
+    this.ducks.forEach((duck, i) => {
+      this.time.delayedCall(i * 120, () => {
+        duck.cx = spot.wx - 40;
+        duck.cy = spot.wy;
+      });
+    });
+    this.time.delayedCall(6500, () => {
+      this.ducks.forEach((duck) => {
+        duck.cx = POND.x;
+        duck.cy = POND.y;
+      });
+    });
+
+    const ring = this.add.image(spot.wx, spot.wy, 'pond-ring').setDepth(spot.wy + 4).setScale(0.2);
+    this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
+    parkAudio.sfx('splash');
+    this.hooks.onAct('feed', 'The ducks are on their way');
+    this.bumpTally('feed', 1);
+    this.net?.sendAction('feed', spot.id);
+  }
+
+  private takeBalloon(): void {
+    if (this.balloon) return;
+    if (Math.hypot(BALLOON_SPOT.x - this.self.x, BALLOON_SPOT.y - this.self.y) > 104) return;
+    const colours = ['#ff8fa3', '#7ec8e3', '#ffd166', '#b6a7f0', '#8fd694'];
+    const colour = colours[Math.floor(Math.random() * colours.length)];
+    const key = 'balloon-' + colour.replace('#', '');
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, balloonTexture(colour));
+    this.balloon = this.add.image(this.self.x + 34, this.self.y - 52, key).setOrigin(0.5, 1).setDepth(this.self.y + 3).setScale(0.2);
+    this.tweens.add({ targets: this.balloon, scale: 1.3, duration: 340, ease: 'Back.out' });
+    parkAudio.sfx('pluck');
+    this.bumpTally('balloon', 1);
+    this.hooks.onAct('balloon', 'Hold on tight!');
+    this.net?.sendAction('balloon', BALLOON_SPOT.id);
+    this.time.delayedCall(45000, () => {
+      if (!this.balloon) return;
+      const b = this.balloon;
+      this.balloon = null;
+      this.tweens.add({ targets: b, y: b.y - 260, alpha: 0, duration: 2200, onComplete: () => b.destroy() });
+    });
+  }
+
+  /** Keeps every balloon bobbing along behind its visitor. */
+  private updateBalloon(time: number): void {
+    const sway = Math.sin(time / 520) * 6;
+    if (this.balloon) {
+      this.balloon.setPosition(this.self.x + 34 + sway, this.self.y - 52 + Math.sin(time / 780) * 5);
+      this.balloon.setDepth(this.self.y + 3);
+    }
+    for (const [id, img] of this.remoteBalloons) {
+      const actor = this.actors.get(id);
+      if (!actor) {
+        img.destroy();
+        this.remoteBalloons.delete(id);
+        continue;
+      }
+      img.setPosition(actor.x + 34 + sway, actor.y - 52 + Math.sin(time / 700) * 5);
+      img.setDepth(actor.y + 3);
+    }
+  }
+
   private pickApple(): void {
     const found = nearest([...this.appleTrees.values()], this.self.x, this.self.y, (t) => ({ x: t.tree.x, y: t.tree.y + 40 }), 108);
     if (!found) return;
@@ -973,8 +1085,11 @@ class ParkScene extends Phaser.Scene {
   private updateDucks(dt: number): void {
     this.ducks.forEach((duck, i) => {
       duck.angle += dt * (0.1 + i * 0.012);
-      const x = POND.x + Math.cos(duck.angle) * (120 + i * 18);
-      const y = POND.y + Math.sin(duck.angle) * (52 + i * 6);
+      // Ducks drift back to the middle of the pond after a snack.
+      duck.cx += (POND.x - duck.cx) * Math.min(1, dt * 0.5);
+      duck.cy += (POND.y - duck.cy) * Math.min(1, dt * 0.5);
+      const x = duck.cx + Math.cos(duck.angle) * (120 + i * 18);
+      const y = duck.cy + Math.sin(duck.angle) * (52 + i * 6);
       duck.img.setPosition(x, y + Math.sin(duck.angle * 3) * 2);
       duck.img.setFlipX(Math.sin(duck.angle) > 0);
       duck.img.setDepth(1556 + (i % 2) * 4);
@@ -1008,6 +1123,35 @@ class ParkScene extends Phaser.Scene {
       return;
     }
     if (actor?.seated) this.setSeated(actor, false);
+    if (action === 'balloon') {
+      const actor = this.actors.get(id);
+      if (actor && !this.remoteBalloons.has(id)) {
+        const colours = ['#ff8fa3', '#7ec8e3', '#ffd166', '#b6a7f0', '#8fd694'];
+        const colour = colours[Math.floor(Math.random() * colours.length)];
+        const key = 'balloon-' + colour.replace('#', '');
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, balloonTexture(colour));
+        this.remoteBalloons.set(id, this.add.image(actor.x + 34, actor.y - 52, key).setOrigin(0.5, 1).setDepth(actor.y + 3).setScale(1.3));
+      }
+    }
+    if (action === 'feed') {
+      const spot = FEED_SPOTS.find((s) => s.id === target);
+      if (spot) {
+        const ring = this.add.image(spot.wx, spot.wy, 'pond-ring').setDepth(spot.wy + 4).setScale(0.2);
+        this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
+        this.ducks.forEach((duck, i) => {
+          this.time.delayedCall(i * 120, () => {
+            duck.cx = spot.wx - 40;
+            duck.cy = spot.wy;
+          });
+        });
+        this.time.delayedCall(6500, () => {
+          this.ducks.forEach((duck) => {
+            duck.cx = POND.x;
+            duck.cy = POND.y;
+          });
+        });
+      }
+    }
     if (action === 'apple') {
       const found = this.appleTrees.get(target);
       if (found) this.tweens.add({ targets: found.img, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 3 });
