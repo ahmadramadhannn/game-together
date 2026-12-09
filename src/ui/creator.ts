@@ -264,18 +264,18 @@ export class Creator {
     this.look = randomLook();
     this.refreshAll();
     this.save();
-    const card = document.querySelector('.preview-card');
-    card?.classList.remove('is-popping');
+    const mirror = document.getElementById('mirror');
+    mirror?.classList.remove('is-popping');
     // Restart the pop animation.
-    void (card as HTMLElement | null)?.offsetWidth;
-    card?.classList.add('is-popping');
+    void mirror?.offsetWidth;
+    mirror?.classList.add('is-popping');
   }
 
   private startPortrait(): void {
     const canvas = document.getElementById('preview') as HTMLCanvasElement | null;
     if (!canvas) return;
     this.portrait?.stop();
-    this.portrait = animatePortrait(canvas, () => this.look);
+    this.portrait = animatePortrait(canvas, () => this.look, { scene: 'room' });
   }
 
   focusName(): void {

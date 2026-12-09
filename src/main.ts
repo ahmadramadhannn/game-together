@@ -22,13 +22,11 @@ function readSound(): boolean {
 let soundOn = readSound();
 
 function paintSoundButton(): void {
-  for (const id of ['sound-toggle', 'splash-sound']) {
-    const btn = document.getElementById(id);
-    if (!btn) continue;
-    btn.textContent = soundOn ? '🔊' : '🔇';
-    btn.setAttribute('aria-pressed', String(soundOn));
-    btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
-  }
+  const btn = document.getElementById('sound-toggle');
+  if (!btn) return;
+  btn.textContent = soundOn ? '🔊' : '🔇';
+  btn.setAttribute('aria-pressed', String(soundOn));
+  btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
 }
 
 function saveSound(): void {
@@ -51,11 +49,9 @@ function toggleSound(): boolean {
 
 function wireSound(): void {
   paintSoundButton();
-  for (const id of ['sound-toggle', 'splash-sound']) {
-    document.getElementById(id)?.addEventListener('click', () => {
-      toggleSound();
-    });
-  }
+  document.getElementById('sound-toggle')?.addEventListener('click', () => {
+    toggleSound();
+  });
 }
 
 const HELP_BODY = `
@@ -71,11 +67,9 @@ const HELP_BODY = `
 `;
 
 function wireHelp(): void {
-  for (const id of ['help-button', 'splash-help']) {
-    document.getElementById(id)?.addEventListener('click', () => {
-      openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Let me in', primary: true }] });
-    });
-  }
+  document.getElementById('help-button')?.addEventListener('click', () => {
+    openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the lobby', primary: true }] });
+  });
 }
 
 async function refreshParkStatus(): Promise<void> {
@@ -102,74 +96,91 @@ const creator = new Creator({
     void enterPark(payload);
   },
 });
-const savedProfile = loadProfile();
 
 let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
 let booting = false;
 
+/* ---------------------------------------------------------- */
+/* Screens: splash → dressing room → park                     */
+/* ---------------------------------------------------------- */
+
 function showGameScreen(): void {
   const splash = document.getElementById('splash');
-  const landing = document.getElementById('landing');
+  const lobby = document.getElementById('lobby');
   const game = document.getElementById('game-screen');
   const loading = document.getElementById('loading-screen');
   if (splash) splash.hidden = true;
-  if (landing) landing.hidden = true;
+  if (lobby) lobby.hidden = true;
   if (game) game.hidden = false;
   if (loading) loading.hidden = false;
   document.body.classList.add('is-playing');
 }
 
-function showLanding(): void {
+function showLobby(): void {
   const splash = document.getElementById('splash');
-  const landing = document.getElementById('landing');
   const game = document.getElementById('game-screen');
   const loading = document.getElementById('loading-screen');
+  const lobby = document.getElementById('lobby');
   if (splash) splash.hidden = true;
-  if (landing) landing.hidden = false;
   if (game) game.hidden = true;
   if (loading) loading.hidden = true;
+  if (lobby) lobby.hidden = false;
   document.body.classList.remove('is-playing', 'game-ready');
+  paintLobby();
   window.scrollTo({ top: 0 });
 }
 
-function showLobby(): void {
-  const splash = document.getElementById('splash');
-  if (splash) splash.hidden = true;
-  showLanding();
-}
-
-function paintSplash(): void {
-  const cta = document.getElementById('splash-cta');
-  const note = document.getElementById('splash-note');
-  const edit = document.getElementById('splash-edit');
-  if (!cta || !note || !edit) return;
-  const name = savedProfile?.name.trim();
-  const label = document.createElement('span');
-  const arrow = document.createElement('span');
-  arrow.className = 'btn-arrow';
-  arrow.textContent = '→';
-  arrow.setAttribute('aria-hidden', 'true');
-  if (name) {
-    label.textContent = 'Continue as ' + name;
-    note.textContent = 'Welcome back. Your name and look are saved on this device.';
-    edit.hidden = false;
-  } else {
-    label.textContent = 'Enter the park';
-    note.textContent = 'No downloads. No sign-up. Just a park.';
-    edit.hidden = true;
+function paintLobby(): void {
+  const note = document.getElementById('dressing-note');
+  const door = document.getElementById('room-door');
+  const name = loadProfile()?.name.trim();
+  if (note) {
+    note.textContent = name
+      ? `Welcome back, ${name}. Your look is saved on this device.`
+      : 'Make a little you — your look is saved on this device.';
   }
-  cta.replaceChildren(label, arrow);
+  if (door) door.title = name ? `Enter the park as ${name}` : 'Enter the park';
 }
 
-function startFromSplash(): void {
-  if (document.body.classList.contains('is-playing') || handle || booting) return;
-  const name = savedProfile?.name.trim();
-  if (savedProfile && name) {
-    void enterPark({ name, look: savedProfile.look, mode: 'online' });
+/** The splash is a few seconds of hello, then it hands over to the lobby. */
+function runSplash(): void {
+  const splash = document.getElementById('splash');
+  if (!splash) {
+    showLobby();
     return;
   }
-  showLobby();
+  const started = performance.now();
+  let leaving = false;
+
+  const endSplash = () => {
+    if (leaving) return;
+    leaving = true;
+    splash.classList.add('is-leaving');
+    window.setTimeout(() => {
+      splash.hidden = true;
+      showLobby();
+    }, 540);
+  };
+
+  splash.addEventListener('pointerdown', endSplash);
+  splash.addEventListener('keydown', endSplash);
+  window.addEventListener('keydown', (event) => {
+    if (splash.hidden) return;
+    if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      endSplash();
+    } else if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+      endSplash();
+    }
+  });
+
+  void waitForFonts().then(() => {
+    const elapsed = performance.now() - started;
+    window.setTimeout(endSplash, Math.max(700, 2250 - elapsed));
+  });
+  // Safety net if the fonts never settle.
+  window.setTimeout(endSplash, 4200);
 }
 
 function waitForFonts(): Promise<void> {
@@ -237,12 +248,12 @@ async function enterPark(payload: { name: string; look: Parameters<typeof create
       if (handle && !document.body.classList.contains('game-ready')) finishBoot();
     }, 8000);
   } catch (error) {
-    showLanding();
+    showLobby();
     booting = false;
     openModal({
       title: 'The gates jammed',
       body: '<p>The park ran into a tangle of bunting. Try again — or take a solo stroll while we untangle it.</p>',
-      actions: [{ label: 'Back to the creator', primary: true }],
+      actions: [{ label: 'Back to the dressing room', primary: true }],
     });
     console.error(error);
     return;
@@ -274,28 +285,35 @@ function leavePark(): void {
   hud = null;
   handle?.leave();
   handle = null;
-  showLanding();
   closeModal();
+  showLobby();
   window.setTimeout(() => void refreshParkStatus(), 350);
 }
 
 creator.mount();
-paintSplash();
 wireSound();
 wireHelp();
-document.getElementById('splash-cta')?.addEventListener('click', startFromSplash);
-document.getElementById('splash-edit')?.addEventListener('click', showLobby);
+paintLobby();
+runSplash();
 void refreshParkStatus();
 window.setInterval(refreshParkStatus, 20000);
 
+// The door in the room leads to the park, same as the button in the wardrobe.
+document.getElementById('room-door')?.addEventListener('click', () => {
+  document.getElementById('enter-online')?.click();
+});
 
 window.addEventListener('keydown', (event) => {
   if (isModalOpen()) return;
   if (event.key === 'Escape') {
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  if (event.key === 'Enter' && !document.getElementById('splash')?.hidden) {
+  // Enter from the dressing room walks you out the door.
+  const lobby = document.getElementById('lobby');
+  if (event.key === 'Enter' && lobby && !lobby.hidden) {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
     event.preventDefault();
-    startFromSplash();
+    document.getElementById('enter-online')?.click();
   }
 });

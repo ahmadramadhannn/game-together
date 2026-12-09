@@ -8,9 +8,9 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 
 ## Highlights
 
-- **Splash, then the lobby** — a one-card hello, then straight into making your visitor. No marketing page in the way.
+- **Splash, then the dressing room** — a few seconds of hello fade into a cosy room with a mirror and an open door. No marketing page in the way.
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
-- **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the splash offers *Continue as …* and drops you straight into the park (the cookie survives port changes, the same way the park does).
+- **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does).
 - **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
 - **Shared multiplayer** — visitors see each other move, chat in-world and send emotes in real time. The server owns the park's wanderers, so everyone meets the same cast.
 - **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
@@ -27,7 +27,7 @@ npm run dev
 
 Open the printed Vite URL (usually <http://localhost:5173>). The park server starts on port `8787`; Vite proxies `/ws` and `/api` to it.
 
-To play with someone else, open the same URL in another browser or send it to a friend on your network — both visitors appear in the same park. The landing badge shows how many people are in the park right now.
+To play with someone else, open the same URL in another browser or send it to a friend on your network — both visitors appear in the same park. The lobby badge shows how many people are in the park right now.
 
 ### Production
 
@@ -65,7 +65,7 @@ npm start
 
 - The browser paints the whole park and all characters at runtime, then renders them as a depth-sorted 2.5D scene: props sort by their base line, characters by their feet, so you can walk behind trees and in front of benches.
 - The server is authoritative for the park's NPC residents and for visitor movement. It broadcasts batched movement at ~9 Hz, validates names, looks and chat, and applies gentle rate limits.
-- The client sends input-only movement at ~11 Hz, interpolates everyone else, and falls back to a local cast of staff if the socket cannot connect. It also polls `/api/status` for the landing-page visitor count.
+- The client sends input-only movement at ~11 Hz, interpolates everyone else, and falls back to a local cast of staff if the socket cannot connect. It also polls `/api/status` for the lobby visitor count.
 - Chat and emotes travel as small JSON messages. Chat is plain text and rendered with `textContent`, never HTML.
 
 ### Server API
@@ -97,7 +97,7 @@ src/
     protocol.ts       Shared message types and sanitizers
     staff.ts          The park's eight resident wanderers (client + server)
   ui/
-    creator.ts        Lobby character creator
+    creator.ts        Dressing-room character creator
     hud.ts            In-park HUD, chat, minimap, touch joystick
     modal.ts          Small dialog helper
   main.ts             App bootstrap: splash → lobby → park

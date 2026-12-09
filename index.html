@@ -13,127 +13,125 @@
   </head>
   <body>
     <div id="app">
-      <section id="splash" class="screen splash" aria-labelledby="splash-title">
-        <div class="splash-sun" aria-hidden="true"></div>
-        <svg class="splash-wheel" viewBox="0 0 240 240" aria-hidden="true">
-          <g fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="120" cy="120" r="86" />
-            <circle cx="120" cy="120" r="8" />
-            <path d="M120 34v86M120 120l86-86M120 120h86M120 120l86 86M120 120v86M120 120l-86 86M120 120H34M120 120L34 34" />
-          </g>
-          <g fill="currentColor">
-            <circle cx="120" cy="34" r="7" /><circle cx="181" cy="59" r="7" /><circle cx="206" cy="120" r="7" />
-            <circle cx="181" cy="181" r="7" /><circle cx="120" cy="206" r="7" /><circle cx="59" cy="181" r="7" />
-            <circle cx="34" cy="120" r="7" /><circle cx="59" cy="59" r="7" />
-          </g>
-        </svg>
-        <header class="topbar splash-topbar">
+      <section id="splash" class="splash" aria-label="Togetherland">
+        <div class="splash-glow" aria-hidden="true"></div>
+        <div class="splash-core">
+          <div class="splash-wheel" aria-hidden="true">
+            <svg viewBox="0 0 200 200">
+              <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <circle cx="100" cy="100" r="72" />
+                <circle cx="100" cy="100" r="9" />
+                <path d="M100 28v72M100 100l51-51M100 100h72M100 100l51 51M100 100v72M100 100l-51 51M100 100H28M100 100L49 49" />
+              </g>
+              <g fill="currentColor">
+                <circle cx="100" cy="28" r="7" /><circle cx="151" cy="49" r="7" /><circle cx="172" cy="100" r="7" />
+                <circle cx="151" cy="151" r="7" /><circle cx="100" cy="172" r="7" /><circle cx="49" cy="151" r="7" />
+                <circle cx="28" cy="100" r="7" /><circle cx="49" cy="49" r="7" />
+              </g>
+            </svg>
+          </div>
+          <p class="splash-kicker">a tiny shared theme park</p>
+          <h1 class="splash-logo">together<em>land</em></h1>
+          <p class="splash-line">Make a little you, then wander a living carnival.<br />Friends and park regulars are waiting around every corner.</p>
+        </div>
+        <div class="splash-loader" aria-hidden="true"><span></span></div>
+        <p class="splash-skip">opening the gates… <em>click anywhere to skip</em></p>
+      </section>
+
+      <section id="lobby" class="screen lobby" hidden>
+        <div class="room" aria-hidden="true">
+          <div class="room-wall">
+            <div class="bunting">
+              <i style="--flag: #ff6b6b"></i><i style="--flag: #ffc857"></i><i style="--flag: #5fd3ad"></i>
+              <i style="--flag: #80bfff"></i><i style="--flag: #ff6b6b"></i><i style="--flag: #ffc857"></i>
+              <i style="--flag: #5fd3ad"></i><i style="--flag: #80bfff"></i><i style="--flag: #ff6b6b"></i>
+              <i style="--flag: #ffc857"></i><i style="--flag: #5fd3ad"></i><i style="--flag: #80bfff"></i>
+            </div>
+            <div class="wall-lamp"><span></span></div>
+            <div class="wall-poster"><b>ALWAYS</b><em>open</em><span>🎡</span></div>
+          </div>
+          <div class="room-floor"></div>
+        </div>
+
+        <header class="topbar lobby-topbar">
           <div class="brand">
             <span class="brand-badge">🎡</span>
             <span class="brand-word">together<em>land</em></span>
           </div>
-          <div class="topbar-right">
-            <button class="icon-btn" id="splash-sound" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
-            <button class="icon-btn" id="splash-help" type="button" aria-label="How to play" title="How to play">?</button>
-          </div>
-        </header>
-        <main class="splash-main">
-          <div class="splash-card">
-            <div class="splash-sticker">A tiny shared theme park</div>
-            <h1 id="splash-title">Wander in.<br /><span class="squiggle">Find your</span> <span class="accent">happy</span> place.</h1>
-            <p class="splash-lede">Design a little you, then explore a living carnival of rides, snacks and friendly faces. Everyone you meet is a real visitor — just like you.</p>
-            <div class="splash-ticket" aria-label="What's inside">
-              <span>🎢 Rides</span><span>👋 Live friends</span><span>🍿 Snacks</span><span>🎠 Carousel</span>
-            </div>
-            <button class="primary-btn splash-cta" id="splash-cta" type="button"><span>Enter the park</span><span class="btn-arrow">→</span></button>
-            <button class="ghost-btn splash-edit" id="splash-edit" type="button" hidden>Change my look</button>
-            <p class="splash-note" id="splash-note">No downloads. No sign-up. Just a park.</p>
-          </div>
-        </main>
-        <footer class="splash-foot">WASD / arrows to walk · Enter to chat · 1–5 emotes</footer>
-      </section>
-
-      <section id="landing" class="screen landing" hidden>
-        <header class="topbar">
-          <a class="brand" href="#" aria-label="Togetherland home">
-            <span class="brand-badge">🎡</span>
-            <span class="brand-word">together<em>land</em></span>
-          </a>
           <div class="topbar-right">
             <span class="park-status" id="park-status"><span class="status-dot"></span><span id="park-status-text">Checking the gates…</span></span>
             <button class="icon-btn" id="sound-toggle" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
             <button class="icon-btn" id="help-button" type="button" aria-label="How to play" title="How to play">?</button>
           </div>
         </header>
-        <main class="landing-main">
-          <section class="hero lobby-hero" aria-labelledby="lobby-title">
-            <div class="lobby-intro">
-              <div class="eyebrow"><span class="eyebrow-dot"></span> Your visitor pass</div>
-              <h1 class="lobby-title" id="lobby-title">Who's <span class="accent">stepping in?</span></h1>
-              <p class="lobby-lede">Make a little you. The park is already humming.</p>
-            </div>
-            <div class="preview-wrap">
-              <div class="preview-card">
-                <canvas id="preview" width="480" height="600" aria-label="Your character preview"></canvas>
-                <div class="preview-plaque"><span id="preview-name">New friend</span><span>visitor</span></div>
-                <div class="preview-sticker">✦ looking good</div>
+
+        <main class="lobby-main">
+          <section class="dressing" aria-label="Your visitor and the door to the park">
+            <button class="room-door" id="room-door" type="button" aria-label="Enter the park" title="Enter the park">
+              <span class="door-panel"><span class="door-window"></span><span class="door-knob"></span></span>
+              <span class="door-sign">to the park</span>
+            </button>
+
+            <div class="mirror" id="mirror">
+              <div class="mirror-glass">
+                <canvas id="preview" width="480" height="620" aria-label="Your character preview"></canvas>
+                <span class="mirror-shine" aria-hidden="true"></span>
               </div>
-              <div class="float-balloon balloon-a" aria-hidden="true"></div>
-              <div class="float-balloon balloon-b" aria-hidden="true"></div>
-              <div class="float-balloon balloon-c" aria-hidden="true"></div>
+              <div class="mirror-plate"><span id="preview-name">New friend</span><em>visitor</em></div>
             </div>
-            <p class="lobby-note"><strong>Saved on this device</strong> — your visitor will be right here next time.</p>
+
+            <div class="room-plant" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p class="dressing-note" id="dressing-note">Your look is saved on this device.</p>
           </section>
-          <aside class="creator" aria-label="Character creator">
-            <div class="creator-head">
-              <div>
-                <p class="creator-kicker">Visitor details</p>
-                <h2>Make yourself</h2>
+
+          <aside class="closet" aria-label="Your wardrobe">
+            <div class="creator closet-inner">
+              <div class="creator-head">
+                <div>
+                  <p class="creator-kicker">Wardrobe</p>
+                  <h2>Dress up</h2>
+                </div>
+                <button class="mini-btn" id="randomize" type="button" title="Randomize character">🎲 Surprise me</button>
               </div>
-              <button class="mini-btn" id="randomize" type="button" title="Randomize character">🎲 Surprise me</button>
-            </div>
-            <label class="name-field">
-              <span>Your name</span>
-              <input id="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="e.g. Juniper" />
-            </label>
-            <div class="creator-tabs" role="tablist" aria-label="Customize your visitor">
-              <button class="creator-tab is-active" data-tab="face" role="tab" aria-selected="true" type="button">Face</button>
-              <button class="creator-tab" data-tab="hair" role="tab" aria-selected="false" type="button">Hair &amp; hats</button>
-              <button class="creator-tab" data-tab="outfit" role="tab" aria-selected="false" type="button">Outfit</button>
-              <button class="creator-tab" data-tab="extras" role="tab" aria-selected="false" type="button">Extras</button>
-            </div>
-            <div class="creator-body">
-              <div class="creator-pane is-active" data-pane="face">
-                <div class="option-group"><h3>Skin tone</h3><div class="swatches" id="skin-swatches"></div></div>
-                <div class="option-group"><h3>Hair style</h3><div class="thumbs" id="hairstyles"></div></div>
-                <div class="option-group"><h3>Hair color</h3><div class="swatches" id="haircolors"></div></div>
+              <label class="name-field">
+                <span>Name tag</span>
+                <input id="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="e.g. Juniper" />
+              </label>
+              <div class="creator-tabs" role="tablist" aria-label="Customize your visitor">
+                <button class="creator-tab is-active" data-tab="face" role="tab" aria-selected="true" type="button">Face</button>
+                <button class="creator-tab" data-tab="hair" role="tab" aria-selected="false" type="button">Hair &amp; hats</button>
+                <button class="creator-tab" data-tab="outfit" role="tab" aria-selected="false" type="button">Outfit</button>
+                <button class="creator-tab" data-tab="extras" role="tab" aria-selected="false" type="button">Extras</button>
               </div>
-              <div class="creator-pane" data-pane="hair">
-                <div class="option-group"><h3>Hat</h3><div class="thumbs" id="hats"></div></div>
-                <div class="option-group"><h3>Hat color</h3><div class="swatches" id="hatcolors"></div></div>
+              <div class="creator-body">
+                <div class="creator-pane is-active" data-pane="face">
+                  <div class="option-group"><h3>Skin tone</h3><div class="swatches" id="skin-swatches"></div></div>
+                  <div class="option-group"><h3>Hair style</h3><div class="thumbs" id="hairstyles"></div></div>
+                  <div class="option-group"><h3>Hair color</h3><div class="swatches" id="haircolors"></div></div>
+                </div>
+                <div class="creator-pane" data-pane="hair">
+                  <div class="option-group"><h3>Hat</h3><div class="thumbs" id="hats"></div></div>
+                  <div class="option-group"><h3>Hat color</h3><div class="swatches" id="hatcolors"></div></div>
+                </div>
+                <div class="creator-pane" data-pane="outfit">
+                  <div class="option-group"><h3>Outfit</h3><div class="thumbs" id="outfits"></div></div>
+                  <div class="option-group"><h3>Outfit color</h3><div class="swatches" id="outfitcolors"></div></div>
+                  <div class="option-group"><h3>Shoes</h3><div class="thumbs" id="shoes"></div></div>
+                  <div class="option-group"><h3>Shoe color</h3><div class="swatches" id="shoecolors"></div></div>
+                </div>
+                <div class="creator-pane" data-pane="extras">
+                  <div class="option-group"><h3>Accessory</h3><div class="thumbs" id="accessories"></div></div>
+                  <div class="tip-card"><strong>Park tip</strong> Everything you pick stays on your visitor pass, so you can hop back in with the same look anytime.</div>
+                </div>
               </div>
-              <div class="creator-pane" data-pane="outfit">
-                <div class="option-group"><h3>Outfit</h3><div class="thumbs" id="outfits"></div></div>
-                <div class="option-group"><h3>Outfit color</h3><div class="swatches" id="outfitcolors"></div></div>
-                <div class="option-group"><h3>Shoes</h3><div class="thumbs" id="shoes"></div></div>
-                <div class="option-group"><h3>Shoe color</h3><div class="swatches" id="shoecolors"></div></div>
+              <div class="enter-area">
+                <button class="primary-btn" id="enter-online" type="button"><span>Enter the park</span><span class="btn-arrow">→</span></button>
+                <button class="ghost-btn" id="enter-solo" type="button">Stroll solo</button>
+                <p class="enter-note" id="enter-note">Multiplayer · share the link with a friend</p>
               </div>
-              <div class="creator-pane" data-pane="extras">
-                <div class="option-group"><h3>Accessory</h3><div class="thumbs" id="accessories"></div></div>
-                <div class="tip-card"><strong>Park tip</strong> Everything you pick stays on your visitor pass, so you can hop back in with the same look anytime.</div>
-              </div>
-            </div>
-            <div class="enter-area">
-              <button class="primary-btn" id="enter-online" type="button"><span>Enter the park</span><span class="btn-arrow">→</span></button>
-              <button class="ghost-btn" id="enter-solo" type="button">Stroll solo</button>
-              <p class="enter-note" id="enter-note">Multiplayer · share the link with a friend</p>
             </div>
           </aside>
         </main>
-        <footer class="landing-foot">
-          <span>Made with Phaser, confetti and a little bit of magic</span>
-          <span>WASD / arrows to walk · Enter to chat · 1–5 emotes</span>
-        </footer>
       </section>
 
       <section id="game-screen" class="screen game-screen" hidden>

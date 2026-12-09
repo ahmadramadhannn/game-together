@@ -1000,13 +1000,153 @@ export interface PortraitHandle {
   repaint(): void;
 }
 
+/** Warm helper: soft sparkles drifting through the portrait. */
+function paintPortraitMotes(ctx: Ctx, w: number, h: number, t: number, alpha = 0.7): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  for (let i = 0; i < 5; i += 1) {
+    const phase = (t * 0.16 + i * 0.21) % 1;
+    const x = w * (0.12 + ((i * 0.19 + 0.06) % 0.78));
+    const y = h * (0.74 - phase * 0.55);
+    const r = w * 0.008 + Math.sin(phase * Math.PI) * w * 0.006;
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * alpha;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The open-air park backdrop used on the splash-era portrait card. */
+function paintParkScene(ctx: Ctx, w: number, h: number): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#ffe8bd');
+  grad.addColorStop(0.55, '#ffd3c0');
+  grad.addColorStop(1, '#ffc0c6');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft sun rings behind the visitor.
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = '#fff6df';
+  for (let i = 0; i < 3; i += 1) {
+    ctx.beginPath();
+    ctx.arc(w / 2, h * 0.46, w * (0.28 + i * 0.1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Park ground with a lazy checker pattern.
+  const groundY = h * 0.78;
+  ctx.fillStyle = '#9ad9b4';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, groundY + h * 0.12, w * 0.85, h * 0.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /**
- * Draws the big creator portrait: a soft park backdrop, a bobbing character,
- * blinking and the occasional wave so the preview feels alive.
+ * The dressing-room backdrop: striped wallpaper, bunting, a warm lamp, a
+ * plank floor and a round rug — the room the visitor dresses up in.
  */
-export function animatePortrait(canvas: HTMLCanvasElement, getLook: () => Look): PortraitHandle {
+function paintRoomScene(ctx: Ctx, w: number, h: number): void {
+  const floorY = h * 0.66;
+
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, '#f8e5c0');
+  wall.addColorStop(1, '#eecf9f');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, floorY);
+
+  // Wallpaper stripes.
+  const stripe = w / 11;
+  for (let i = 0; i < 11; i += 1) {
+    if (i % 2) continue;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.fillRect(i * stripe, 0, stripe * 0.5, floorY);
+  }
+
+  // Bunting strung across the top of the wall.
+  const flagY = h * 0.07;
+  ctx.strokeStyle = 'rgba(52, 38, 63, 0.26)';
+  ctx.lineWidth = Math.max(1, w * 0.004);
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.05, flagY);
+  ctx.quadraticCurveTo(w / 2, flagY + h * 0.06, w * 1.05, flagY);
+  ctx.stroke();
+
+  const flagColors = ['#ff6b6b', '#ffc857', '#5fd3ad', '#80bfff'];
+  for (let i = 0; i < 9; i += 1) {
+    const p = (i + 0.5) / 9;
+    const x = p * w;
+    const y = flagY + Math.sin(p * Math.PI) * h * 0.029;
+    ctx.fillStyle = flagColors[i % flagColors.length];
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.023, y);
+    ctx.lineTo(x + w * 0.023, y);
+    ctx.lineTo(x, y + h * 0.042);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Warm lamp glow spilling in from the corner.
+  const glow = ctx.createRadialGradient(w * 0.88, h * 0.1, 0, w * 0.88, h * 0.1, w * 0.7);
+  glow.addColorStop(0, 'rgba(255, 241, 196, 0.9)');
+  glow.addColorStop(1, 'rgba(255, 241, 196, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, floorY);
+
+  // Wainscot rail.
+  ctx.fillStyle = '#e3bf90';
+  ctx.fillRect(0, floorY - h * 0.058, w, h * 0.058);
+  ctx.fillStyle = 'rgba(52, 38, 63, 0.12)';
+  ctx.fillRect(0, floorY - h * 0.062, w, h * 0.006);
+
+  // Plank floor.
+  const floor = ctx.createLinearGradient(0, floorY, 0, h);
+  floor.addColorStop(0, '#d9a86f');
+  floor.addColorStop(1, '#bf8a51');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, floorY, w, h - floorY);
+
+  ctx.strokeStyle = 'rgba(94, 60, 32, 0.16)';
+  ctx.lineWidth = Math.max(1, w * 0.0025);
+  for (let i = 0; i <= 8; i += 1) {
+    const x = (i / 8) * w;
+    ctx.beginPath();
+    ctx.moveTo(x, floorY);
+    ctx.lineTo(x + (x - w / 2) * 0.22, h);
+    ctx.stroke();
+  }
+
+  // Round rug beneath the visitor.
+  ctx.fillStyle = 'rgba(94, 60, 32, 0.12)';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.912, w * 0.34, h * 0.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#efa99c';
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.9, w * 0.33, h * 0.048, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 250, 244, 0.75)';
+  ctx.lineWidth = Math.max(1.5, w * 0.006);
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.9, w * 0.26, h * 0.034, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/**
+ * Draws the big creator portrait: a bobbing character, blinking and the
+ * occasional smile, indoors in the dressing room or out in the park.
+ */
+export function animatePortrait(
+  canvas: HTMLCanvasElement,
+  getLook: () => Look,
+  options: { scene?: 'park' | 'room' } = {},
+): PortraitHandle {
   const ctx = canvas.getContext('2d');
   if (!ctx) return { stop() {}, repaint() {} };
+  const room = options.scene === 'room';
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;
@@ -1022,50 +1162,15 @@ export function animatePortrait(canvas: HTMLCanvasElement, getLook: () => Look):
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#ffe8bd');
-    grad.addColorStop(0.55, '#ffd3c0');
-    grad.addColorStop(1, '#ffc0c6');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+    if (room) paintRoomScene(ctx, w, h);
+    else paintParkScene(ctx, w, h);
 
-    // Soft sun rings behind the visitor.
-    ctx.save();
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = '#fff6df';
-    for (let i = 0; i < 3; i += 1) {
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.46, w * (0.28 + i * 0.1), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Park ground with a lazy checker pattern.
-    const groundY = h * 0.78;
-    ctx.fillStyle = '#9ad9b4';
-    ctx.beginPath();
-    ctx.ellipse(w / 2, groundY + h * 0.12, w * 0.85, h * 0.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const scale = (h / SPRITE_H) * 0.74;
+    const scale = (h / SPRITE_H) * (room ? 0.7 : 0.74);
     const bob = Math.sin(t * 1.6) * 1.1;
     const blink = Math.sin(t * 0.9) > 0.985;
     const happy = Math.sin(t * 0.55) > 0.4;
 
-    // Park sparkles drifting up behind the visitor.
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    for (let i = 0; i < 5; i += 1) {
-      const phase = (t * 0.16 + i * 0.21) % 1;
-      const x = w * (0.12 + ((i * 0.19 + 0.06) % 0.78));
-      const y = h * (0.74 - phase * 0.55);
-      const r = w * 0.008 + Math.sin(phase * Math.PI) * w * 0.006;
-      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.7;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    paintPortraitMotes(ctx, w, h, t, room ? 0.5 : 0.7);
 
     ctx.save();
     ctx.translate(w / 2, h * 0.855 + bob * 2);
