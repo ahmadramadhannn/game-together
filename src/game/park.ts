@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
+import { parkAudio } from './audio';
 import { paintGround } from './ground';
 import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
@@ -45,6 +46,7 @@ export interface ParkSnapshot {
 export interface ParkHandle {
   say: (text: string) => void;
   emote: (kind: EmoteKind) => void;
+  setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
   snapshot: () => ParkSnapshot[];
   leave: () => void;
@@ -86,6 +88,8 @@ class ParkScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<'up' | 'left' | 'down' | 'right' | 'run', Phaser.Input.Keyboard.Key>;
   private chatting = false;
+  private stickX = 0;
+  private stickY = 0;
   private net?: ParkNet;
   private netStatus: 'idle' | NetStatus = 'idle';
   private ferris!: FerrisWheel;
@@ -126,6 +130,7 @@ class ParkScene extends Phaser.Scene {
 
     this.buildDucks();
     this.buildAmbient();
+    parkAudio.startMusic();
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
     const spawnY = SPAWN.y + (Math.random() * 30 - 15);
@@ -374,7 +379,10 @@ class ParkScene extends Phaser.Scene {
     this.net = new ParkNet(this.visitor, {
       onStatus: (status) => this.onNetStatus(status),
       onHello: (selfId, people) => this.onHello(selfId, people),
-      onJoin: (p) => this.upsertPerson(p),
+      onJoin: (p) => {
+        this.upsertPerson(p);
+        parkAudio.sfx('join');
+      },
       onLeave: (id) => this.removeActor(id),
       onMove: (id, x, y, dir, moving) => {
         const actor = this.actors.get(id);
@@ -387,11 +395,13 @@ class ParkScene extends Phaser.Scene {
         if (id === this.net?.selfId) return;
         const actor = this.actors.get(id);
         actor?.view.say(text);
+        parkAudio.sfx('chat');
         this.hooks.onChat(name, text, false);
       },
       onEmote: (id, emote) => {
         if (id === this.net?.selfId) return;
         this.actors.get(id)?.view.emote(emote);
+        parkAudio.sfx('emote');
       },
       onCount: () => this.reportPeople(),
     });
@@ -489,6 +499,7 @@ class ParkScene extends Phaser.Scene {
       } else {
         actor.moving = false;
       }
+      actor.view.setFocus(this.self.x, this.self.y);
       actor.view.update(time, delta);
     }
 
@@ -520,14 +531,17 @@ class ParkScene extends Phaser.Scene {
     const right = this.cursors.right.isDown || this.keys.right.isDown;
     const up = this.cursors.up.isDown || this.keys.up.isDown;
     const down = this.cursors.down.isDown || this.keys.down.isDown;
-    let vx = (right ? 1 : 0) - (left ? 1 : 0);
-    let vy = (down ? 1 : 0) - (up ? 1 : 0);
+    let vx = (right ? 1 : 0) - (left ? 1 : 0) + this.stickX;
+    let vy = (down ? 1 : 0) - (up ? 1 : 0) + this.stickY;
+    const len = Math.hypot(vx, vy);
 
-    if (vx !== 0 || vy !== 0) {
-      const len = Math.hypot(vx, vy);
-      vx /= len;
-      vy /= len;
-      const speed = this.keys.run.isDown ? 330 : 224;
+    if (len > 0.08) {
+      if (len > 1) {
+        vx /= len;
+        vy /= len;
+      }
+      const intensity = Math.min(1, len);
+      const speed = (this.keys.run.isDown ? 330 : 224) * intensity;
       const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;
@@ -636,17 +650,25 @@ class ParkScene extends Phaser.Scene {
     const clean = sanitizeChat(text);
     if (!clean) return;
     this.self.view.say(clean);
+    parkAudio.sfx('chat');
     this.hooks.onChat(this.self.name, clean, true);
     this.net?.sendChat(clean);
   }
 
   playerEmote(kind: EmoteKind): void {
     this.self.view.emote(kind);
+    parkAudio.sfx(kind === 'jump' ? 'hop' : 'emote');
     this.net?.sendEmote(kind);
+  }
+
+  setStick(x: number, y: number): void {
+    this.stickX = Math.max(-1, Math.min(1, x));
+    this.stickY = Math.max(-1, Math.min(1, y));
   }
 
   setChatting(open: boolean): void {
     this.chatting = open;
+    if (open) this.setStick(0, 0);
     if (this.input.keyboard) this.input.keyboard.enabled = !open;
     if (open) this.self.moving = false;
   }
@@ -677,6 +699,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
   return {
     say: (text) => scene.playerSay(text),
     emote: (kind) => scene.playerEmote(kind),
+    setStick: (x, y) => scene.setStick(x, y),
     setChatting: (open) => scene.setChatting(open),
     snapshot: () => scene.snapshot(),
     leave: () => {

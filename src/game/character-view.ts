@@ -154,6 +154,8 @@ export class CharacterView {
   private idleAt = 0;
   private hopUntil = 0;
   private hopStart = 0;
+  private focusX = 0;
+  private focusY = 0;
 
   constructor(scene: Phaser.Scene, actor: Actor) {
     this.scene = scene;
@@ -266,6 +268,11 @@ export class CharacterView {
     });
   }
 
+  setFocus(x: number, y: number): void {
+    this.focusX = x;
+    this.focusY = y;
+  }
+
   update(time: number, delta: number): void {
     const a = this.actor;
     const bob = a.moving ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
@@ -297,6 +304,13 @@ export class CharacterView {
     this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
     this.tag.setPosition(a.x, a.y - 128 + hopY);
+    if (!a.self && a.npc) {
+      const away = Math.hypot(a.x - this.focusX, a.y - this.focusY);
+      const alpha = away < 210 ? 1 : away > 360 ? 0 : 1 - (away - 210) / 150;
+      this.tag.setAlpha(alpha);
+    } else {
+      this.tag.setAlpha(1);
+    }
 
     if (this.bubble) {
       if (time > this.bubbleUntil) {

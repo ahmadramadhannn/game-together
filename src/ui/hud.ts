@@ -11,6 +11,7 @@ export interface HudOptions {
   onChat: (text: string) => void;
   onEmote: (kind: EmoteKind) => void;
   onChatOpen: (open: boolean) => void;
+  onStick: (x: number, y: number) => void;
   onLeave: () => void;
   onSound: () => boolean;
   onHelp: () => void;
@@ -142,6 +143,7 @@ export class ParkHud {
   private mapTimer = 0;
   private lastZone: Zone | 'none' = 'none';
   private keyHandler: (e: KeyboardEvent) => void;
+  private stickId = -1;
 
   constructor(opts: HudOptions) {
     this.opts = opts;
@@ -195,11 +197,53 @@ export class ParkHud {
     el('hud-help').addEventListener('click', () => this.opts.onHelp());
     this.soundBtns.forEach((btn) => btn.addEventListener('click', () => this.toggleSound()));
 
+    this.bindJoystick();
     this.keyHandler = (e) => this.onKey(e);
     document.addEventListener('keydown', this.keyHandler);
 
     this.drawMap();
     this.mapTimer = window.setInterval(() => this.drawMap(), 280);
+  }
+
+  private bindJoystick(): void {
+    const base = el<HTMLElement>('joystick');
+    const knob = el<HTMLElement>('joystick-knob');
+    const radius = 34;
+    const move = (e: PointerEvent): void => {
+      const rect = base.getBoundingClientRect();
+      const dx = e.clientX - (rect.left + rect.width / 2);
+      const dy = e.clientY - (rect.top + rect.height / 2);
+      const len = Math.hypot(dx, dy);
+      const scale = len > radius ? radius / len : 1;
+      knob.style.transform = 'translate(' + dx * scale + 'px, ' + dy * scale + 'px)';
+      const nx = dx / radius;
+      const ny = dy / radius;
+      const nlen = Math.hypot(nx, ny);
+      this.opts.onStick(nlen > 1 ? nx / nlen : nx, nlen > 1 ? ny / nlen : ny);
+    };
+    const end = (): void => {
+      if (this.stickId === -1) return;
+      this.stickId = -1;
+      knob.style.transform = 'translate(0px, 0px)';
+      this.opts.onStick(0, 0);
+    };
+    base.addEventListener('pointerdown', (e) => {
+      if (this.stickId !== -1) return;
+      this.stickId = e.pointerId;
+      base.setPointerCapture(e.pointerId);
+      move(e);
+      e.preventDefault();
+    });
+    base.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.stickId) move(e);
+    });
+    base.addEventListener('pointerup', (e) => {
+      if (e.pointerId === this.stickId) end();
+    });
+    base.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === this.stickId) end();
+    });
+    base.addEventListener('lostpointercapture', end);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -223,6 +267,10 @@ export class ParkHud {
   }
 
   private openChat(): void {
+    this.opts.onStick(0, 0);
+    this.stickId = -1;
+    const knob = document.getElementById('joystick-knob');
+    if (knob) knob.style.transform = 'translate(0px, 0px)';
     if (this.open) {
       this.input.focus();
       return;

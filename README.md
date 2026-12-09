@@ -2,15 +2,17 @@
 
 A cozy, semi-3D theme park that lives in your browser. Make a little version of yourself, step through the gates and wander a shared carnival of rides, snacks and other visitors.
 
-Built with **Phaser 3**, **TypeScript**, **Vite** and a tiny **WebSocket** park server. Every character, ride and prop is painted procedurally on a canvas — no external art assets required.
+Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park server. Every character, ride and prop is painted procedurally on a canvas — there are no external art assets.
 
 ## Highlights
 
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
-- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane, all in a depth-sorted 2.5D world.
-- **Shared multiplayer park** — jump in with a friend (or three), see their characters move in real time, chat in-world and send emotes.
-- **Solo mode** — the park is still full of wanderers when no server is around.
-- **Everything is generated** — characters and scenery are drawn in code, keeping the project asset-free and easy to remix.
+- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
+- **Shared multiplayer** — visitors see each other move, chat in-world and send emotes in real time. The server owns the park's wanderers, so everyone meets the same cast.
+- **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
+- **A little soundtrack** — a generated music-box waltz and soft chimes. Toggle it with the speaker button.
+- **Touch-friendly** — a virtual joystick appears on touch screens; the HUD adapts on small displays.
+- **Everything is generated** — characters, scenery and audio are made in code, keeping the project asset-free and easy to remix.
 
 ## Getting started
 
@@ -19,9 +21,18 @@ npm install
 npm run dev
 ```
 
-Open the printed Vite URL. The park server runs on port `8787` and Vite proxies `/ws` to it.
+Open the printed Vite URL (usually <http://localhost:5173>). The park server starts on port `8787`; Vite proxies `/ws` and `/api` to it.
 
-To play with someone else, open the same URL in another browser or send it to a friend on your network — both visitors appear in the same park.
+To play with someone else, open the same URL in another browser or send it to a friend on your network — both visitors appear in the same park. The landing badge shows how many people are in the park right now.
+
+### Production
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` serves the built `dist/` folder and the WebSocket park from one process on <http://localhost:8787>. Use `PORT` to change the port.
 
 ### Scripts
 
@@ -32,36 +43,71 @@ To play with someone else, open the same URL in another browser or send it to a 
 | `npm run dev:server` | WebSocket park server only |
 | `npm run build` | Type-check and build the production bundle |
 | `npm start` | Serve `dist/` and the park server on port `8787` |
+| `npm run preview` | Preview the built frontend with Vite |
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | `WASD` / arrow keys | Walk around |
-| `Enter` | Open chat |
-| `Esc` | Close chat / menus |
+| `Shift` | Hurry (a little) |
+| `Space` | Hop |
+| `Enter` or `/` | Open chat |
+| `Esc` | Close chat or a dialog |
 | `1` – `4` | Wave, heart, dance, laugh |
+| Touch joystick | Walk (appears on touch screens) |
+
+## How the park works
+
+- The browser paints the whole park and all characters at runtime, then renders them as a depth-sorted 2.5D scene: props sort by their base line, characters by their feet, so you can walk behind trees and in front of benches.
+- The server is authoritative for the park's NPC residents and for visitor movement. It broadcasts batched movement at ~9 Hz, validates names, looks and chat, and applies gentle rate limits.
+- The client sends input-only movement at ~11 Hz, interpolates everyone else, and falls back to a local cast of staff if the socket cannot connect. It also polls `/api/status` for the landing-page visitor count.
+- Chat and emotes travel as small JSON messages. Chat is plain text and rendered with `textContent`, never HTML.
+
+### Server API
+
+- `GET /api/status` → `{ ok, park, players, visitors, uptime }`
+- `WS /ws` → JSON messages:
+  - client: `join`, `move`, `chat`, `emote`
+  - server: `hello`, `join`, `leave`, `move`, `chat`, `emote`, `count`
 
 ## Project layout
 
 ```
-server/            WebSocket park server (Node + ws)
+server/
+  index.ts          Park server: HTTP status + WebSocket rooms, NPC simulation
 src/
-  data/            Customization palettes, park layout and visitors
-  game/            Phaser scene, character painter and actors, rides
-  net/             WebSocket client
-  ui/              Creator screen + in-park HUD
-  main.ts          App bootstrap
-shared protocol    JSON messages over /ws
+  data/
+    customization.ts  Palettes, hair/hat/outfit catalogues, look validation
+  game/
+    audio.ts          Procedural waltz + chimes
+    character-view.ts Sprites, tags, speech bubbles, emotes
+    net.ts            WebSocket client with reconnect and offline fallback
+    park.ts           Phaser scene, camera, movement, multiplayer wiring
+    world.ts          Park layout, paths, props, collisions, NPC waypoints
+    rides.ts          Ferris wheel, carousel, coaster, fountain
+    painter.ts        The little character painter
+    ground.ts, props.ts, art.ts  Procedural scenery
+  shared/
+    protocol.ts       Shared message types and sanitizers
+    staff.ts          The park's eight resident wanderers (client + server)
+  ui/
+    creator.ts        Name + character creator
+    hud.ts            In-park HUD, chat, minimap, touch joystick
+    modal.ts          Small dialog helper
+  main.ts             App bootstrap and screen transitions
+index.html, src/style.css
 ```
 
 ## Roadmap
 
 - [x] Project scaffold and design system
-- [ ] Character creator with live preview
-- [ ] Procedural theme park world
-- [ ] Multiplayer server, shared NPC visitors, chat and emotes
-- [ ] Solo mode, audio and minimap polish
+- [x] Character creator with live preview
+- [x] Procedural theme park with rides, depth sorting and ambient life
+- [x] Multiplayer server with shared NPCs, chat and emotes
+- [x] Solo fallback, minimap, procedural soundtrack and touch controls
+- [ ] Postcards, park events and more rides
+- [ ] Persistent visitor profiles and friend lists
 
 ## License
 

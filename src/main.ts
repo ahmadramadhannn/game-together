@@ -1,5 +1,6 @@
 import './style.css';
 import { createPark, type ParkHandle } from './game/park';
+import { parkAudio } from './game/audio';
 import { Creator } from './ui/creator';
 import { ParkHud } from './ui/hud';
 import { closeModal, isModalOpen, openModal, wireModal } from './ui/modal';
@@ -39,6 +40,8 @@ function toggleSound(): boolean {
   soundOn = !soundOn;
   saveSound();
   paintSoundButton();
+  if (soundOn) parkAudio.unlock();
+  parkAudio.setEnabled(soundOn);
   window.dispatchEvent(new CustomEvent('togetherland:sound', { detail: soundOn }));
   return soundOn;
 }
@@ -135,6 +138,8 @@ function finishBoot(): void {
 async function enterPark(payload: { name: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
   if (booting || handle) return;
   booting = true;
+  parkAudio.unlock();
+  parkAudio.setEnabled(soundOn);
   closeModal();
   showGameScreen();
   const sub = document.getElementById('loading-sub');
@@ -166,6 +171,7 @@ async function enterPark(payload: { name: string; look: Parameters<typeof create
       onChat: (text) => active.say(text),
       onEmote: (kind) => active.emote(kind),
       onChatOpen: (open) => active.setChatting(open),
+      onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
       onSound: () => toggleSound(),
       onHelp: () => openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the park', primary: true }] }),
@@ -211,12 +217,14 @@ function askLeave(): void {
 }
 
 function leavePark(): void {
+  parkAudio.stopMusic();
   hud?.destroy();
   hud = null;
   handle?.leave();
   handle = null;
   showLanding();
   closeModal();
+  void refreshParkStatus();
 }
 
 creator.mount();
