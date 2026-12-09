@@ -86,9 +86,9 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
 
 function makeBubble(text: string): HTMLCanvasElement {
   const dpr = 2;
-  const font = '600 32px "Nunito", system-ui, sans-serif';
-  const pad = 24;
-  const maxW = 380;
+  const font = '600 28px "Nunito", system-ui, sans-serif';
+  const pad = 20;
+  const maxW = 320;
   const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = font;
   const words = text.split(/\s+/).filter(Boolean);
@@ -107,8 +107,8 @@ function makeBubble(text: string): HTMLCanvasElement {
   if (!lines.length) lines.push('');
   const textW = Math.max(...lines.map((l) => measure.measureText(l).width));
   const w = Math.ceil(textW + pad * 2);
-  const lh = 40;
-  const h = lines.length * lh + pad * 2 + 14;
+  const lh = 35;
+  const h = lines.length * lh + pad * 2 + 12;
   const canvas = document.createElement('canvas');
   canvas.width = (w + 16) * dpr;
   canvas.height = (h + 16) * dpr;

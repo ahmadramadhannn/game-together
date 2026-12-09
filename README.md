@@ -2,6 +2,8 @@
 
 A cozy, semi-3D theme park that lives in your browser. Make a little version of yourself, step through the gates and wander a shared carnival of rides, snacks and other visitors.
 
+![Togetherland: two visitors chatting by the carousel](docs/park.png)
+
 Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park server. Every character, ride and prop is painted procedurally on a canvas — there are no external art assets.
 
 ## Highlights

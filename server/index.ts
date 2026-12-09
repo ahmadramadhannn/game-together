@@ -243,7 +243,12 @@ const MIME: Record<string, string> = {
 async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return false;
+  }
   if (pathname.startsWith('/api/')) return false;
   let file = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   file = normalize(file);
