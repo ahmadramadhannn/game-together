@@ -224,7 +224,7 @@ function leavePark(): void {
   handle = null;
   showLanding();
   closeModal();
-  void refreshParkStatus();
+  window.setTimeout(() => void refreshParkStatus(), 350);
 }
 
 creator.mount();
