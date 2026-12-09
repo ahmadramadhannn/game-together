@@ -2,7 +2,8 @@ import { paintAvatar } from '../game/painter';
 import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
-import { EMOTE_ICONS, type EmoteKind, type Look } from '../shared/protocol';
+import { EMOTE_ICONS, type ActionKind, type EmoteKind, type Item, type Look } from '../shared/protocol';
+import type { ActionPrompt } from '../game/park';
 
 export interface HudOptions {
   name: string;
@@ -15,8 +16,16 @@ export interface HudOptions {
   onLeave: () => void;
   onSound: () => boolean;
   onHelp: () => void;
+  onAct: (kind: ActionKind) => void;
   snapshot: () => ParkSnapshot[];
 }
+
+const ACTION_ICONS: Record<string, string> = {
+  sit: '🪑',
+  stand: '🧍',
+  fish: '🎣',
+  apple: '🍎',
+};
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -135,6 +144,13 @@ export class ParkHud {
   private readonly people: HTMLElement;
   private readonly mapLabel: HTMLElement;
   private readonly soundBtns: HTMLButtonElement[];
+  private readonly actionBtn: HTMLButtonElement;
+  private readonly actionIcon: HTMLElement;
+  private readonly actionLabel: HTMLElement;
+  private readonly pack: HTMLElement;
+  private readonly packItems: HTMLElement;
+  private readonly packStats: HTMLElement;
+  private actionKind: ActionKind | null = null;
   private open = false;
   private soundOn = true;
   private netState: 'connecting' | 'online' | 'solo' = 'solo';
@@ -163,6 +179,15 @@ export class ParkHud {
     this.people = el('hud-people');
     this.mapLabel = document.querySelector('.minimap-label') as HTMLElement;
     this.soundBtns = [el<HTMLButtonElement>('hud-sound')];
+    this.actionBtn = el<HTMLButtonElement>('hud-action');
+    this.actionIcon = el('hud-action-icon');
+    this.actionLabel = el('hud-action-label');
+    this.pack = el('hud-pack');
+    this.packItems = el('hud-pack-items');
+    this.packStats = el('hud-pack-stats');
+    this.actionBtn.addEventListener('click', () => {
+      if (this.actionKind) this.opts.onAct(this.actionKind);
+    });
 
     el('hud-name').textContent = opts.name;
     this.modeLabel.textContent = opts.mode === 'online' ? 'Connecting…' : 'Solo';
@@ -259,6 +284,13 @@ export class ParkHud {
       this.closeChat();
       return;
     }
+    if (e.key === 'e' || e.key === 'E') {
+      if (this.actionKind) {
+        e.preventDefault();
+        this.opts.onAct(this.actionKind);
+      }
+      return;
+    }
     if (!this.open && /^[1-5]$/.test(e.key)) {
       const kinds: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump'];
       const kind = kinds[Number(e.key) - 1];
@@ -343,6 +375,53 @@ export class ParkHud {
       return;
     }
     this.people.textContent = others > 0 ? others + ' park friends pottering about' : 'The park is all yours';
+  }
+
+  setPrompt(prompt: ActionPrompt | null): void {
+    if (!prompt) {
+      this.actionKind = null;
+      this.actionBtn.hidden = true;
+      return;
+    }
+    // Sitting and standing both go through the same toggle.
+    this.actionKind = prompt.kind === 'stand' ? 'sit' : (prompt.kind as ActionKind);
+    this.actionIcon.textContent = ACTION_ICONS[prompt.kind] ?? '✨';
+    this.actionLabel.textContent = prompt.label;
+    this.actionBtn.dataset.kind = prompt.kind;
+    if (this.actionBtn.hidden) {
+      this.actionBtn.hidden = false;
+      this.actionBtn.classList.add('is-popping');
+      window.setTimeout(() => this.actionBtn.classList.remove('is-popping'), 220);
+    }
+  }
+
+  setState(state: { tally: Record<ActionKind, number>; items: Item[] }): void {
+    const counts = new Map<string, { kind: Item['kind']; variant: string; n: number }>();
+    for (const item of state.items) {
+      const key = item.kind + ':' + item.variant;
+      const found = counts.get(key);
+      if (found) found.n += 1;
+      else counts.set(key, { kind: item.kind, variant: item.variant, n: 1 });
+    }
+    this.packItems.textContent = '';
+    const ICONS: Record<Item['kind'], string> = { fish: '🐟', apple: '🍎' };
+    for (const entry of counts.values()) {
+      const chip = document.createElement('span');
+      chip.className = 'hud-pack-item hud-pack-' + entry.kind;
+      chip.textContent = ICONS[entry.kind] + (entry.n > 1 ? ' ×' + entry.n : '');
+      chip.title = entry.variant;
+      this.packItems.appendChild(chip);
+    }
+    const fish = state.items.filter((i) => i.kind === 'fish').length;
+    const apples = state.items.filter((i) => i.kind === 'apple').length;
+    const seats = state.tally.sit;
+    const bits: string[] = [];
+    if (fish) bits.push(fish + ' fish');
+    if (apples) bits.push(apples + ' ' + (apples === 1 ? 'apple' : 'apples'));
+    if (seats) bits.push('sat ' + seats + '×');
+    this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — try the pond';
+    this.pack.hidden = state.items.length === 0;
+    this.pack.classList.toggle('is-empty', state.items.length === 0);
   }
 
   setZone(zone: Zone): void {

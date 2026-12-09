@@ -1085,6 +1085,97 @@ h1 {
 .hud-emotes button:hover { transform: translateY(-3px) rotate(-3deg); background: #fffdf8; }
 .hud-emotes button:active { transform: translateY(2px) scale(0.96); }
 
+.hud-action[hidden] { display: none; }
+
+.hud-action {
+  position: absolute;
+  right: 24px;
+  bottom: 92px;
+  transform: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px 10px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.96);
+  border: 1.5px solid rgba(52, 38, 63, 0.22);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 6px 0 rgba(52, 38, 63, 0.12), 0 26px 40px -26px rgba(52, 38, 63, 0.7);
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  transition: transform 0.16s var(--ease-pop), background 0.16s ease;
+}
+
+.hud-action:hover { transform: translateY(-2px); background: #fffdf8; }
+.hud-action:active { transform: translateY(2px); }
+
+.hud-action[data-kind='fish'] { border-color: rgba(64, 148, 196, 0.42); }
+.hud-action[data-kind='apple'] { border-color: rgba(214, 92, 92, 0.4); }
+.hud-action[data-kind='stand'] { background: rgba(52, 38, 63, 0.82); color: #fff8ea; border-color: rgba(255, 248, 234, 0.3); }
+
+.hud-action-icon { font-size: 19px; line-height: 1; }
+
+.hud-action-key {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: rgba(52, 38, 63, 0.1);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ink-2);
+}
+
+.hud-action.is-popping { animation: action-pop 0.22s var(--ease-pop) both; }
+
+@keyframes action-pop {
+  from { transform: scale(0.86); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.hud-pack {
+  position: absolute;
+  top: 106px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 11px 4px;
+  border-radius: 16px;
+  background: rgba(255, 250, 240, 0.86);
+  border: 1.5px solid rgba(52, 38, 63, 0.16);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 16px 30px -24px rgba(52, 38, 63, 0.5);
+  pointer-events: none;
+  max-width: 190px;
+}
+
+.hud-pack-label {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hud-pack-items { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.hud-pack-item {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.hud-pack-fish { background: rgba(129, 191, 255, 0.34); }
+.hud-pack-apple { background: rgba(255, 107, 107, 0.26); }
+
+.hud-pack-stats { font-size: 10px; font-weight: 800; color: var(--ink-2); }
+
 .joystick {
   position: absolute;
   left: 16px;
@@ -1119,6 +1210,16 @@ h1 {
   .joystick { display: block; }
   .hud-controls-hint { display: none; }
   #game-root canvas { touch-action: none; }
+  .hud-action { bottom: 108px; right: 16px; font-size: 14px; padding: 9px 16px 9px 12px; }
+  .hud-action-key { display: none; }
+  .hud-pack { top: auto; bottom: 108px; left: 12px; }
+}
+
+@media (max-width: 640px) {
+  .minimap-wrap { width: 116px; top: 62px; }
+  .hud-pack { max-width: 132px; }
+  .hud-pack-items { gap: 3px; }
+  .hud-action { bottom: 116px; }
 }
 
 .chat-dock {

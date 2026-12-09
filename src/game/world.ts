@@ -46,7 +46,7 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 110, y: 1650, variant: 0 },
   { kind: 'tree', x: 300, y: 1770, variant: 2 },
   { kind: 'tree', x: 800, y: 1860, variant: 1 },
-  { kind: 'tree', x: 560, y: 1820, variant: 0 },
+  { kind: 'tree', x: 650, y: 1900, variant: 0 },
   { kind: 'tree', x: 1040, y: 1900, variant: 1 },
   { kind: 'tree', x: 1560, y: 1910, variant: 2 },
   { kind: 'tree', x: 1820, y: 1850, variant: 0 },
@@ -57,14 +57,9 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 2480, y: 1120, variant: 2 },
   { kind: 'tree', x: 2420, y: 900, variant: 0 },
   { kind: 'tree', x: 2340, y: 700, variant: 1 },
-  { kind: 'tree', x: 1500, y: 900, variant: 2 },
-  { kind: 'tree', x: 1120, y: 690, variant: 0 },
-  { kind: 'tree', x: 880, y: 980, variant: 1 },
   { kind: 'tree', x: 760, y: 1660, variant: 2 },
   { kind: 'tree', x: 980, y: 1720, variant: 0 },
   { kind: 'tree', x: 2180, y: 800, variant: 1 },
-  { kind: 'tree', x: 1700, y: 1600, variant: 0 },
-  { kind: 'tree', x: 1980, y: 1690, variant: 2 },
 ];
 
 const lamps: PropDef[] = [
@@ -156,6 +151,8 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 520, y: 880, w: 200, h: 80 },
   { kind: 'circle', x: 2060, y: 1290, r: 118 },
   { kind: 'ellipse', x: POND.x, y: POND.y, rx: POND.rx + 10, ry: POND.ry + 8 },
+  // The fishing jetty ends over the water, so its rail keeps you on the bank.
+  { kind: 'rect', x: POND.x - 62, y: POND.y + POND.ry + 6, w: 136, h: 10 },
   { kind: 'rect', x: 1118, y: 1905, w: 66, h: 90 },
   { kind: 'rect', x: 1482, y: 1905, w: 66, h: 90 },
   { kind: 'rect', x: 1520, y: 1648, w: 78, h: 44 },

@@ -44,6 +44,39 @@ export interface Person {
   npc: boolean;
 }
 
+/** Things a visitor can actually do with the park's furniture. */
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'apple';
+
+export const ACTION_LABELS: Record<ActionKind, string> = {
+  sit: 'Sit down',
+  stand: 'Stand up',
+  fish: 'Go fishing',
+  apple: 'Pick an apple',
+};
+
+export type ItemKind = 'fish' | 'apple';
+
+export const ITEM_ICONS: Record<ItemKind, string> = {
+  fish: '🐟',
+  apple: '🍎',
+};
+
+export const ITEM_NAMES: Record<ItemKind, string> = {
+  fish: 'a fish',
+  apple: 'an apple',
+};
+
+export interface Item {
+  id: string;
+  kind: ItemKind;
+  variant: string;
+}
+
+export interface ParkState {
+  tally: Record<ActionKind, number>;
+  items: Item[];
+}
+
 export type ServerMessage =
   | { t: 'hello'; selfId: string; people: Person[] }
   | { t: 'join'; person: Person }
@@ -51,13 +84,16 @@ export type ServerMessage =
   | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean }
   | { t: 'chat'; id: string; name: string; text: string; at: number }
   | { t: 'emote'; id: string; emote: EmoteKind }
-  | { t: 'count'; people: number };
+  | { t: 'count'; people: number }
+  | { t: 'action'; id: string; action: ActionKind; target: string; item?: Item }
+  | { t: 'state'; tally: Record<ActionKind, number> };
 
 export type ClientMessage =
   | { t: 'join'; visitor: Visitor }
   | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean }
   | { t: 'chat'; text: string }
-  | { t: 'emote'; emote: EmoteKind };
+  | { t: 'emote'; emote: EmoteKind }
+  | { t: 'action'; action: ActionKind; target: string };
 
 export function sanitizeName(raw: unknown): string {
   const text = typeof raw === 'string' ? raw : '';

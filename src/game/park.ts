@@ -7,6 +7,25 @@ import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import {
+  APPLE_TREES,
+  CAST_SPOT,
+  DOCK,
+  appleTexture,
+  appleTreeTexture,
+  benchEyesTexture,
+  dockDistance,
+  fishShadowTexture,
+  fishTexture,
+  jettyTexture,
+  boatTexture,
+  makeItem,
+  nearest,
+  splashRingTexture,
+  BENCH_SPOTS,
+  SIT_SPOTS,
+  type Spot,
+} from './actions';
+import {
   NPC_WAYPOINTS,
   POND,
   PROPS,
@@ -19,9 +38,12 @@ import {
 } from './world';
 import {
   sanitizeChat,
+  type ActionKind,
   type Dir,
   type EmoteKind,
+  type Item,
   type Look,
+  type ParkState,
   type Person,
   type Visitor,
 } from '../shared/protocol';
@@ -33,6 +55,17 @@ export interface ParkHooks {
   onChat: (name: string, text: string, self: boolean) => void;
   onZone: (zone: Zone) => void;
   onToast: (text: string) => void;
+  onPrompt: (prompt: ActionPrompt | null) => void;
+  onAct: (action: ActionKind, detail: string) => void;
+  onState: (state: ParkState) => void;
+}
+
+/** What the visitor could do right now, shown by the HUD action button. */
+export interface ActionPrompt {
+  kind: ActionKind | 'stand';
+  label: string;
+  /** Target id the action needs (bench id, tree id, or 'dock'). */
+  target: string;
 }
 
 export interface ParkSnapshot {
@@ -41,11 +74,13 @@ export interface ParkSnapshot {
   dir: Dir;
   self: boolean;
   npc: boolean;
+  seated?: boolean;
 }
 
 export interface ParkHandle {
   say: (text: string) => void;
   emote: (kind: EmoteKind) => void;
+  act: (kind: ActionKind) => void;
   setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
   snapshot: () => ParkSnapshot[];
@@ -97,6 +132,19 @@ class ParkScene extends Phaser.Scene {
   private coaster!: Coaster;
   private fountain!: Fountain;
   private ducks: { img: Phaser.GameObjects.Image; angle: number }[] = [];
+  /** Where the visitor's body rests while sitting; null when on their feet. */
+  private seat: { spotId: string; facing: Dir } | null = null;
+  private facing: Dir = 'up';
+  private prompt: ActionPrompt | null = null;
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0 };
+  private myItems: Item[] = [];
+  private fishUntil = 0;
+  private fishTimer?: Phaser.Time.TimerEvent;
+  private fishLine?: Phaser.GameObjects.Graphics;
+  private bobber?: Phaser.GameObjects.Image;
+  private appleTrees = new Map<string, { tree: (typeof APPLE_TREES)[number]; img: Phaser.GameObjects.Image; left: number; spent: string; full: string }>();
+  private fishShadow?: Phaser.GameObjects.Image;
+  private itemSeq = 0;
   private petals: { img: Phaser.GameObjects.Image; phase: number; speed: number; drift: number }[] = [];
   private lastSend = 0;
   private lastX = 0;
@@ -129,6 +177,9 @@ class ParkScene extends Phaser.Scene {
     this.fountain = new Fountain(this);
 
     this.buildDucks();
+    this.buildBoats();
+    this.buildPlaySpots();
+    this.buildAppleTrees();
     this.buildAmbient();
     parkAudio.startMusic();
 
@@ -257,6 +308,66 @@ class ParkScene extends Phaser.Scene {
     for (let i = 0; i < 4; i += 1) {
       const img = this.add.image(POND.x, POND.y, 'pond-duck').setDepth(1560).setScale(0.9 + (i % 2) * 0.15);
       this.ducks.push({ img, angle: (i / 4) * Math.PI * 2 });
+    }
+  }
+
+  private buildBoats(): void {
+    if (!this.textures.exists('pond-jetty')) this.textures.addCanvas('pond-jetty', jettyTexture());
+    this.add.image(DOCK.x, DOCK.y - 26, 'pond-jetty').setOrigin(0.5, 0.5).setDepth(DOCK.y + 40);
+    if (!this.textures.exists('pond-ring')) this.textures.addCanvas('pond-ring', splashRingTexture());
+    if (!this.textures.exists('pond-shadow')) this.textures.addCanvas('pond-shadow', fishShadowTexture());
+    for (const variant of ['kipper', 'goldie', 'blueboy', 'stripey', 'boot']) {
+      const key = 'fish-' + variant;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, fishTexture(variant));
+    }
+    for (const variant of ['red', 'golden']) {
+      const key = 'apple-' + variant;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, appleTexture(variant));
+    }
+
+  }
+
+  private buildPlaySpots(): void {
+    if (!this.textures.exists('bench-eyes')) this.textures.addCanvas('bench-eyes', benchEyesTexture());
+    // Benches double as seats; a pair of eyes peeks over the backrest so the
+    // furniture tells you it can be used.
+    for (const spot of BENCH_SPOTS) {
+      const eyes = this.add.image(spot.x, spot.y + 2, 'bench-eyes').setOrigin(0.5, 0.72).setDepth(spot.y + 2);
+      if (spot.flip) eyes.setFlipX(true);
+      eyes.setAlpha(0.55);
+      this.tweens.add({
+        targets: eyes,
+        alpha: { from: 0.45, to: 0.9 },
+        duration: 2200 + Math.random() * 900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
+    }
+  }
+
+  private buildAppleTrees(): void {
+    for (let i = 0; i < APPLE_TREES.length; i += 1) {
+      const tree = APPLE_TREES[i];
+      const variant = i % 3 === 2 ? 'golden' : 'red';
+      tree.variant = variant;
+      const full = 'apple-tree-' + variant;
+      const spent = 'apple-tree-' + variant + '-picked';
+      if (!this.textures.exists(full)) this.textures.addCanvas(full, appleTreeTexture(variant, false));
+      if (!this.textures.exists(spent)) this.textures.addCanvas(spent, appleTreeTexture(variant, true));
+      const img = this.add.image(tree.x, tree.y + 6, full).setOrigin(0.5, 1).setDepth(tree.y);
+      img.setScale(0.94);
+      if (tree.lean > 0) img.setFlipX(true);
+      tree.treeNode = img;
+      this.appleTrees.set(tree.id, { tree, img, left: 6, spent, full });
+      this.tweens.add({
+        targets: img,
+        angle: tree.lean * 0.7,
+        duration: 2400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
     }
   }
 
@@ -398,12 +509,16 @@ class ParkScene extends Phaser.Scene {
         parkAudio.sfx('chat');
         this.hooks.onChat(name, text, false);
       },
+      onCount: () => this.reportPeople(),
+      onState: (tally) => {
+        this.hooks.onState({ tally: { ...tally }, items: [...this.myItems] });
+      },
+      onAction: (id, action, target, item) => this.onRemoteAction(id, action, target, item),
       onEmote: (id, emote) => {
         if (id === this.net?.selfId) return;
         this.actors.get(id)?.view.emote(emote);
         parkAudio.sfx('emote');
       },
-      onCount: () => this.reportPeople(),
     });
   }
 
@@ -523,6 +638,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   private updateSelf(dt: number, time: number): void {
+    this.refreshPrompt();
     if (this.chatting) {
       this.self.moving = false;
       return;
@@ -535,13 +651,14 @@ class ParkScene extends Phaser.Scene {
     let vy = (down ? 1 : 0) - (up ? 1 : 0) + this.stickY;
     const len = Math.hypot(vx, vy);
 
+    if (len > 0.08 && this.seat) this.toggleSeat();
     if (len > 0.08) {
       if (len > 1) {
         vx /= len;
         vy /= len;
       }
       const intensity = Math.min(1, len);
-      const speed = (this.keys.run.isDown ? 330 : 224) * intensity;
+      const speed = (this.seat ? (this.keys.run.isDown ? 150 : 132) : this.keys.run.isDown ? 330 : 224) * intensity;
       const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;
@@ -555,6 +672,249 @@ class ParkScene extends Phaser.Scene {
     }
 
     if (Phaser.Input.Keyboard.JustDown(this.cursors.space)) this.playerEmote('jump');
+    if (Phaser.Input.Keyboard.JustDown(this.cursors.shift) && this.seat) this.act('sit');
+  }
+
+  // ------------------------------------------------------- interactions ---
+
+  private refreshPrompt(): void {
+    const next = this.promptFor();
+    const same =
+      (next === null && this.prompt === null) ||
+      (next !== null && this.prompt !== null && next.kind === this.prompt.kind && next.target === this.prompt.target);
+    if (same) return;
+    this.prompt = next;
+    this.hooks.onPrompt(next);
+  }
+
+  private promptFor(): ActionPrompt | null {
+    const x = this.self.x;
+    const y = this.self.y;
+    if (this.seat) return { kind: 'stand', label: 'Stand up', target: this.seat.spotId };
+    if (this.fishUntil !== 0) return null;
+
+    // Everything nearby competes; the closest thing wins so a bench can't
+    // steal the prompt from the apple tree you're standing under.
+    const options: { d: number; prompt: ActionPrompt }[] = [];
+    const dock = dockDistance(x, y);
+    if (dock < 122) options.push({ d: dock - 30, prompt: { kind: 'fish', label: 'Cast a line', target: 'dock' } });
+    for (const spot of SIT_SPOTS) {
+      const d = Math.hypot(spot.sitX - x, spot.sitY - y);
+      if (d < 100) {
+        options.push({
+          d,
+          prompt: { kind: 'sit', label: spot.kind === 'bench' ? 'Take a seat' : 'Sit on the blanket', target: spot.id },
+        });
+      }
+    }
+    for (const tree of APPLE_TREES) {
+      const d = Math.hypot(tree.x - x, tree.y + 40 - y);
+      if (d < 108) options.push({ d: d - 8, prompt: { kind: 'apple', label: 'Pick an apple', target: tree.id } });
+    }
+    if (!options.length) return null;
+    options.sort((a, b) => a.d - b.d);
+    return options[0].prompt;
+  }
+
+  act(kind: ActionKind): void {
+    if (kind === 'sit') this.toggleSeat();
+    else if (kind === 'fish') this.startFishing();
+    else if (kind === 'apple') this.pickApple();
+  }
+
+  /** Marks an actor as sitting so the character view folds them onto the bench. */
+  private setSeated(actor: Actor, seated: boolean, facing?: Dir): void {
+    if (facing) {
+      actor.dir = facing;
+      actor.view.setDir(facing);
+    }
+    actor.seated = seated;
+    actor.moving = false;
+  }
+
+  private toggleSeat(): void {
+    if (this.seat) {
+      const wasFishing = this.fishUntil !== 0;
+      this.seat = null;
+      this.setSeated(this.self, false);
+      this.refreshPrompt();
+      parkAudio.sfx('hop');
+      this.hooks.onAct('sit', 'Standing back up');
+      this.net?.sendAction('stand', 'bench');
+      if (wasFishing) this.stopFishing();
+      return;
+    }
+    const spot = nearest(SIT_SPOTS, this.self.x, this.self.y, (s) => ({ x: s.sitX, y: s.sitY }), 104);
+    if (!spot) return;
+    this.seat = { spotId: spot.id, facing: this.facingFor(spot) };
+    this.self.x = spot.sitX;
+    this.self.y = spot.sitY;
+    this.self.netTarget = { x: spot.sitX, y: spot.sitY };
+    this.setSeated(this.self, true, this.seat.facing);
+    this.sendMoveNow();
+    this.refreshPrompt();
+    this.bumpTally('sit', 1);
+    parkAudio.sfx('sit');
+    this.net?.sendAction('sit', spot.id);
+    this.hooks.onAct('sit', spot.kind === 'picnic' ? 'Picnic blanket' : 'Park bench');
+  }
+
+  private facingFor(spot: Spot): Dir {
+    if (spot.kind === 'picnic') {
+      const dx = this.self.x - spot.x;
+      const dy = this.self.y - spot.y;
+      return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    }
+    // Benches face the viewer (they are drawn in the down-facing direction).
+    return 'down';
+  }
+
+  private bumpTally(kind: ActionKind, delta: number): void {
+    this.tally[kind] = Math.max(0, this.tally[kind] + delta);
+    this.publishState();
+  }
+
+  private publishState(): void {
+    this.hooks.onState({ tally: { ...this.tally }, items: [...this.myItems] });
+  }
+
+  private startFishing(): void {
+    if (this.fishUntil !== 0) return;
+    this.fishUntil = -1;
+    this.refreshPrompt();
+    this.self.view.setDir('up');
+    this.self.dir = 'up';
+
+    // A shadow under the float hints at what is circling below.
+    this.fishShadow = this.add.image(CAST_SPOT.x, CAST_SPOT.y, 'pond-shadow').setDepth(CAST_SPOT.y - 2).setScale(0.62);
+    this.tweens.add({
+      targets: this.fishShadow,
+      x: CAST_SPOT.x + 26,
+      duration: 2600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
+
+    if (!this.bobber) this.bobber = this.add.image(CAST_SPOT.x, CAST_SPOT.y, 'pond-ring').setScale(0.2);
+    this.bobber.setVisible(true).setPosition(CAST_SPOT.x, CAST_SPOT.y).setDepth(CAST_SPOT.y + 1).setAlpha(1).setScale(0.24);
+    this.tweens.add({
+      targets: this.bobber,
+      y: CAST_SPOT.y + 5,
+      scale: 0.18,
+      duration: 780,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
+
+    if (!this.fishLine) this.fishLine = this.add.graphics().setDepth(CAST_SPOT.y + 2);
+    this.drawFishLine();
+    parkAudio.sfx('cast');
+    this.hooks.onAct('fish', 'Line in the water');
+
+    const wait = 2200 + Math.random() * 2600;
+    this.fishTimer = this.time.delayedCall(wait, () => this.landFish());
+  }
+
+  /** A taut rod line from the visitor's hands to the float. */
+  private drawFishLine(): void {
+    if (!this.fishLine) return;
+    const handX = this.self.x + 10;
+    const handY = this.self.y - 46;
+    this.fishLine.clear();
+    this.fishLine.lineStyle(1.6, 0xfdf7ea, 0.85);
+    this.fishLine.beginPath();
+    this.fishLine.moveTo(handX, handY);
+    this.fishLine.lineTo((handX + CAST_SPOT.x) / 2 + 8, (handY + CAST_SPOT.y) / 2 - 26);
+    this.fishLine.lineTo(CAST_SPOT.x, CAST_SPOT.y);
+    this.fishLine.strokePath();
+  }
+
+  private landFish(): void {
+    const item = makeItem('fish', ++this.itemSeq);
+    const key = 'fish-' + item.variant;
+    const fish = this.add.image(CAST_SPOT.x, CAST_SPOT.y, key).setDepth(CAST_SPOT.y + 3).setScale(0.1);
+    const isBoot = item.variant === 'boot';
+    this.tweens.add({ targets: fish, scale: 1.5, angle: isBoot ? -20 : 12, duration: 320, ease: 'Back.out' });
+    this.tweens.add({
+      targets: fish,
+      y: fish.y - 26,
+      angle: isBoot ? -20 : 12,
+      duration: isBoot ? 300 : 260,
+      yoyo: true,
+      repeat: 3,
+      onComplete: () => {
+        this.tweens.add({ targets: fish, alpha: 0, y: fish.y + 12, scale: 0.3, duration: 620, onComplete: () => fish.destroy() });
+      },
+    });
+    parkAudio.sfx(isBoot ? 'oops' : 'catch');
+    this.myItems.push(item);
+    this.bumpTally('fish', 1);
+    this.hooks.onAct('fish', isBoot ? 'An old boot…' : 'A fish on the line!');
+    this.net?.sendAction('fish', 'dock');
+    this.stopFishing(1400);
+  }
+
+  private stopFishing(delay = 0): void {
+    this.fishTimer?.remove(false);
+    this.fishTimer = undefined;
+    const clear = (): void => {
+      this.fishUntil = 0;
+      if (this.bobber) {
+        this.tweens.killTweensOf(this.bobber);
+        this.bobber.setVisible(false);
+      }
+      this.fishLine?.clear();
+      this.fishShadow?.destroy();
+      this.fishShadow = undefined;
+      this.refreshPrompt();
+    };
+    if (delay > 0) this.time.delayedCall(delay, clear);
+    else clear();
+  }
+
+  private pickApple(): void {
+    const found = nearest([...this.appleTrees.values()], this.self.x, this.self.y, (t) => ({ x: t.tree.x, y: t.tree.y + 40 }), 108);
+    if (!found) return;
+    const { tree, img } = found;
+    const variant = tree.variant ?? 'red';
+    // Shake the canopy, then bounce the tree back upright.
+    this.tweens.add({ targets: img, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 3 });
+    const drop = this.add
+      .image(tree.x + (Math.random() * 46 - 23), tree.y - 120, 'apple-' + variant)
+      .setDepth(tree.y + 2)
+      .setScale(0.9);
+    this.tweens.add({
+      targets: drop,
+      y: tree.y + 10,
+      x: this.self.x + (this.self.x < tree.x ? 26 : -26),
+      duration: 620,
+      ease: 'Quad.in',
+      onComplete: () => {
+        this.tweens.add({ targets: drop, y: drop.y - 18, duration: 220, ease: 'Quad.out' });
+        this.tweens.add({ targets: drop, alpha: 0, scale: 0.4, delay: 380, duration: 420, onComplete: () => drop.destroy() });
+      },
+    });
+    parkAudio.sfx('pluck');
+    this.myItems.push(makeItem('apple', ++this.itemSeq));
+    this.myItems[this.myItems.length - 1].variant = variant;
+    this.bumpTally('apple', 1);
+    this.hooks.onAct('apple', variant === 'golden' ? 'A golden apple!' : 'A crisp apple');
+    this.net?.sendAction('apple', tree.id);
+    // Trees run out of fruit for a while, then quietly grow it back.
+    found.left -= 1;
+    if (found.left <= 0) {
+      found.left = 6;
+      img.setTexture(found.spent);
+      this.time.delayedCall(18000, () => {
+        if (img.active) {
+          img.setTexture(found.full);
+          img.setAlpha(0);
+          this.tweens.add({ targets: img, alpha: 1, duration: 900 });
+        }
+      });
+    }
   }
 
   private updateNpc(actor: Actor, time: number, dt: number): void {
@@ -633,6 +993,51 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
+  private onRemoteAction(id: string, action: ActionKind, target: string, item?: Item): void {
+    if (id === this.net?.selfId) return;
+    parkAudio.sfx(action === 'sit' || action === 'stand' ? 'sit' : action === 'fish' ? 'catch' : 'pluck');
+    const actor = this.actors.get(id);
+    if (action === 'sit' || action === 'stand') {
+      const seatSpot = SIT_SPOTS.find((s) => s.id === target);
+      if (actor && seatSpot) {
+        actor.x = seatSpot.sitX;
+        actor.y = seatSpot.sitY;
+        actor.netTarget = { x: seatSpot.sitX, y: seatSpot.sitY };
+        this.setSeated(actor, true, seatSpot.kind === 'bench' ? 'down' : actor.dir);
+      }
+      return;
+    }
+    if (actor?.seated) this.setSeated(actor, false);
+    if (action === 'apple') {
+      const found = this.appleTrees.get(target);
+      if (found) this.tweens.add({ targets: found.img, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 3 });
+    }
+    if (action === 'fish') {
+      if (!this.textures.exists('pond-ring')) this.textures.addCanvas('pond-ring', splashRingTexture());
+      const ring = this.add.image(CAST_SPOT.x, CAST_SPOT.y, 'pond-ring').setDepth(CAST_SPOT.y + 4).setScale(0.3);
+      this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+    }
+    if (item) {
+      const key = (item.kind === 'fish' ? 'fish-' : 'apple-') + item.variant;
+      const actor = this.actors.get(id);
+      const x = actor?.x ?? DOCK.x;
+      const y = actor?.y ?? DOCK.y;
+      if (this.textures.exists(key)) {
+        const badge = this.add.image(x, y - 96, key).setDepth(91000).setScale(0.5);
+        this.tweens.add({ targets: badge, y: y - 132, alpha: 0, duration: 1200, onComplete: () => badge.destroy() });
+      }
+    }
+    void target;
+  }
+
+  private sendMoveNow(): void {
+    this.lastSend = 0;
+    this.lastX = Number.NaN;
+    this.lastY = Number.NaN;
+    this.lastDir = this.self.dir;
+    this.lastMoving = false;
+  }
+
   private sendMove(time: number): void {
     if (!this.net) return;
     if (time - this.lastSend < 90) return;
@@ -675,7 +1080,7 @@ class ParkScene extends Phaser.Scene {
 
   snapshot(): ParkSnapshot[] {
     const out: ParkSnapshot[] = [];
-    for (const a of this.actors.values()) out.push({ x: a.x, y: a.y, dir: a.dir, self: a.self, npc: a.npc });
+    for (const a of this.actors.values()) out.push({ x: a.x, y: a.y, dir: a.dir, self: a.self, npc: a.npc, seated: Boolean(a.seated) });
     return out;
   }
 
@@ -699,6 +1104,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
   return {
     say: (text) => scene.playerSay(text),
     emote: (kind) => scene.playerEmote(kind),
+    act: (kind) => scene.act(kind),
     setStick: (x, y) => scene.setStick(x, y),
     setChatting: (open) => scene.setChatting(open),
     snapshot: () => scene.snapshot(),

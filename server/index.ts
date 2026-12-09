@@ -8,9 +8,11 @@ import {
   EMOTES,
   sanitizeChat,
   sanitizeName,
+  type ActionKind,
   type ClientMessage,
   type Dir,
   type EmoteKind,
+  type Item,
   type Look,
   type Person,
   type ServerMessage,
@@ -38,6 +40,7 @@ interface Guest {
   socket?: WebSocket;
   joinedAt: number;
   lastChatAt: number;
+  lastActionAt: number;
   dirty: boolean;
   target?: { x: number; y: number };
   waitUntil: number;
@@ -48,6 +51,10 @@ interface Guest {
 const guests = new Map<string, Guest>();
 const startedAt = Date.now();
 let joinSeq = 0;
+
+/** The park keeps a shared tally of what everyone has been up to today. */
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0 };
+
 
 function personOf(g: Guest): Person {
   return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, npc: g.npc };
@@ -99,6 +106,7 @@ function makeNpcs(): void {
       npc: true,
       joinedAt: startedAt,
       lastChatAt: 0,
+      lastActionAt: 0,
       dirty: false,
       waitUntil: Date.now() + 1500 + Math.random() * 5000,
       speed: 62 + Math.random() * 30,
@@ -155,6 +163,32 @@ function clampCoord(value: unknown, max: number): number | null {
   return Math.max(0, Math.min(max, value));
 }
 
+const FISH = ['kipper', 'goldie', 'blueboy', 'stripey', 'boot'];
+const APPLES = ['red', 'golden'];
+
+/** Actions are shared: everyone sees who sat down, who's fishing and who is
+ * shaking a tree, and the park keeps a running tally for the day. */
+function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
+  const now = Date.now();
+  if (g.lastActionAt && now - g.lastActionAt < 800) return;
+  if (msg.action !== 'sit' && msg.action !== 'stand' && msg.action !== 'fish' && msg.action !== 'apple') return;
+  if (typeof msg.target !== 'string' || msg.target.length > 24) return;
+  g.lastActionAt = now;
+  let item: Item | undefined;
+  if (msg.action === 'fish') {
+    item = { id: 'fish-' + now, kind: 'fish', variant: FISH[Math.floor(Math.random() * FISH.length)] };
+    tally.fish += 1;
+  } else if (msg.action === 'apple') {
+    // Sometimes the tree just drops a leaf on you.
+    if (Math.random() > 0.18) {
+      item = { id: 'apple-' + now, kind: 'apple', variant: APPLES[Math.floor(Math.random() * APPLES.length)] };
+      tally.apple += 1;
+    }
+  }
+  broadcast({ t: 'action', id: g.id, action: msg.action, target: msg.target, item });
+  if (item) broadcast({ t: 'state', tally });
+}
+
 function handleMove(g: Guest, msg: Extract<ClientMessage, { t: 'move' }>): void {
   const x = clampCoord(msg.x, WORLD.w);
   const y = clampCoord(msg.y, WORLD.h);
@@ -200,6 +234,7 @@ function joinPark(socket: WebSocket, raw: Extract<ClientMessage, { t: 'join' }>)
     socket,
     joinedAt: Date.now(),
     lastChatAt: 0,
+    lastActionAt: 0,
     dirty: false,
     waitUntil: 0,
     speed: 0,
@@ -210,6 +245,7 @@ function joinPark(socket: WebSocket, raw: Extract<ClientMessage, { t: 'join' }>)
   const people: Person[] = [];
   for (const g of guests.values()) people.push(personOf(g));
   send(socket, { t: 'hello', selfId: id, people });
+  send(socket, { t: 'state', tally });
   broadcast({ t: 'join', person: personOf(guest) }, id);
   broadcastCount();
   console.log('[' + new Date().toISOString() + '] ' + name + ' joined (' + realPlayers() + ' playing)');
@@ -354,6 +390,7 @@ wss.on('connection', (socket: WebSocket) => {
     if (message.t === 'move') handleMove(guest, message);
     else if (message.t === 'chat') handleChat(guest, message);
     else if (message.t === 'emote') handleEmote(guest, message);
+    else if (message.t === 'action') handleAction(guest, message);
   });
 
   socket.on('close', () => {

@@ -25,7 +25,7 @@ const MELODY = [
   493.88, 0, 587.33, 523.25, 0, 493.88,
 ];
 
-export type Sfx = 'chat' | 'emote' | 'join' | 'hop';
+export type Sfx = 'chat' | 'emote' | 'join' | 'hop' | 'sit' | 'cast' | 'catch' | 'oops' | 'pluck' | 'splash';
 
 class ParkAudio {
   private ctx?: AudioContext;
@@ -149,6 +149,23 @@ class ParkAudio {
       [523.25, 659.25, 880.0].forEach((f, i) => this.note(f, now + i * 0.055, 0.22, 'triangle', 0.035, master));
     } else if (kind === 'join') {
       [392.0, 523.25, 659.25].forEach((f, i) => this.note(f, now + i * 0.09, 0.4, 'sine', 0.03, master));
+    } else if (kind === 'sit') {
+      this.note(392.0, now, 0.16, 'triangle', 0.045, master);
+      this.note(293.66, now + 0.05, 0.22, 'sine', 0.03, master);
+    } else if (kind === 'cast') {
+      this.note(880.0, now, 0.08, 'sine', 0.03, master);
+      this.note(587.33, now + 0.06, 0.2, 'sine', 0.025, master);
+    } else if (kind === 'catch') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.note(f, now + i * 0.07, 0.26, 'triangle', 0.038, master));
+    } else if (kind === 'oops') {
+      this.note(233.08, now, 0.24, 'square', 0.018, master);
+      this.note(196.0, now + 0.12, 0.3, 'square', 0.016, master);
+    } else if (kind === 'pluck') {
+      this.note(1174.66, now, 0.09, 'triangle', 0.03, master);
+      this.note(1567.98, now + 0.05, 0.12, 'sine', 0.022, master);
+    } else if (kind === 'splash') {
+      this.note(330.0, now, 0.2, 'sine', 0.03, master);
+      this.note(494.0, now + 0.06, 0.24, 'sine', 0.022, master);
     } else {
       this.note(740.0, now, 0.1, 'sine', 0.04, master);
       this.note(988.0, now + 0.06, 0.12, 'sine', 0.03, master);

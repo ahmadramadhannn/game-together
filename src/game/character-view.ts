@@ -16,6 +16,8 @@ export interface Actor {
   target?: { x: number; y: number };
   netTarget?: { x: number; y: number };
   waitUntil: number;
+  /** Set while the visitor is parked on a bench or picnic blanket. */
+  seated?: boolean;
   view: CharacterView;
 }
 
@@ -279,7 +281,9 @@ export class CharacterView {
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14;
 
-    this.sprite.setPosition(a.x, a.y + bob + hopY);
+    // Sitting drops the body onto the seat instead of leaving it hovering.
+    const seatDrop = a.seated ? 10 : 0;
+    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop);
     this.sprite.setDepth(a.y);
     this.shadow.setPosition(a.x, a.y + 3);
     this.shadow.setDepth(a.y - 1);
@@ -301,7 +305,8 @@ export class CharacterView {
       this.sprite.setAngle(0);
     }
 
-    this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
+    if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
+    else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
     this.tag.setPosition(a.x, a.y - 128 + hopY);
     if (!a.self && a.npc) {

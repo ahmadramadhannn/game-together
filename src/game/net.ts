@@ -1,7 +1,9 @@
 import type {
+  ActionKind,
   ClientMessage,
   Dir,
   EmoteKind,
+  Item,
   Person,
   ServerMessage,
   Visitor,
@@ -18,6 +20,8 @@ export interface NetEvents {
   onChat: (id: string, name: string, text: string, at: number) => void;
   onEmote: (id: string, emote: EmoteKind) => void;
   onCount: (people: number) => void;
+  onAction: (id: string, action: ActionKind, target: string, item?: Item) => void;
+  onState: (tally: Record<ActionKind, number>) => void;
 }
 
 function socketUrl(): string {
@@ -124,6 +128,12 @@ export class ParkNet {
       case 'count':
         this.events.onCount(msg.people);
         break;
+      case 'action':
+        this.events.onAction(msg.id, msg.action, msg.target, msg.item);
+        break;
+      case 'state':
+        this.events.onState(msg.tally);
+        break;
       default:
         break;
     }
@@ -158,6 +168,10 @@ export class ParkNet {
 
   sendEmote(emote: EmoteKind): void {
     this.send({ t: 'emote', emote });
+  }
+
+  sendAction(action: ActionKind, target: string): void {
+    this.send({ t: 'action', action, target });
   }
 
   close(): void {

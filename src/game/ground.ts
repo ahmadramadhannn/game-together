@@ -1,4 +1,4 @@
-import { canvasOf, ellipse, fillAt, mulberry32, rgba, shade, strokeAt, type Ctx } from './art';
+import { canvasOf, ellipse, fillAt, mulberry32, rgba, rr, shade, strokeAt, type Ctx } from './art';
 import { ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
 
 const GRASS_TOP = '#b9e8b1';
@@ -246,12 +246,33 @@ function paintPond(ctx: Ctx, rng: () => number): void {
   }
 }
 
+function paintJetty(ctx: Ctx): void {
+  // Board walk pushes out from the south bank, the way a real pond deck would.
+  const x = POND.x + 40;
+  const y = POND.y + POND.ry - 2;
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  fillAt(ctx, '#34263f', () => rr(ctx, x - 82, y - 16, 164, 76, 10));
+  ctx.restore();
+  fillAt(ctx, '#a97c51', () => rr(ctx, x - 80, y - 14, 160, 74, 9));
+  fillAt(ctx, '#c79a6a', () => rr(ctx, x - 76, y - 8, 152, 62, 7));
+  for (let i = 0; i < 9; i += 1) {
+    strokeAt(ctx, 'rgba(94, 60, 32, 0.22)', 1.2, () => {
+      const py = y - 8 + i * 7.6;
+      ctx.moveTo(x - 74, py);
+      ctx.lineTo(x + 74, py);
+    });
+  }
+  fillAt(ctx, 'rgba(255,255,255,0.14)', () => rr(ctx, x - 74, y - 7, 148, 3, 1.5));
+}
+
 export function paintGround(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(WORLD.w, WORLD.h);
   const rng = mulberry32(20260214);
   paintGrass(ctx, rng);
   paintPaths(ctx, rng);
   paintPond(ctx, rng);
+  paintJetty(ctx);
 
   // A wash of warm afternoon light from the top-left.
   const light = ctx.createLinearGradient(0, 0, WORLD.w, WORLD.h);
