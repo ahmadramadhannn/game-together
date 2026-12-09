@@ -7,9 +7,9 @@
   "scripts": {
     "dev": "concurrently -k -n server,web -c magenta,cyan \"npm:dev:server\" \"npm:dev:web\"",
     "dev:web": "vite --host",
-    "dev:server": "node --watch server/index.mjs",
+    "dev:server": "tsx watch server/index.ts",
     "build": "tsc --noEmit && vite build",
-    "start": "node server/index.mjs",
+    "start": "tsx server/index.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "concurrently": "^9.2.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   }

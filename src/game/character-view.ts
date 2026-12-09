@@ -310,7 +310,7 @@ export class CharacterView {
           onComplete: () => b.destroy(),
         });
       } else {
-        this.bubble.setPosition(a.x, a.y - 142 + hopY);
+        this.bubble.setPosition(a.x, a.y - 180 + hopY);
       }
     }
     if (this.emoteIcon) this.emoteIcon.setX(a.x);

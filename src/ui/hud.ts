@@ -136,6 +136,9 @@ export class ParkHud {
   private readonly soundBtns: HTMLButtonElement[];
   private open = false;
   private soundOn = true;
+  private netState: 'connecting' | 'online' | 'solo' = 'solo';
+  private total = 1;
+  private online = 1;
   private mapTimer = 0;
   private lastZone: Zone | 'none' = 'none';
   private keyHandler: (e: KeyboardEvent) => void;
@@ -252,6 +255,7 @@ export class ParkHud {
   }
 
   setNet(state: 'connecting' | 'online' | 'solo'): void {
+    this.netState = state;
     this.badge.classList.remove('is-solo', 'is-connecting');
     if (state === 'online') {
       this.label.textContent = 'Park online';
@@ -265,17 +269,32 @@ export class ParkHud {
       this.modeLabel.textContent = 'Solo';
       this.badge.classList.add('is-solo');
     }
+    this.paintPeople();
   }
 
   setPeople(total: number, online: number): void {
-    const others = Math.max(0, total - 1);
-    if (online > 1) {
-      this.people.textContent = others === 1 ? 'You and 1 friend in the park' : 'You and ' + others + ' friends in the park';
-    } else if (others > 0) {
-      this.people.textContent = others + ' park friends pottering about';
-    } else {
-      this.people.textContent = 'The park is all yours';
+    this.total = total;
+    this.online = online;
+    this.paintPeople();
+  }
+
+  private paintPeople(): void {
+    const others = Math.max(0, this.total - 1);
+    if (this.netState === 'online') {
+      if (this.online > 1) {
+        this.people.textContent = others === 1 ? 'You and 1 friend in the park' : 'You and ' + others + ' friends in the park';
+      } else if (others > 0) {
+        this.people.textContent = others + ' park friends are out strolling';
+      } else {
+        this.people.textContent = 'You are the first one here';
+      }
+      return;
     }
+    if (this.netState === 'connecting') {
+      this.people.textContent = 'Finding friends…';
+      return;
+    }
+    this.people.textContent = others > 0 ? others + ' park friends pottering about' : 'The park is all yours';
   }
 
   setZone(zone: Zone): void {
