@@ -149,6 +149,7 @@ function paintSplash(): void {
   const arrow = document.createElement('span');
   arrow.className = 'btn-arrow';
   arrow.textContent = '→';
+  arrow.setAttribute('aria-hidden', 'true');
   if (name) {
     label.textContent = 'Continue as ' + name;
     note.textContent = 'Welcome back. Your name and look are saved on this device.';

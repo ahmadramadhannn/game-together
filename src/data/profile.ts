@@ -55,8 +55,17 @@ function readLegacy(): SavedProfile | null {
 
 function readCookie(): SavedProfile | null {
   if (typeof document === 'undefined') return null;
+  let rawCookie: string;
+  try {
+    rawCookie = document.cookie;
+  } catch {
+    return null;
+  }
   const prefix = COOKIE_NAME + '=';
-  const part = document.cookie.split('; ').find((entry) => entry.startsWith(prefix));
+  const part = rawCookie
+    .split(';')
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(prefix));
   if (!part) return null;
   try {
     return fromRaw(JSON.parse(decodeURIComponent(part.slice(prefix.length))));
