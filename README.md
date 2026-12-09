@@ -9,6 +9,7 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 ## Highlights
 
 - **Splash, then the dressing room** — a few seconds of hello fade into a cosy room with a mirror and an open door. No marketing page in the way.
+- **Room first on phones** — the mirror and visitor fill the screen; the wardrobe slides up as a bottom sheet when you tap Dress up, with a live mini preview so every change is visible.
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
 - **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does).
 - **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.

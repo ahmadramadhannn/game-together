@@ -2178,6 +2178,13 @@ kbd {
 .closet .ghost-btn { margin-top: 5px; padding: 6px; }
 .closet .enter-note { margin-top: 5px; }
 
+.mobile-actions,
+.closet-sheet-head,
+.closet-scrim,
+.creator-live {
+  display: none;
+}
+
 @keyframes splash-in {
   from { opacity: 0; transform: translateY(16px) scale(0.985); filter: blur(3px); }
   to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
@@ -2227,53 +2234,264 @@ kbd {
 
 @media (max-width: 900px) {
   .lobby {
-    padding: 12px clamp(12px, 3vw, 24px) 18px;
-    overflow: visible;
+    height: 100svh;
+    min-height: 100svh;
+    padding: 12px clamp(12px, 3vw, 24px) calc(12px + env(safe-area-inset-bottom));
+    overflow: hidden;
   }
 
   .lobby-main {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: 6px 0 0;
-    max-width: 560px;
+    display: flex;
+    max-width: none;
+    min-height: 0;
+    gap: 0;
+    padding: 0;
   }
 
   .dressing {
-    flex-direction: row;
-    align-items: flex-end;
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: clamp(12px, 5vw, 34px);
+    gap: 0;
     min-height: 0;
     height: auto;
-    padding: 4px 0 0;
+    padding: 0 0 4px;
   }
 
-  .mirror { width: min(210px, 36vh); min-width: 156px; }
-  .mirror-plate { bottom: -14px; padding: 4px 10px 5px; }
-  .mirror-plate span { font-size: 13px; }
-  .mirror-plate em { font-size: 7.5px; }
-
-  .room-door {
-    position: relative;
-    left: auto;
-    bottom: 6px;
+  .mirror {
     flex: 0 0 auto;
-    width: 62px;
-    height: 128px;
-    gap: 5px;
+    width: min(80vw, 46svh, 360px);
+    min-width: 0;
+    padding: 7px;
+    border-width: 2px;
+    box-shadow:
+      0 9px 0 rgba(52, 38, 63, 0.85),
+      0 40px 54px -32px rgba(52, 38, 63, 0.75);
   }
 
-  .room-door .door-sign { font-size: 7px; padding: 3px 5px; }
-  .dressing-note { display: none; }
-  .room-plant { display: none; }
-  .closet { max-width: 520px; justify-self: center; }
-  .closet .creator-body { height: clamp(190px, 32vh, 280px); }
-  .wall-poster { top: 96px; width: 78px; height: 102px; }
-  .wall-poster b { font-size: 15px; }
-  .wall-poster em { font-size: 12px; }
-  .wall-poster span { font-size: 21px; }
-  .wall-lamp { right: 5%; top: 82px; transform: scale(0.85); }
-  .bunting { top: 66px; left: 2%; right: 2%; }
+  .mirror-plate { bottom: -16px; padding: 5px 13px 6px; }
+  .mirror-plate span { font-size: 15px; }
+  .mirror-plate em { font-size: 8px; }
+
+  .room-door,
+  .room-plant,
+  .dressing-note {
+    display: none;
+  }
+
+  .mobile-actions {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 8px;
+    width: min(100%, 366px);
+    margin-top: 26px;
+  }
+
+  .mobile-enter {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    padding: 13px 15px;
+    border: 1.5px solid var(--coral-deep);
+    border-radius: 15px;
+    background: var(--coral);
+    color: #fffaf4;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    box-shadow: 0 4px 0 var(--coral-deep), 0 14px 22px -16px rgba(225, 77, 77, 0.9);
+    transition: transform 0.16s var(--ease-pop), box-shadow 0.16s ease;
+  }
+
+  .mobile-enter > span:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-enter > span:last-child {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    font-family: var(--font-body);
+    font-size: 14px;
+  }
+
+  .mobile-enter:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--coral-deep); }
+
+  .mobile-dress {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 13px;
+    border: 1.5px solid rgba(52, 38, 63, 0.22);
+    border-radius: 15px;
+    background: #fff9ed;
+    color: var(--ink-2);
+    font-family: var(--font-display);
+    font-size: 12.5px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 rgba(52, 38, 63, 0.14);
+    transition: transform 0.16s var(--ease-pop), box-shadow 0.16s ease;
+  }
+
+  .mobile-dress span { font-size: 14px; }
+  .mobile-dress:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(52, 38, 63, 0.14); }
+
+  .closet-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: rgba(38, 25, 48, 0.46);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.32s ease, visibility 0.32s ease;
+    cursor: pointer;
+  }
+
+  .lobby.is-closet-open .closet-scrim {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .closet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    max-height: 84svh;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1.5px solid rgba(52, 38, 63, 0.18);
+    border-radius: 26px 26px 0 0;
+    background: #f7e9d4;
+    box-shadow: 0 -22px 60px rgba(52, 38, 63, 0.35);
+    overflow: hidden;
+    visibility: hidden;
+    transform: translateY(105%);
+    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0.38s;
+    justify-self: auto;
+    align-self: auto;
+  }
+
+  .lobby.is-closet-open .closet {
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .closet-sheet-head {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 8px 5px 4px;
+  }
+
+  .closet-grabber {
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 99px;
+    background: rgba(52, 38, 63, 0.18);
+  }
+
+  .closet-sheet-title {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .closet-close {
+    margin-left: auto;
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 1.5px solid rgba(52, 38, 63, 0.2);
+    border-radius: 9px;
+    background: #fff9ec;
+    box-shadow: 0 2px 0 rgba(52, 38, 63, 0.14);
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 900;
+  }
+
+  .closet .creator {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    max-height: none;
+    padding: 16px 15px 12px;
+    border-radius: 21px;
+    animation: none;
+    overflow: hidden;
+  }
+
+  .closet .creator::before { inset: 5px; border-radius: 16px; }
+  .closet .creator-head { flex: 0 0 auto; gap: 9px; }
+  .closet .creator-live {
+    display: block;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 62px;
+    border: 1.5px solid rgba(52, 38, 63, 0.16);
+    border-radius: 13px;
+    background: linear-gradient(180deg, #fff7e8, #ffe9c6);
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.45);
+    object-fit: contain;
+  }
+  .closet .creator-kicker { display: none; }
+  .closet .creator h2 { font-size: 26px; }
+  .closet .name-field { flex: 0 0 auto; margin-top: 10px; }
+  .closet .name-field input { font-size: 17px; padding: 10px 12px; }
+  .closet .creator-tabs { flex: 0 0 auto; overflow-x: auto; }
+  .closet .creator-tab { font-size: 11px; padding: 7px 3px; }
+  .closet .mini-btn { padding: 7px 9px; font-size: 11px; }
+  .closet .creator-body {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 120px;
+    max-height: 34svh;
+    margin-top: 10px;
+  }
+  .closet .enter-area { flex: 0 0 auto; margin-top: 9px; padding-top: 10px; }
+  .closet .primary-btn { padding: 11px 16px; font-size: 17px; }
+  .closet .ghost-btn { margin-top: 3px; padding: 5px; }
+  .closet .enter-note { margin-top: 4px; }
+
+  .wall-poster { display: none; }
+  .wall-lamp { top: 76px; right: 5%; transform: scale(0.8); }
+  .bunting { top: 64px; left: 2%; right: 2%; }
+  .room-wall { inset: 0 0 38% 0; }
+  .room-floor { height: 38%; }
 }
 
 @media (max-width: 760px) {
@@ -2286,27 +2504,11 @@ kbd {
   .splash-skip { font-size: 10px; }
   .splash-skip em { display: block; margin: 2px 0 0; }
 
-  .lobby { padding: 10px 10px 14px; }
+  .lobby { padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); }
   .lobby-topbar { align-items: center; }
   .lobby-topbar .brand-word { font-size: 22px; }
-  .lobby-main { max-width: 480px; gap: 12px; }
-  .dressing { gap: 14px; }
-  .mirror { width: min(178px, 33vh); min-width: 142px; padding: 6px; border-width: 1.5px; box-shadow: 0 7px 0 rgba(52, 38, 63, 0.85), 0 22px 36px -24px rgba(52, 38, 63, 0.7); }
-  .room-door { width: 54px; height: 112px; bottom: 3px; }
-  .room-door .door-sign { font-size: 6.5px; letter-spacing: 0.07em; padding: 2px 4px; }
-  .closet .creator { padding: 17px 15px 15px; border-radius: 24px; }
-  .closet .creator::before { inset: 5px; border-radius: 19px; }
-  .closet .creator h2 { font-size: 26px; }
-  .closet .creator-body { height: clamp(180px, 30vh, 260px); }
-  .closet .creator-tabs { overflow-x: auto; }
-  .closet .creator-tab { font-size: 11px; padding: 7px 3px; }
-  .closet .mini-btn { padding: 7px 9px; font-size: 11px; }
-  .closet .name-field input { font-size: 17px; padding: 10px 12px; }
   .bunting { top: 58px; }
-  .wall-poster { display: none; }
   .wall-lamp { top: 64px; right: 4%; transform: scale(0.7); }
-  .room-wall { inset: 0 0 40% 0; }
-  .room-floor { height: 40%; }
 }
 
 @media (max-width: 560px) {
@@ -2320,14 +2522,18 @@ kbd {
 }
 
 @media (max-width: 420px) {
-  .mirror { width: 150px; min-width: 0; }
-  .room-door { width: 50px; height: 104px; }
-  .dressing { gap: 10px; }
   .splash-logo { font-size: 46px; }
+  .mobile-actions { gap: 6px; margin-top: 18px; }
+  .mobile-dress { padding: 0 10px; font-size: 11.5px; }
+  .mobile-enter { padding: 12px 12px; font-size: 16px; }
+  .closet .creator { padding: 14px 12px 10px; }
+  .closet .creator h2 { font-size: 24px; }
 }
 
 @media (max-width: 900px) and (max-height: 700px) {
-  .mirror { width: 154px; }
-  .room-door { width: 52px; height: 108px; }
-  .closet .creator-body { height: 170px; }
+  .mirror { width: min(76vw, 44svh); }
+  .mobile-actions { margin-top: 16px; }
+  .closet { max-height: 92svh; }
+  .closet .creator-body { max-height: 30svh; }
+  .closet .enter-note { display: none; }
 }

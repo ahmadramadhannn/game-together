@@ -82,11 +82,28 @@
 
             <div class="room-plant" aria-hidden="true"><i></i><i></i><i></i></div>
             <p class="dressing-note" id="dressing-note">Your look is saved on this device.</p>
+
+            <div class="mobile-actions">
+              <button class="mobile-dress" id="mobile-dress" type="button" aria-haspopup="dialog" aria-controls="closet" aria-expanded="false">
+                <span aria-hidden="true">👕</span> Dress up
+              </button>
+              <button class="mobile-enter" id="mobile-enter" type="button">
+                <span>Enter the park</span><span aria-hidden="true">→</span>
+              </button>
+            </div>
           </section>
 
-          <aside class="closet" aria-label="Your wardrobe">
+          <button class="closet-scrim" id="closet-scrim" type="button" aria-label="Close wardrobe" tabindex="-1"></button>
+
+          <aside class="closet" id="closet" aria-label="Your wardrobe">
+            <div class="closet-sheet-head">
+              <span class="closet-grabber" aria-hidden="true"></span>
+              <span class="closet-sheet-title">Your wardrobe</span>
+              <button class="closet-close" id="close-closet" type="button">Done</button>
+            </div>
             <div class="creator closet-inner">
               <div class="creator-head">
+                <canvas class="creator-live" id="sheet-preview" width="96" height="124" aria-hidden="true"></canvas>
                 <div>
                   <p class="creator-kicker">Wardrobe</p>
                   <h2>Dress up</h2>

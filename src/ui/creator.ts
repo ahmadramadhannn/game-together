@@ -33,6 +33,7 @@ export class Creator {
   private readonly previewName: HTMLElement;
   private readonly nameInput: HTMLInputElement;
   private readonly note: HTMLElement;
+  private readonly sheetPreview: HTMLCanvasElement | null;
   private thumbs = new Map<string, { kind: ThumbKind; id: string; el: HTMLButtonElement }[]>();
   private events: CreatorEvents;
 
@@ -45,6 +46,7 @@ export class Creator {
     this.previewName = document.getElementById('preview-name')!;
     this.nameInput = document.getElementById('name-input') as HTMLInputElement;
     this.note = document.getElementById('enter-note')!;
+    this.sheetPreview = document.getElementById('sheet-preview') as HTMLCanvasElement | null;
   }
 
   mount(): void {
@@ -108,6 +110,7 @@ export class Creator {
   private refreshAll(): void {
     this.refreshName();
     this.syncActive();
+    if (this.sheetPreview) paintThumbnail(this.sheetPreview, this.look);
   }
 
   private buildSwatches(containerId: string, palette: Palette, key: keyof Look): void {

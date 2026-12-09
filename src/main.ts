@@ -68,6 +68,7 @@ const HELP_BODY = `
 
 function wireHelp(): void {
   document.getElementById('help-button')?.addEventListener('click', () => {
+    setCloset(false, false);
     openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the lobby', primary: true }] });
   });
 }
@@ -101,11 +102,45 @@ let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
 let booting = false;
 
+/** On phones the wardrobe lives in a bottom sheet over the dressing room. */
+function setCloset(open: boolean, restoreFocus = true): void {
+  const lobby = document.getElementById('lobby');
+  if (!lobby) return;
+  const button = document.getElementById('mobile-dress');
+  const closet = document.getElementById('closet');
+  lobby.classList.toggle('is-closet-open', open);
+  button?.setAttribute('aria-expanded', String(open));
+  if (closet) {
+    if (open) {
+      closet.setAttribute('role', 'dialog');
+      closet.setAttribute('aria-modal', 'true');
+    } else {
+      closet.removeAttribute('role');
+      closet.removeAttribute('aria-modal');
+    }
+  }
+  if (open) {
+    // Let the sheet become visible before moving focus into it.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (lobby.classList.contains('is-closet-open')) {
+          document.getElementById('close-closet')?.focus({ preventScroll: true });
+        }
+      });
+    });
+    return;
+  }
+  if (restoreFocus && closet?.contains(document.activeElement)) {
+    button?.focus({ preventScroll: true });
+  }
+}
+
 /* ---------------------------------------------------------- */
 /* Screens: splash → dressing room → park                     */
 /* ---------------------------------------------------------- */
 
 function showGameScreen(): void {
+  setCloset(false, false);
   const splash = document.getElementById('splash');
   const lobby = document.getElementById('lobby');
   const game = document.getElementById('game-screen');
@@ -118,6 +153,7 @@ function showGameScreen(): void {
 }
 
 function showLobby(): void {
+  setCloset(false, false);
   const splash = document.getElementById('splash');
   const game = document.getElementById('game-screen');
   const loading = document.getElementById('loading-screen');
@@ -303,16 +339,40 @@ document.getElementById('room-door')?.addEventListener('click', () => {
   document.getElementById('enter-online')?.click();
 });
 
+document.getElementById('mobile-dress')?.addEventListener('click', () => {
+  setCloset(true);
+});
+document.getElementById('close-closet')?.addEventListener('click', () => {
+  setCloset(false);
+});
+document.getElementById('closet-scrim')?.addEventListener('click', () => {
+  setCloset(false);
+});
+document.getElementById('mobile-enter')?.addEventListener('click', () => {
+  setCloset(false, false);
+  document.getElementById('enter-online')?.click();
+});
+
+window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => {
+  if (event.matches) setCloset(false, false);
+});
+
 window.addEventListener('keydown', (event) => {
   if (isModalOpen()) return;
+  const lobby = document.getElementById('lobby');
   if (event.key === 'Escape') {
+    if (lobby && !lobby.hidden && lobby.classList.contains('is-closet-open')) {
+      event.preventDefault();
+      setCloset(false);
+      return;
+    }
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  // Enter from the dressing room walks you out the door.
-  const lobby = document.getElementById('lobby');
-  if (event.key === 'Enter' && lobby && !lobby.hidden) {
+  // Enter from the dressing-room floor walks you out the door.
+  if (event.key === 'Enter' && lobby && !lobby.hidden && !lobby.classList.contains('is-closet-open')) {
     const active = document.activeElement;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+    if (active instanceof HTMLButtonElement) return;
     event.preventDefault();
     document.getElementById('enter-online')?.click();
   }
