@@ -349,14 +349,17 @@ class ParkScene extends Phaser.Scene {
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
     const spawnY = SPAWN.y + (Math.random() * 30 - 15);
+    // TEMP-TEST warp: ?warp=x,y spawns there (removed before shipping).
+    const warp = new URLSearchParams(location.search).get('warp')?.split(',').map(Number);
+    const useWarp = warp && warp.length === 2 && warp.every(Number.isFinite) && isWalkable(warp[0], warp[1]);
     this.self = this.addActor({
       id: 'self',
       name: this.visitor.name,
       look: this.visitor.look,
       npc: false,
       self: true,
-      x: isWalkable(spawnX, spawnY) ? spawnX : SPAWN.x,
-      y: isWalkable(spawnX, spawnY) ? spawnY : SPAWN.y,
+      x: useWarp ? warp[0] : isWalkable(spawnX, spawnY) ? spawnX : SPAWN.x,
+      y: useWarp ? warp[1] : isWalkable(spawnX, spawnY) ? spawnY : SPAWN.y,
       dir: 'up',
     });
 
