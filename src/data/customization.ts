@@ -177,6 +177,17 @@ export function vehicleSpeed(id: string | undefined, hurry: boolean): number {
   return hurry ? def.hurry : def.cruise;
 }
 
+/**
+ * How fast a wandering park resident rolls (px/s): brisker than a stroll,
+ * calmer than a visitor in a hurry. 0 for foot-powered wanderers, who keep
+ * their own randomized pace.
+ */
+export function vehicleWanderSpeed(id: string | undefined): number {
+  const def = vehicleDef(id);
+  if (def.id === 'none') return 0;
+  return Math.min(185, Math.max(120, Math.round(def.cruise * 0.5)));
+}
+
 export const ACCESSORIES = [
   { id: 'none', label: 'None' },
   { id: 'glasses', label: 'Glasses' },

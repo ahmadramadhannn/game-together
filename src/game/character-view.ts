@@ -182,7 +182,6 @@ export class CharacterView {
     this.actor = actor;
     this.hash = lookKey(actor.look);
     this.ensureTextures();
-    this.ensureAnims();
 
     this.shadow = scene.add.image(actor.x, actor.y + 3, 'actor-shadow').setAlpha(0.28).setDepth(actor.y - 1);
     this.sprite = scene.add.sprite(actor.x, actor.y, this.texKey(actor.dir, 0)).setOrigin(0.5, FEET_Y / SPRITE_H);
@@ -201,31 +200,52 @@ export class CharacterView {
     this.idleAt = scene.time.now + 4000 + Math.random() * 6000;
   }
 
-  private texKey(dir: Dir, frame: number): string {
-    return 'visitor-' + this.hash + '-' + dir + '-' + frame;
+  /**
+   * The same visitor without their ride. While seated, swimming or aboard
+   * a park ride the vehicle is parked, so those poses use this bare set;
+   * everywhere else (walking, rolling, standing) the ride shows.
+   */
+  private get bare(): boolean {
+    const a = this.actor;
+    return Boolean(a.seated || a.swimming || a.riding);
+  }
+
+  private get bareHash(): string {
+    return lookKey({ ...this.actor.look, vehicle: 'none' });
+  }
+
+  private texKey(dir: Dir, frame: number, bare = this.bare): string {
+    return 'visitor-' + (bare ? this.bareHash : this.hash) + '-' + dir + '-' + frame;
   }
 
   private ensureTextures(): void {
-    for (const dir of DIRS) {
-      for (let frame = 0; frame < 4; frame += 1) {
-        const key = this.texKey(dir, frame);
-        if (this.scene.textures.exists(key)) continue;
-        this.scene.textures.addCanvas(key, characterFrame(this.actor.look, dir, frame, SCALE));
+    const sets: { hash: string; look: Look }[] = [{ hash: this.hash, look: this.actor.look }];
+    if ((this.actor.look.vehicle ?? 'none') !== 'none') {
+      sets.push({ hash: this.bareHash, look: { ...this.actor.look, vehicle: 'none' } });
+    }
+    for (const set of sets) {
+      for (const dir of DIRS) {
+        for (let frame = 0; frame < 4; frame += 1) {
+          const key = 'visitor-' + set.hash + '-' + dir + '-' + frame;
+          if (this.scene.textures.exists(key)) continue;
+          this.scene.textures.addCanvas(key, characterFrame(set.look, dir, frame, SCALE));
+        }
+        const blinkKey = 'visitor-' + set.hash + '-' + dir + '-blink';
+        if (!this.scene.textures.exists(blinkKey)) {
+          this.scene.textures.addCanvas(blinkKey, characterFrame(set.look, dir, 0, SCALE, true));
+        }
       }
-      const blinkKey = 'visitor-' + this.hash + '-' + dir + '-blink';
-      if (!this.scene.textures.exists(blinkKey)) {
-        this.scene.textures.addCanvas(blinkKey, characterFrame(this.actor.look, dir, 0, SCALE, true));
-      }
+      this.ensureAnims(set.hash);
     }
   }
 
-  private ensureAnims(): void {
+  private ensureAnims(hash: string): void {
     for (const dir of DIRS) {
-      const key = 'walk-' + this.hash + '-' + dir;
+      const key = 'walk-' + hash + '-' + dir;
       if (this.scene.anims.exists(key)) continue;
       this.scene.anims.create({
         key,
-        frames: [0, 1, 2, 3].map((frame) => ({ key: this.texKey(dir, frame) })),
+        frames: [0, 1, 2, 3].map((frame) => ({ key: 'visitor-' + hash + '-' + dir + '-' + frame })),
         frameRate: 8,
         repeat: -1,
       });
@@ -323,7 +343,7 @@ export class CharacterView {
     this.shadow.setAlpha(0.28 - hopT * 0.12);
 
     if (a.moving && !a.riding) {
-      const key = 'walk-' + this.hash + '-' + a.dir;
+      const key = 'walk-' + (this.bare ? this.bareHash : this.hash) + '-' + a.dir;
       if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
         this.sprite.play(key, true);
       }
@@ -331,7 +351,7 @@ export class CharacterView {
     } else {
       if (this.sprite.anims.isPlaying) this.sprite.stop();
       const blink = time < this.blinkAt + 160;
-      const tex = blink ? 'visitor-' + this.hash + '-' + a.dir + '-blink' : this.texKey(a.dir, 0);
+      const tex = blink ? 'visitor-' + (this.bare ? this.bareHash : this.hash) + '-' + a.dir + '-blink' : this.texKey(a.dir, 0);
       if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
       if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
       // A passenger leans with the vehicle's sway instead of snapping upright.

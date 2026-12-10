@@ -60,7 +60,8 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     const actor: Actor = {
       id: 'room-player',
       name: this.launch.name,
-      look: this.launch.look,
+      // Rides stay parked outside — game rooms are walked on foot.
+      look: { ...this.launch.look, vehicle: 'none' },
       npc: false,
       self: true,
       x: this.room.start.x,

@@ -67,6 +67,7 @@ import {
   type Visitor,
 } from '../shared/protocol';
 import { loadProfile, saveWallet } from '../data/profile';
+import { vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
 import {
   COIN_REWARDS,
   STARTING_WALLET,
@@ -627,7 +628,8 @@ class ParkScene extends Phaser.Scene {
       y: opts.y,
       dir: opts.dir,
       moving: false,
-      speed: 62 + Math.random() * 34,
+      // Riders roll at a cheerful clip; everyone else strolls.
+      speed: vehicleWanderSpeed(opts.look.vehicle) || 62 + Math.random() * 34,
       waitUntil: 0,
       view: null as unknown as CharacterView,
     };
@@ -878,7 +880,11 @@ class ParkScene extends Phaser.Scene {
         vy /= len;
       }
       const intensity = Math.min(1, len);
-      const speed = (this.seat ? (this.keys.run.isDown ? 150 : 132) : this.keys.run.isDown ? 330 : 224) * intensity;
+      // The chosen ride sets the pace (on foot: walk 224, hurry 330);
+      // holding Shift hurries on any vehicle. Standing up from a seat
+      // keeps its little hop-off speed.
+      const speed =
+        (this.seat ? (this.keys.run.isDown ? 150 : 132) : vehicleSpeed(this.self.look.vehicle, this.keys.run.isDown)) * intensity;
       const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;

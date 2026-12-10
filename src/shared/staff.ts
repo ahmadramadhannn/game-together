@@ -12,7 +12,7 @@ export const STAFF: StaffMember[] = [
   {
     name: 'Milo',
     spot: [1240, 1560],
-    look: { ...DEFAULT_LOOK, skin: 3, hairStyle: 'curly', hairColor: 2, hat: 'beanie', hatColor: 4, outfit: 'overalls', outfitColor: 1, shoes: 'boots', shoeColor: 5, accessory: 'scarf' },
+    look: { ...DEFAULT_LOOK, skin: 3, hairStyle: 'curly', hairColor: 2, hat: 'beanie', hatColor: 4, outfit: 'overalls', outfitColor: 1, shoes: 'boots', shoeColor: 5, accessory: 'scarf', vehicle: 'bicycle' },
   },
   {
     name: 'Poppy',
@@ -27,7 +27,7 @@ export const STAFF: StaffMember[] = [
   {
     name: 'Finn',
     spot: [1580, 1480],
-    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'spiky', hairColor: 1, hat: 'cap', hatColor: 2, outfit: 'hoodie', outfitColor: 0, shoes: 'hightops', shoeColor: 6, accessory: 'backpack' },
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'spiky', hairColor: 1, hat: 'cap', hatColor: 2, outfit: 'hoodie', outfitColor: 0, shoes: 'hightops', shoeColor: 6, accessory: 'backpack', vehicle: 'scooter' },
   },
   {
     name: 'Clover',
@@ -42,7 +42,7 @@ export const STAFF: StaffMember[] = [
   {
     name: 'Bram',
     spot: [1300, 1210],
-    look: { ...DEFAULT_LOOK, skin: 8, hairStyle: 'wavy', hairColor: 5, hat: 'cowboy', hatColor: 9, outfit: 'jacket', outfitColor: 2, shoes: 'boots', shoeColor: 1, accessory: 'none' },
+    look: { ...DEFAULT_LOOK, skin: 8, hairStyle: 'wavy', hairColor: 5, hat: 'cowboy', hatColor: 9, outfit: 'jacket', outfitColor: 2, shoes: 'boots', shoeColor: 1, accessory: 'none', vehicle: 'wheelchair' },
   },
   {
     name: 'Wren',
@@ -52,7 +52,7 @@ export const STAFF: StaffMember[] = [
   {
     name: 'Sasa',
     spot: [7400, 3520],
-    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'ponytail', hairColor: 3, hat: 'sunhat', hatColor: 1, outfit: 'dress', outfitColor: 5, shoes: 'sandals', shoeColor: 3, accessory: 'scarf' },
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'ponytail', hairColor: 3, hat: 'sunhat', hatColor: 1, outfit: 'dress', outfitColor: 5, shoes: 'sandals', shoeColor: 3, accessory: 'scarf', vehicle: 'moped' },
   },
   {
     name: 'Dimas',

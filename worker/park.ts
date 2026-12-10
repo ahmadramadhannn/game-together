@@ -31,7 +31,7 @@ import {
 } from '../src/shared/protocol';
 import { STAFF } from '../src/shared/staff';
 import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
-import { normalizeLook } from '../src/data/customization';
+import { normalizeLook, vehicleWanderSpeed } from '../src/data/customization';
 import { NPC_WAYPOINTS, SPAWN, WORLD, isWalkable, moveWithCollision } from '../src/game/world';
 
 const TICK_MS = 160;
@@ -249,7 +249,7 @@ export class Park extends DurableObject<ParkEnv> {
         lastActionAt: 0,
         dirty: false,
         waitUntil: Date.now() + 1500 + Math.random() * 5000,
-        speed: 62 + Math.random() * 30,
+        speed: vehicleWanderSpeed(member.look.vehicle) || 62 + Math.random() * 30,
         alive: true,
       });
     });
