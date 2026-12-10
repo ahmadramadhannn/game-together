@@ -504,14 +504,17 @@ export function dockDistance(x: number, y: number): number {
 }
 
 export function makeItem(kind: ItemKind, seq: number): Item {
-  const pool: readonly string[] = kind === 'fish' ? FISH_VARIANTS : HARVEST[kind].variants;
+  const pool: readonly string[] =
+    kind === 'fish' ? FISH_VARIANTS : kind in HARVEST ? HARVEST[kind as HarvestKind].variants : ['prize'];
   const variant = pool[Math.floor(Math.random() * pool.length)];
   return { id: 'item-' + seq + '-' + Math.random().toString(36).slice(2, 6), kind, variant };
 }
 
 /** Small dropped prop: picked things tumble down, fish flop on the jetty. */
 export function dropItemTexture(item: Item): HTMLCanvasElement {
-  return item.kind === 'fish' ? fishTexture(item.variant) : harvestItemTexture(item.kind, item.variant);
+  if (item.kind === 'fish') return fishTexture(item.variant);
+  if (!(item.kind in HARVEST)) return harvestItemTexture('apple', 'red');
+  return harvestItemTexture(item.kind as HarvestKind, item.variant);
 }
 
 export function fishShadowTexture(): HTMLCanvasElement {

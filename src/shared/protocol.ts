@@ -72,7 +72,13 @@ export type ItemKind =
   | 'blueberry'
   | 'flower'
   | 'blossom'
-  | 'winterberry';
+  | 'winterberry'
+  // Prizes won at the game booths.
+  | 'plush'
+  | 'trophy'
+  | 'medal'
+  | 'kite'
+  | 'duck';
 
 export const ITEM_ICONS: Record<ItemKind, string> = {
   fish: '🐟',
@@ -88,6 +94,11 @@ export const ITEM_ICONS: Record<ItemKind, string> = {
   flower: '🌼',
   blossom: '🌸',
   winterberry: '🔴',
+  plush: '🧸',
+  trophy: '🏆',
+  medal: '🏅',
+  kite: '🪁',
+  duck: '🦆',
 };
 
 export const ITEM_NAMES: Record<ItemKind, string> = {
@@ -104,6 +115,11 @@ export const ITEM_NAMES: Record<ItemKind, string> = {
   flower: 'a flower',
   blossom: 'a blossom sprig',
   winterberry: 'winterberries',
+  plush: 'a plush bear',
+  trophy: 'a trophy',
+  medal: 'a medal',
+  kite: 'a kite',
+  duck: 'a toy duck',
 };
 
 export interface Item {
@@ -115,6 +131,8 @@ export interface Item {
 export interface ParkState {
   tally: Record<ActionKind, number>;
   items: Item[];
+  /** The visitor's own tickets, coins and game record (see wallet.ts). */
+  wallet: import('./wallet').Wallet;
 }
 
 export type ServerMessage =
@@ -133,7 +151,7 @@ export type ClientMessage =
   | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean }
   | { t: 'chat'; text: string }
   | { t: 'emote'; emote: EmoteKind }
-  | { t: 'action'; action: ActionKind; target: string };
+  | { t: 'action'; action: ActionKind; target: string; item?: Item };
 
 export function sanitizeName(raw: unknown): string {
   const text = typeof raw === 'string' ? raw : '';

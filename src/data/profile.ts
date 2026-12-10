@@ -1,4 +1,6 @@
 import type { Look } from '../shared/protocol';
+import type { Wallet } from '../shared/wallet';
+import { normalizeWallet } from '../shared/wallet';
 import { normalizeLook } from './customization';
 
 export interface SavedProfile {
@@ -13,6 +15,8 @@ export interface SavedProfile {
   claimedAt: number;
   /** Token presented on join so the server can bind the claimed name. */
   passId?: string;
+  /** Tickets, coins and game record; absent until the first park visit. */
+  wallet?: Wallet;
 }
 
 const STORAGE_KEY = 'togetherland.profile';
@@ -31,7 +35,7 @@ function readStorage(key: string): string | null {
 
 function fromRaw(raw: unknown): SavedProfile | null {
   if (!raw || typeof raw !== 'object') return null;
-  const data = raw as { name?: unknown; look?: unknown; at?: unknown; claimedAt?: unknown; passId?: unknown };
+  const data = raw as { name?: unknown; look?: unknown; at?: unknown; claimedAt?: unknown; passId?: unknown; wallet?: unknown };
   const name = typeof data.name === 'string' ? data.name.slice(0, 16) : '';
   const at = typeof data.at === 'number' && Number.isFinite(data.at) ? data.at : 0;
   // Profiles saved before claiming existed were already walking around the
@@ -48,7 +52,8 @@ function fromRaw(raw: unknown): SavedProfile | null {
           : 1;
   const passId =
     typeof data.passId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(data.passId) ? data.passId : undefined;
-  return { name, look: normalizeLook(data.look), at, claimedAt, passId };
+  const wallet = data.wallet && typeof data.wallet === 'object' ? normalizeWallet(data.wallet) : undefined;
+  return { name, look: normalizeLook(data.look), at, claimedAt, passId, wallet };
 }
 
 function readLocal(): SavedProfile | null {
@@ -139,7 +144,7 @@ export function profileNameLocked(profile: SavedProfile | null): boolean {
 export function saveProfile(
   name: string,
   look: Look,
-  opts: { claim?: boolean } = {},
+  opts: { claim?: boolean; wallet?: Wallet } = {},
 ): SavedProfile {
   const existing = loadProfile();
   const claimed = profileNameLocked(existing) ? existing! : null;
@@ -157,6 +162,9 @@ export function saveProfile(
     at: Date.now(),
     claimedAt,
     passId: claimed?.passId ?? (claimedAt ? newPassId() : existing?.passId),
+    // The dressing room only ever rewrites name + look; the wallet written
+    // by a park visit rides along untouched unless a caller passes one.
+    wallet: opts.wallet ? normalizeWallet(opts.wallet) : existing?.wallet,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
@@ -165,4 +173,26 @@ export function saveProfile(
   }
   persistCookie(profile);
   return profile;
+}
+
+/**
+ * Writes just the wallet (tickets/coins/record) onto the visitor pass,
+ * leaving the claimed name and look exactly as they are. Called whenever
+ * the park changes the wallet, so spending a ticket survives a restart.
+ */
+export function saveWallet(wallet: Wallet): void {
+  const existing = loadProfile();
+  const base: SavedProfile = existing ?? {
+    name: '',
+    look: normalizeLook(undefined),
+    at: Date.now(),
+    claimedAt: 0,
+  };
+  const next: SavedProfile = { ...base, wallet: normalizeWallet(wallet), at: Date.now() };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage can be full or blocked */
+  }
+  persistCookie(next);
 }

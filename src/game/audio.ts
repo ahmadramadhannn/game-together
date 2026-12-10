@@ -25,7 +25,7 @@ const MELODY = [
   493.88, 0, 587.33, 523.25, 0, 493.88,
 ];
 
-export type Sfx = 'chat' | 'emote' | 'join' | 'hop' | 'sit' | 'cast' | 'catch' | 'oops' | 'pluck' | 'splash' | 'beep' | 'go' | 'win';
+export type Sfx = 'chat' | 'emote' | 'join' | 'hop' | 'sit' | 'cast' | 'catch' | 'oops' | 'pluck' | 'splash' | 'beep' | 'go' | 'win' | 'coin' | 'pop' | 'tick';
 
 class ParkAudio {
   private ctx?: AudioContext;
@@ -168,6 +168,14 @@ class ParkAudio {
       this.note(494.0, now + 0.06, 0.24, 'sine', 0.022, master);
     } else if (kind === 'beep') {
       this.note(440.0, now, 0.14, 'square', 0.022, master);
+    } else if (kind === 'coin') {
+      this.note(987.77, now, 0.09, 'square', 0.02, master);
+      this.note(1318.5, now + 0.07, 0.18, 'square', 0.02, master);
+    } else if (kind === 'pop') {
+      this.note(220.0, now, 0.07, 'square', 0.028, master);
+      this.note(880.0, now + 0.02, 0.06, 'sine', 0.03, master);
+    } else if (kind === 'tick') {
+      this.note(1174.66, now, 0.05, 'square', 0.016, master);
     } else if (kind === 'go') {
       this.note(880.0, now, 0.34, 'square', 0.028, master);
       this.note(1318.5, now + 0.02, 0.3, 'triangle', 0.03, master);

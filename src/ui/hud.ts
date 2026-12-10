@@ -2,7 +2,7 @@ import { paintAvatar } from '../game/painter';
 import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
-import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look } from '../shared/protocol';
+import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look, type ParkState } from '../shared/protocol';
 import type { ActionPrompt, GameHudState } from '../game/park';
 
 export type { GameHudState };
@@ -147,6 +147,7 @@ export class ParkHud {
   private readonly badge: HTMLElement;
   private readonly label: HTMLElement;
   private readonly modeLabel: HTMLElement;
+  private readonly walletLabel: HTMLElement;
   private readonly people: HTMLElement;
   private readonly mapLabel: HTMLElement;
   private readonly soundBtns: HTMLButtonElement[];
@@ -188,6 +189,7 @@ export class ParkHud {
     this.badge = el('online-badge');
     this.label = el('online-label');
     this.modeLabel = el('hud-mode');
+    this.walletLabel = el('hud-wallet');
     this.people = el('hud-people');
     this.mapLabel = document.querySelector('.minimap-label') as HTMLElement;
     this.soundBtns = [el<HTMLButtonElement>('hud-sound')];
@@ -418,7 +420,7 @@ export class ParkHud {
     }
   }
 
-  setState(state: { tally: Record<ActionKind, number>; items: Item[] }): void {
+  setState(state: ParkState): void {
     const counts = new Map<string, { kind: Item['kind']; variant: string; n: number }>();
     for (const item of state.items) {
       const key = item.kind + ':' + item.variant;
@@ -438,13 +440,17 @@ export class ParkHud {
     const fish = state.items.filter((i) => i.kind === 'fish').length;
     const picked = state.items.length - fish;
     const seats = state.tally.sit;
+    this.walletLabel.textContent = '🎟️ ' + state.wallet.tickets + ' · ⭐ ' + state.wallet.coins;
+    this.walletLabel.classList.toggle('is-low', state.wallet.tickets === 0);
     const bits: string[] = [];
     if (fish) bits.push(fish + ' fish');
     if (picked) bits.push(picked + ' picked');
     if (seats) bits.push('sat ' + seats + '×');
     if (state.tally.feed) bits.push('fed ' + state.tally.feed + '×');
     if (state.tally.balloon) bits.push('balloons ' + state.tally.balloon + '×');
-    if (state.tally.play) bits.push('games ' + state.tally.play + '×');
+    if (state.wallet.plays) bits.push('games ' + state.wallet.plays + '×');
+    else if (state.tally.play) bits.push('games ' + state.tally.play + '×');
+    if (state.wallet.wins) bits.push('won ' + state.wallet.wins + '×');
     this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — go play';
     const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
     this.pack.hidden = empty;

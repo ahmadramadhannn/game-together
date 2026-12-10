@@ -60,6 +60,17 @@ import {
   type Person,
   type Visitor,
 } from '../shared/protocol';
+import { loadProfile, saveWallet } from '../data/profile';
+import {
+  COIN_REWARDS,
+  STARTING_WALLET,
+  TICKET_PACKS,
+  applyWelcomeGift,
+  buyPack,
+  earnCoins as addCoins,
+  normalizeWallet,
+  type Wallet,
+} from '../shared/wallet';
 
 export interface ParkHooks {
   onReady: () => void;
@@ -109,6 +120,11 @@ export interface ParkHandle {
   setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
   quitGame: () => void;
+  /** Buys a ticket pack (see TICKET_PACKS); false when coins run short. */
+  buyTickets: (packIndex: number) => boolean;
+  /** Claims the broke-visitor gift of tickets, when eligible. */
+  claimWelcomeGift: () => boolean;
+  getWallet: () => Wallet;
   snapshot: () => ParkSnapshot[];
   leave: () => void;
 }
@@ -166,6 +182,9 @@ class ParkScene extends Phaser.Scene {
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
   private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0 };
+  /** Tickets & coins on the visitor pass; persisted on every change. */
+  private wallet: Wallet;
+  private walletIsFresh: boolean;
   private myItems: Item[] = [];
   private fishUntil = 0;
   private fishTimer?: Phaser.Time.TimerEvent;
@@ -191,6 +210,9 @@ class ParkScene extends Phaser.Scene {
     this.visitor = visitor;
     this.mode = mode;
     this.hooks = hooks;
+    const savedWallet = loadProfile()?.wallet;
+    this.walletIsFresh = !savedWallet;
+    this.wallet = savedWallet ? normalizeWallet(savedWallet) : { ...STARTING_WALLET };
   }
 
   create(): void {
@@ -242,6 +264,13 @@ class ParkScene extends Phaser.Scene {
     }
 
     this.reportPeople();
+    this.publishState();
+    if (this.walletIsFresh) {
+      saveWallet(this.wallet);
+      this.time.delayedCall(1200, () =>
+        this.hooks.onToast('Welcome to Togetherland! 🎟️ ' + this.wallet.tickets + ' tickets and ⭐ ' + this.wallet.coins + ' coins to start — the ticket booth by the gates tops you up.'),
+      );
+    }
     this.lastZone = zoneAt(this.self.x, this.self.y);
     this.hooks.onZone(this.lastZone);
 
@@ -542,7 +571,7 @@ class ParkScene extends Phaser.Scene {
       },
       onCount: () => this.reportPeople(),
       onState: (tally) => {
-        this.hooks.onState({ tally: { ...tally }, items: [...this.myItems] });
+        this.hooks.onState({ tally: { ...tally }, items: [...this.myItems], wallet: { ...this.wallet } });
       },
       onAction: (id, action, target, item) => this.onRemoteAction(id, action, target, item),
       onEmote: (id, emote) => {
@@ -876,7 +905,40 @@ class ParkScene extends Phaser.Scene {
   }
 
   private publishState(): void {
-    this.hooks.onState({ tally: { ...this.tally }, items: [...this.myItems] });
+    this.hooks.onState({ tally: { ...this.tally }, items: [...this.myItems], wallet: { ...this.wallet } });
+  }
+
+  private setWallet(next: Wallet): void {
+    this.wallet = normalizeWallet(next);
+    saveWallet(this.wallet);
+    this.publishState();
+  }
+
+  private earnCoins(coins: number): void {
+    if (coins <= 0) return;
+    this.setWallet(addCoins(this.wallet, coins));
+  }
+
+  buyTickets(packIndex: number): boolean {
+    const pack = TICKET_PACKS[packIndex];
+    if (!pack) return false;
+    const next = buyPack(this.wallet, pack);
+    if (!next) return false;
+    this.setWallet(next);
+    parkAudio.sfx('coin');
+    return true;
+  }
+
+  claimWelcomeGift(): boolean {
+    const next = applyWelcomeGift(this.wallet);
+    if (next.tickets === this.wallet.tickets) return false;
+    this.setWallet(next);
+    parkAudio.sfx('coin');
+    return true;
+  }
+
+  getWallet(): Wallet {
+    return { ...this.wallet };
   }
 
   private startFishing(): void {
@@ -950,6 +1012,7 @@ class ParkScene extends Phaser.Scene {
       },
     });
     parkAudio.sfx(isBoot ? 'oops' : 'catch');
+    this.earnCoins(isBoot ? COIN_REWARDS.boot : COIN_REWARDS.fish);
     this.myItems.push(item);
     this.bumpTally('fish', 1);
     this.hooks.onAct('fish', isBoot ? 'An old boot…' : 'A fish on the line!');
@@ -1022,6 +1085,7 @@ class ParkScene extends Phaser.Scene {
     const ring = this.add.image(spot.wx, spot.wy, 'pond-ring').setDepth(spot.wy + 4).setScale(0.2);
     this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
     parkAudio.sfx('splash');
+    this.earnCoins(COIN_REWARDS.feed);
     this.hooks.onAct('feed', 'The ducks are on their way');
     this.bumpTally('feed', 1);
     this.net?.sendAction('feed', spot.id);
@@ -1038,6 +1102,7 @@ class ParkScene extends Phaser.Scene {
     this.tweens.add({ targets: this.balloon, scale: 1.3, duration: 340, ease: 'Back.out' });
     parkAudio.sfx('pluck');
     this.bumpTally('balloon', 1);
+    this.earnCoins(COIN_REWARDS.balloon);
     this.hooks.onAct('balloon', 'Hold on tight!');
     this.net?.sendAction('balloon', BALLOON_SPOT.id);
     this.time.delayedCall(45000, () => {
@@ -1099,6 +1164,7 @@ class ParkScene extends Phaser.Scene {
       },
     });
     parkAudio.sfx('pluck');
+    this.earnCoins(COIN_REWARDS.pick);
     const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant };
     this.myItems.push(item);
     this.bumpTally('pick', 1);
@@ -1259,8 +1325,8 @@ class ParkScene extends Phaser.Scene {
     }
     if (item) {
       const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
-      if (item.kind !== 'fish' && !this.textures.exists(key) && item.kind in HARVEST) {
-        this.textures.addCanvas(key, harvestItemTexture(item.kind, item.variant));
+      if (item.kind !== 'fish' && !this.textures.exists(key) && (item.kind as string) in HARVEST) {
+        this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
       }
       const actor = this.actors.get(id);
       const x = actor?.x ?? DOCK.x;
@@ -1360,6 +1426,9 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     setStick: (x, y) => scene.setStick(x, y),
     setChatting: (open) => scene.setChatting(open),
     quitGame: () => scene.quitGame(),
+    buyTickets: (i) => scene.buyTickets(i),
+    claimWelcomeGift: () => scene.claimWelcomeGift(),
+    getWallet: () => scene.getWallet(),
     snapshot: () => scene.snapshot(),
     leave: () => {
       scene.leave();

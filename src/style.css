@@ -977,6 +977,15 @@ h1 {
   color: var(--muted);
 }
 
+.me-meta .hud-wallet {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: #8a6d1d;
+  font-variant-numeric: tabular-nums;
+}
+
+.me-meta .hud-wallet.is-low { color: var(--coral-deep); animation: dot-pulse 1.6s ease-out infinite; }
+
 .hud-people {
   padding: 6px 12px;
   border-radius: 999px;
