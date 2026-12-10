@@ -51,7 +51,7 @@ export interface Person {
 }
 
 /** Things a visitor can actually do with the park's furniture. */
-export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim';
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy';
 
 export const ACTION_LABELS: Record<ActionKind, string> = {
   sit: 'Sit down',
@@ -62,6 +62,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   balloon: 'Take a balloon',
   play: 'Play a park game',
   swim: 'Go swimming',
+  buy: 'Buy a snack',
 };
 
 export type ItemKind =
@@ -78,6 +79,10 @@ export type ItemKind =
   | 'flower'
   | 'blossom'
   | 'winterberry'
+  // Snacks bought from vendors and food trucks.
+  | 'icecream'
+  | 'popcorn'
+  | 'lemonade'
   // Prizes won at the game booths.
   | 'plush'
   | 'trophy'
@@ -99,6 +104,9 @@ export const ITEM_ICONS: Record<ItemKind, string> = {
   flower: '🌼',
   blossom: '🌸',
   winterberry: '🔴',
+  icecream: '🍦',
+  popcorn: '🍿',
+  lemonade: '🥤',
   plush: '🧸',
   trophy: '🏆',
   medal: '🏅',
@@ -120,6 +128,9 @@ export const ITEM_NAMES: Record<ItemKind, string> = {
   flower: 'a flower',
   blossom: 'a blossom sprig',
   winterberry: 'winterberries',
+  icecream: 'an ice cream',
+  popcorn: 'popcorn',
+  lemonade: 'a lemonade',
   plush: 'a plush bear',
   trophy: 'a trophy',
   medal: 'a medal',

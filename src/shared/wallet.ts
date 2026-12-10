@@ -67,6 +67,12 @@ export function canAffordPack(wallet: Wallet, pack: TicketPack): boolean {
   return wallet.coins >= pack.coins;
 }
 
+/** Spends coins (snacks, treats); returns the new wallet, or null if short. */
+export function spendCoins(wallet: Wallet, amount: number): Wallet | null {
+  if (amount <= 0 || wallet.coins < amount) return null;
+  return { ...wallet, coins: wallet.coins - Math.floor(amount) };
+}
+
 /** Spends coins on a ticket pack; returns the new wallet, or null if short. */
 export function buyPack(wallet: Wallet, pack: TicketPack): Wallet | null {
   if (!canAffordPack(wallet, pack)) return null;

@@ -170,8 +170,8 @@ export class ParkNet {
     this.send({ t: 'emote', emote });
   }
 
-  sendAction(action: ActionKind, target: string): void {
-    this.send({ t: 'action', action, target });
+  sendAction(action: ActionKind, target: string, item?: Item): void {
+    this.send({ t: 'action', action, target, item });
   }
 
   close(): void {

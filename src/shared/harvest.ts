@@ -7,7 +7,10 @@ import type { ItemKind } from './protocol';
  * DOM code so the server can import it.
  */
 
-export type HarvestKind = Exclude<ItemKind, 'fish' | 'plush' | 'trophy' | 'medal' | 'kite' | 'duck'>;
+export type HarvestKind = Exclude<
+  ItemKind,
+  'fish' | 'plush' | 'trophy' | 'medal' | 'kite' | 'duck' | 'icecream' | 'popcorn' | 'lemonade'
+>;
 
 export interface HarvestDef {
   /** Prompt shown when standing next to a bearing spot, e.g. "Pick an orange". */

@@ -37,6 +37,7 @@ const ACTION_ICONS: Record<string, string> = {
   play: '🎮',
   swim: '🏊',
   mount: '🚲',
+  buy: '🛒',
 };
 
 function el<T extends HTMLElement>(id: string): T {

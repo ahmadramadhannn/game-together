@@ -56,7 +56,9 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0 };
+
+const SNACKS = ['icecream', 'popcorn', 'lemonade'];
 
 
 function personOf(g: Guest): Person {
@@ -174,7 +176,7 @@ const FISH = ['kipper', 'goldie', 'blueboy', 'stripey', 'boot'];
 function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
   const now = Date.now();
   if (g.lastActionAt && now - g.lastActionAt < 800) return;
-  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim'];
+  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy'];
   if (!allowed.includes(msg.action)) return;
   if (typeof msg.target !== 'string' || msg.target.length > 24) return;
   g.lastActionAt = now;
@@ -188,6 +190,13 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
     tally.play += 1;
   } else if (msg.action === 'swim') {
     tally.swim += 1;
+  } else if (msg.action === 'buy') {
+    // The visitor's client says which snack it bought; only real snacks pass.
+    const kind = msg.item?.kind;
+    if (kind && SNACKS.includes(kind)) {
+      item = { id: 'item-' + now, kind, variant: 'classic' };
+      tally.buy += 1;
+    }
   } else if (msg.action === 'pick') {
     // The spot decides the crop (the seasonal tree follows the calendar);
     // sometimes it just drops a leaf on you.
