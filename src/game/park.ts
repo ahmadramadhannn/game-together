@@ -703,13 +703,22 @@ class ParkScene extends Phaser.Scene {
     while (this.textures.exists('park-ground-' + stale)) this.textures.remove('park-ground-' + stale++);
     if (this.textures.exists('park-ground')) this.textures.remove('park-ground');
     // Cap the ground's pixel budget and the probed GPU texture limit so the
-    // doubled 9200x6000 park does not paint a 55Mpx canvas: desktop gets
-    // ~32Mpx, touch devices ~9Mpx, both stretched to world size. The painted
+    // doubled 9200x6000 park does not paint a 55Mpx canvas. The painted
     // canvas is then sliced into <=1024px tiles — a single multi-thousand-px
     // texture fails to upload on phones capped at 4096 (black screen), while
     // tiles upload everywhere.
-    const pixelBudget = TOUCH ? 9_000_000 : 32_000_000;
+    //
+    // The ground dominates texture memory (measured: ~70% of all texture
+    // bytes), so budgets stay lean: phone-class devices get ~4.5Mpx (~18MB
+    // of tiles) instead of letting a misdetected 'desktop' path allocate
+    // 128MB+ of ground on a phone. Several signals classify phone-class:
+    // coarse pointer, small short screen side, <=4096 texture limit, or a
+    // low deviceMemory report.
     const maxTex = maxTextureSize();
+    const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const smallScreen = Math.min(window.screen.width, window.screen.height) < 500;
+    const phoneLike = TOUCH || smallScreen || maxTex <= 4096 || (deviceMemory !== undefined && deviceMemory <= 4);
+    const pixelBudget = phoneLike ? 4_500_000 : 14_000_000;
     const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), maxTex / WORLD.w, maxTex / WORLD.h);
     const full = paintGround(groundScale);
     const TILE = 1024;
@@ -745,11 +754,15 @@ class ParkScene extends Phaser.Scene {
     const built = new Set<string>();
     for (const p of PROPS) {
       const variant = p.variant ?? 0;
-      const { key, texture } = buildPropTexture(p.kind, variant, p.label);
+      // Texture keys are kind+variant only, so once a key is built every
+      // later prop of that kind reuses it — skip repainting a canvas that
+      // would only be thrown away (519 props, ~150 unique textures).
+      const key = 'prop-' + p.kind + '-' + variant;
       if (!built.has(key) && !this.textures.exists(key)) {
+        const texture = buildPropTexture(p.kind, variant, p.label).texture;
         this.textures.addCanvas(key, texture.canvas);
-        built.add(key);
       }
+      built.add(key);
       const img = this.add.image(p.x, p.y + 8, key).setOrigin(0.5, 1).setDepth(p.y);
       if (p.flip) img.setFlipX(true);
       if (p.kind === 'tree' && variant !== 1) {
@@ -2955,6 +2968,9 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     banner: false,
     scene: [scene, new RoomScene()],
   });
+
+  // Debug handle for texture/memory inspection in DevTools (harmless in prod).
+  (window as unknown as { __togetherlandGame?: Phaser.Game }).__togetherlandGame = game;
 
   // Safety net for phones: if the WebGL context is lost and never restored
   // (GPU process gave up under texture memory), reload the page once instead

@@ -207,7 +207,7 @@ export class CharacterView {
     this.scene = scene;
     this.actor = actor;
     this.hash = lookKey(actor.look);
-    this.ensureTextures();
+    this.ensureCurrentSet();
 
     this.shadow = scene.add.image(actor.x, actor.y + 3, 'actor-shadow').setAlpha(0.28).setDepth(actor.y - 1);
     this.sprite = scene.add.sprite(actor.x, actor.y, this.texKey(actor.dir, 0)).setOrigin(0.5, FEET_Y / SPRITE_H);
@@ -271,24 +271,36 @@ export class CharacterView {
     return 'visitor-' + (bare ? this.bareHash : this.hash) + '-' + dir + '-' + frame;
   }
 
-  private ensureTextures(): void {
-    const sets: { hash: string; look: Look }[] = [{ hash: this.hash, look: this.actor.look }];
-    if ((this.actor.look.vehicle ?? 'none') !== 'none') {
-      sets.push({ hash: this.bareHash, look: { ...this.actor.look, vehicle: 'none' } });
-    }
-    for (const set of sets) {
-      for (const dir of DIRS) {
-        for (let frame = 0; frame < 4; frame += 1) {
-          const key = 'visitor-' + set.hash + '-' + dir + '-' + frame;
-          if (this.scene.textures.exists(key)) continue;
-          this.scene.textures.addCanvas(key, characterFrame(set.look, dir, frame, SCALE));
-        }
-        const blinkKey = 'visitor-' + set.hash + '-' + dir + '-blink';
-        if (!this.scene.textures.exists(blinkKey)) {
-          this.scene.textures.addCanvas(blinkKey, characterFrame(set.look, dir, 0, SCALE, true));
-        }
+  /** Pose sets already painted (mounted hash / bare hash). */
+  private readonly builtSets = new Set<string>();
+
+  private ensureSet(hash: string, look: Look): void {
+    if (this.builtSets.has(hash)) return;
+    this.builtSets.add(hash);
+    for (const dir of DIRS) {
+      for (let frame = 0; frame < 4; frame += 1) {
+        const key = 'visitor-' + hash + '-' + dir + '-' + frame;
+        if (this.scene.textures.exists(key)) continue;
+        this.scene.textures.addCanvas(key, characterFrame(look, dir, frame, SCALE));
       }
-      this.ensureAnims(set.hash);
+      const blinkKey = 'visitor-' + hash + '-' + dir + '-blink';
+      if (!this.scene.textures.exists(blinkKey)) {
+        this.scene.textures.addCanvas(blinkKey, characterFrame(look, dir, 0, SCALE, true));
+      }
+    }
+    this.ensureAnims(hash);
+  }
+
+  /**
+   * Paint only the pose set the actor is in right now (mounted or bare).
+   * The other set is built lazily on first need — most vehicle riders never
+   * sit/swim in a given session, and each set is ~0.9MB of textures.
+   */
+  private ensureCurrentSet(): void {
+    if (this.bare && (this.actor.look.vehicle ?? 'none') !== 'none') {
+      this.ensureSet(this.bareHash, { ...this.actor.look, vehicle: 'none' });
+    } else {
+      this.ensureSet(this.hash, this.actor.look);
     }
   }
 
@@ -312,7 +324,10 @@ export class CharacterView {
   setDir(dir: Dir): void {
     if (this.actor.dir === dir) return;
     this.actor.dir = dir;
-    if (!this.actor.moving) this.sprite.setTexture(this.keyFor('idle', dir));
+    if (!this.actor.moving) {
+      this.ensureCurrentSet();
+      this.sprite.setTexture(this.keyFor('idle', dir));
+    }
   }
 
   hop(): void {
@@ -373,6 +388,7 @@ export class CharacterView {
   }
 
   update(time: number, delta: number): void {
+    this.ensureCurrentSet();
     const a = this.actor;
     const bob = a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
