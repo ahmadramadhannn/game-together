@@ -1,7 +1,11 @@
 // The park map: everything is measured in world pixels. The visitor's y
 // position doubles as the depth, so props are placed by their footprint.
+//
+// The original park (x < 2600, y < 2000) keeps its layout untouched; the
+// park has since grown east into the East Gardens and south beyond the old
+// gates into the South Gardens.
 
-export const WORLD = { w: 2600, h: 2000 } as const;
+export const WORLD = { w: 4600, h: 3000 } as const;
 
 export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
 export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;
@@ -15,16 +19,29 @@ export interface PathDef {
 }
 
 export const PATHS: PathDef[] = [
-  { points: [[1300, 1990], [1300, 1210]], width: 230, style: 'main' },
+  // Main promenade: fountain plaza south through the gates and on into the
+  // South Gardens.
+  { points: [[1300, 2985], [1300, 1210]], width: 230, style: 'main' },
   { points: [[1050, 1030], [830, 1040], [650, 1130]], width: 150, style: 'lane' },
   { points: [[1540, 950], [1790, 910], [1960, 1030]], width: 150, style: 'lane' },
-  { points: [[1470, 1470], [2380, 1470]], width: 170, style: 'stone' },
+  // Snack lane continues east as the East Gardens' high street.
+  { points: [[1470, 1470], [2380, 1470], [3400, 1470], [4450, 1470]], width: 170, style: 'stone' },
   { points: [[1590, 1230], [1700, 1370], [1750, 1470]], width: 130, style: 'lane' },
   { points: [[1010, 1420], [780, 1480], [590, 1390]], width: 130, style: 'lane' },
-  { points: [[900, 750], [1700, 750]], width: 140, style: 'lane' },
+  // The north lane runs the full width of the enlarged park.
+  { points: [[900, 750], [1700, 750], [2800, 750], [4450, 750]], width: 140, style: 'lane' },
   { points: [[2060, 1250], [2060, 1480]], width: 120, style: 'lane' },
   { points: [[2110, 1050], [2260, 1210], [2260, 1470]], width: 130, style: 'lane' },
   { points: [[1300, 1460], [1300, 1560]], width: 150, style: 'lane' },
+  // East Gardens: a spine that curves around the east pond's west bank.
+  { points: [[3400, 750], [3150, 920], [3120, 1160], [3260, 1360], [3400, 1470], [3400, 1900]], width: 130, style: 'lane' },
+  { points: [[2250, 1030], [2700, 1000], [3050, 1020]], width: 130, style: 'lane' },
+  { points: [[3400, 1470], [3460, 1310], [3520, 1250]], width: 120, style: 'lane' },
+  // South Gardens lanes, joined to the East Gardens by a diagonal ride.
+  { points: [[650, 2400], [1300, 2380], [1950, 2400]], width: 130, style: 'lane' },
+  { points: [[650, 2720], [1300, 2700], [2100, 2720]], width: 130, style: 'lane' },
+  { points: [[650, 2400], [650, 2720]], width: 120, style: 'lane' },
+  { points: [[1950, 2400], [2700, 2200], [3400, 1900]], width: 130, style: 'lane' },
 ];
 
 export interface PropDef {
@@ -221,10 +238,13 @@ export const NPC_WAYPOINTS: [number, number][] = [
   [1300, 780], [1500, 900], [1640, 1540],
 ];
 
-export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance';
+export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south';
 
 export function zoneAt(x: number, y: number): Zone {
   if (Math.hypot(x - POND.x, y - POND.y) < 420) return 'pond';
+  // The grown park: everything past the old east edge or the old south edge.
+  if (x > 2550) return 'east';
+  if (y > 2050) return 'south';
   if (y > 1380 && x > 1420) return 'snacks';
   if (y > 1600) return 'entrance';
   if (Math.hypot(x - PLAZA.x, y - PLAZA.y) < 380) return 'plaza';
@@ -243,4 +263,6 @@ export const ZONE_NAMES: Record<Zone, string> = {
   bandstand: 'Bandstand',
   gardens: 'Flower Gardens',
   entrance: 'The Gates',
+  east: 'East Gardens',
+  south: 'South Gardens',
 };

@@ -29,7 +29,9 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
   }
   ctx.restore();
 
-  for (let i = 0; i < 9000; i += 1) {
+  // Blade counts scale with the enlarged park so the new land is as
+  // lush as the original lawns.
+  for (let i = 0; i < 17000; i += 1) {
     const x = rng() * WORLD.w;
     const y = rng() * WORLD.h;
     const light = rng() > 0.5;
@@ -42,7 +44,7 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
   }
 
   // Tiny daisies, thicker near the pond and gardens.
-  for (let i = 0; i < 320; i += 1) {
+  for (let i = 0; i < 600; i += 1) {
     const x = rng() * WORLD.w;
     const y = 560 + rng() * (WORLD.h - 620);
     const nearWater = Math.hypot((x - POND.x) / 1.2, y - POND.y) < 380;
