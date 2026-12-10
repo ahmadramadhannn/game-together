@@ -555,6 +555,126 @@ function picnic(ctx: Ctx, w: number, h: number): void {
   fillAt(ctx, '#ffd94a', () => ellipse(ctx, w / 2 + 16, base - 32, 8, 4));
 }
 
+function foodTruck(ctx: Ctx, w: number, h: number, variant: number): void {
+  shadow(ctx, w, h, 122, 14);
+  const base = h - 12;
+  const schemes = [
+    { a: CORAL, b: CREAM },
+    { a: MINT, b: '#fff3cf' },
+    { a: SUN, b: '#ffe1e7' },
+  ];
+  const s = schemes[variant % schemes.length];
+  const bodyTop = base - 112;
+
+  // Wheels with hubcaps.
+  for (const wx of [62, w - 66]) {
+    fillAt(ctx, '#3c3346', () => ellipse(ctx, wx, base - 15, 17, 17));
+    fillAt(ctx, '#d9cdb4', () => ellipse(ctx, wx, base - 15, 7, 7));
+    fillAt(ctx, '#8a7f9e', () => ellipse(ctx, wx, base - 15, 3, 3));
+  }
+
+  // Body and cab.
+  fillAt(ctx, s.a, () => rr(ctx, 22, bodyTop, w - 44, 92, 12));
+  fillAt(ctx, 'rgba(255,255,255,0.16)', () => rr(ctx, 22, bodyTop, w - 44, 20, 10));
+  fillAt(ctx, s.b, () => rr(ctx, 22, base - 44, w - 44, 10, 5));
+  fillAt(ctx, '#3c3346', () => rr(ctx, w - 40, base - 34, 20, 8, 3));
+  fillAt(ctx, '#fff3c4', () => ellipse(ctx, w - 30, bodyTop + 58, 4, 5));
+  fillAt(ctx, 'rgba(127,191,255,0.85)', () => {
+    ctx.beginPath();
+    ctx.moveTo(w - 52, bodyTop + 14);
+    ctx.lineTo(w - 34, bodyTop + 14);
+    ctx.lineTo(w - 30, bodyTop + 40);
+    ctx.lineTo(w - 52, bodyTop + 40);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Serving hatch with striped awning and counter.
+  fillAt(ctx, '#3b2e44', () => rr(ctx, 38, bodyTop + 20, 128, 54, 8));
+  fillAt(ctx, '#54406b', () => rr(ctx, 44, bodyTop + 26, 116, 42, 6));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(34, bodyTop + 2, 136, 22);
+  ctx.clip();
+  for (let i = 0; i < 8; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? s.a : s.b;
+    ctx.fillRect(34 + i * 17, bodyTop, 18, 26);
+  }
+  ctx.restore();
+  fillAt(ctx, s.a, () => {
+    for (let i = 0; i < 8; i += 1) ellipse(ctx, 42 + i * 17, bodyTop + 22, 7.5, 5);
+  });
+  fillAt(ctx, '#8a5a3c', () => rr(ctx, 32, bodyTop + 74, 140, 8, 3));
+  // Little treats waiting on the counter.
+  fillAt(ctx, '#d9a066', () => {
+    ctx.beginPath();
+    ctx.moveTo(56, bodyTop + 62);
+    ctx.lineTo(66, bodyTop + 62);
+    ctx.lineTo(61, bodyTop + 74);
+    ctx.closePath();
+    ctx.fill();
+  });
+  fillAt(ctx, '#ffb3c1', () => ellipse(ctx, 61, bodyTop + 59, 6, 5));
+  fillAt(ctx, CREAM, () => {
+    ctx.beginPath();
+    ctx.moveTo(86, bodyTop + 74);
+    ctx.lineTo(90, bodyTop + 60);
+    ctx.lineTo(102, bodyTop + 60);
+    ctx.lineTo(106, bodyTop + 74);
+    ctx.closePath();
+    ctx.fill();
+  });
+  fillAt(ctx, CORAL, () => {
+    ctx.beginPath();
+    ctx.moveTo(88, bodyTop + 66);
+    ctx.lineTo(104, bodyTop + 66);
+    ctx.lineTo(103, bodyTop + 60);
+    ctx.lineTo(89, bodyTop + 60);
+    ctx.closePath();
+    ctx.fill();
+  });
+  fillAt(ctx, 'rgba(255,255,255,0.8)', () => rr(ctx, 118, bodyTop + 62, 12, 12, 3));
+  strokeAt(ctx, CORAL, 2, () => {
+    ctx.beginPath();
+    ctx.moveTo(126, bodyTop + 62);
+    ctx.lineTo(132, bodyTop + 50);
+    ctx.stroke();
+  });
+
+  // Menu board beside the hatch.
+  fillAt(ctx, '#fff6e6', () => rr(ctx, 178, bodyTop + 22, 44, 58, 5));
+  strokeAt(ctx, 'rgba(52,38,63,0.35)', 1.6, () => {
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(184, bodyTop + 36 + i * 11);
+      ctx.lineTo(200 + (i % 2) * 8, bodyTop + 36 + i * 11);
+      ctx.stroke();
+    }
+  });
+  fillAt(ctx, CORAL, () => ellipse(ctx, 214, bodyTop + 36, 3, 3));
+
+  // Roof sign and a sagging string of lights.
+  fillAt(ctx, '#3b2e44', () => rr(ctx, w / 2 - 62, bodyTop - 26, 124, 28, 9));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, w / 2 - 59, bodyTop - 23, 118, 22, 7));
+  ctx.fillStyle = INK;
+  ctx.font = '800 14px "Baloo 2", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(t(['YUM TRUCK', 'SNACK MOBILE', 'TASTY RIDES'][variant % 3]), w / 2, bodyTop - 11);
+  strokeAt(ctx, 'rgba(52,38,63,0.4)', 1.4, () => {
+    ctx.beginPath();
+    ctx.moveTo(14, bodyTop - 6);
+    ctx.quadraticCurveTo(w / 2, bodyTop + 16, w - 14, bodyTop - 6);
+    ctx.stroke();
+  });
+  for (let i = 0; i < 9; i += 1) {
+    const t01 = i / 8;
+    const lx = 14 + (w - 28) * t01;
+    const ly = bodyTop - 6 + Math.sin(t01 * Math.PI) * 12;
+    fillAt(ctx, i % 2 ? '#ffd94a' : '#ff9fb0', () => ellipse(ctx, lx, ly + 4, 3.4, 4.2));
+  }
+}
+
 const DRAWERS: Record<string, Drawer> = {
   tree: (ctx, w, h, variant) => tree(ctx, w, h, variant ?? 0),
   lamp: (ctx, w, h) => lamp(ctx, w, h),
@@ -569,6 +689,7 @@ const DRAWERS: Record<string, Drawer> = {
   bin: (ctx, w, h) => bin(ctx, w, h),
   ballooncart: (ctx, w, h) => balloonCart(ctx, w, h),
   picnic: (ctx, w, h) => picnic(ctx, w, h),
+  foodtruck: (ctx, w, h, variant) => foodTruck(ctx, w, h, variant ?? 0),
 };
 
 const SIZES: Record<string, [number, number]> = {
@@ -585,6 +706,7 @@ const SIZES: Record<string, [number, number]> = {
   bin: [44, 56],
   ballooncart: [96, 120],
   picnic: [130, 84],
+  foodtruck: [280, 190],
 };
 
 export function buildPropTexture(kind: string, variant = 0, label = ''): { key: string; texture: PropTexture } {

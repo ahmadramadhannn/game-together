@@ -19,6 +19,13 @@ export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 /** The Far East Gardens' lake, ringed by shore lanes in the south-east. */
 export const LAKE = { x: 7600, y: 3800, rx: 340, ry: 210 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
+/** Food trucks parked on the lawns — East Gardens, the Far East lake shore
+ *  and the Deep South crossing. Their serving side faces the path. */
+export const FOOD_TRUCKS = [
+  { id: 'truck-east', x: 4300, y: 1750 },
+  { id: 'truck-lake', x: 6750, y: 3680 },
+  { id: 'truck-south', x: 2150, y: 4920 },
+] as const;
 /** Milly the cow's pen in the South Gardens east meadow (fenced, gated south). */
 
 export interface PathDef {
@@ -455,6 +462,7 @@ const extras: PropDef[] = [
   { kind: 'picnic', x: 950, y: 4350 },
   { kind: 'picnic', x: 1900, y: 5200 },
   { kind: 'picnic', x: 2900, y: 4350 },
+  ...FOOD_TRUCKS.map((truck, i) => ({ kind: 'foodtruck', x: truck.x, y: truck.y, variant: i }) as PropDef),
 ];
 
 // ------------------------------------------------- generated planting --
@@ -507,6 +515,10 @@ const BLOCKED_RECTS: [number, number, number, number][] = [
   // Far East bandstand stage and gateway arch footprints.
   [7380, 2020, 7820, 2420],
   [4490, 1460, 4950, 1600],
+  // Food truck footprints.
+  [4170, 1600, 4430, 1760],
+  [6620, 3530, 6880, 3690],
+  [2020, 4770, 2280, 4930],
 ];
 
 const scatterSpots: [number, number][] = [
@@ -646,6 +658,7 @@ export const COLLIDERS: Collider[] = [
   ...Object.values(GAME_BOOTHS).map((b) => ({ kind: 'rect', x: b.x, y: b.y - 70, w: 216, h: 100 }) as WalkRect),
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
   ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
+  ...FOOD_TRUCKS.map((truck) => ({ kind: 'rect', x: truck.x, y: truck.y - 30, w: 260, h: 80 }) as WalkRect),
   ...benches.map((b) => ({ kind: 'rect', x: b.x, y: b.y - 8, w: 86, h: 34 }) as WalkRect),
   ...trees.map((t) => ({ kind: 'circle', x: t.x, y: t.y - 4, r: 20 }) as WalkCircle),
 ];
