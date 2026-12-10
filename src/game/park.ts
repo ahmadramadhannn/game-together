@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { canvasOf, ellipse, fillAt, rgba, strokeAt } from './art';
+import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { Wildlife } from './animals';
 import { parkAudio } from './audio';
@@ -43,6 +43,7 @@ import {
   type HarvestSpot,
 } from '../shared/harvest';
 import {
+  FOOD_TRUCKS,
   NPC_WAYPOINTS,
   POND,
   PROPS,
@@ -68,7 +69,7 @@ import {
   type Visitor,
 } from '../shared/protocol';
 import { loadProfile, saveWallet } from '../data/profile';
-import { vehicleDef, vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
+import { DEFAULT_LOOK, vehicleDef, vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
 import { paintParkedVehicle, SPRITE_H, SPRITE_W } from './painter';
 import {
   COIN_REWARDS,
@@ -79,6 +80,7 @@ import {
   earnCoins as addCoins,
   normalizeWallet,
   recordWin,
+  spendCoins,
   spendTicket,
   type Wallet,
 } from '../shared/wallet';
@@ -124,6 +126,75 @@ interface RideDef {
   x: number;
   y: number;
   blurb: string;
+}
+
+/** Snacks sold around the park, with their coin prices. */
+export type SnackKind = 'icecream' | 'popcorn' | 'lemonade';
+const SNACK_PRICES: Record<SnackKind, number> = { icecream: 2, popcorn: 3, lemonade: 2 };
+const ALL_SNACKS: SnackKind[] = ['icecream', 'popcorn', 'lemonade'];
+
+/** A wandering vendor looping a route, pushing their cart ahead of them. */
+interface VendorDef {
+  id: string;
+  name: string;
+  look: Look;
+  cart: SnackKind;
+  menu: SnackKind[];
+  route: { x: number; y: number; waitMs: number }[];
+}
+
+const VENDOR_DEFS: VendorDef[] = [
+  {
+    id: 'vendor-mira',
+    name: 'Mira',
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'buns', hairColor: 3, hat: 'cap', hatColor: 6, outfit: 'uniform', outfitColor: 8, shoes: 'sneakers', shoeColor: 1, accessory: 'none', vehicle: 'none' },
+    cart: 'icecream',
+    menu: ['icecream', 'popcorn'],
+    route: [
+      { x: 950, y: 1470, waitMs: 5000 },
+      { x: 1700, y: 1470, waitMs: 7000 },
+      { x: 2350, y: 1470, waitMs: 5000 },
+      { x: 2350, y: 1080, waitMs: 4000 },
+      { x: 1650, y: 1020, waitMs: 6000 },
+      { x: 950, y: 1080, waitMs: 4000 },
+    ],
+  },
+  {
+    id: 'vendor-theo',
+    name: 'Theo',
+    look: { ...DEFAULT_LOOK, skin: 5, hairStyle: 'spiky', hairColor: 1, hat: 'sunhat', hatColor: 4, outfit: 'tshirt', outfitColor: 2, shoes: 'sandals', shoeColor: 3, accessory: 'none', vehicle: 'none' },
+    cart: 'lemonade',
+    menu: ['lemonade', 'popcorn'],
+    route: [
+      { x: 2700, y: 1470, waitMs: 6000 },
+      { x: 3600, y: 1470, waitMs: 7000 },
+      { x: 4350, y: 1470, waitMs: 5000 },
+      { x: 4350, y: 1180, waitMs: 4000 },
+      { x: 3600, y: 1130, waitMs: 6000 },
+      { x: 2700, y: 1180, waitMs: 4000 },
+    ],
+  },
+  {
+    id: 'vendor-pim',
+    name: 'Pim',
+    look: { ...DEFAULT_LOOK, skin: 4, hairStyle: 'ponytail', hairColor: 8, hat: 'beanie', hatColor: 6, outfit: 'hoodie', outfitColor: 9, shoes: 'boots', shoeColor: 2, accessory: 'none', vehicle: 'none' },
+    cart: 'popcorn',
+    menu: ['popcorn', 'icecream'],
+    route: [
+      { x: 950, y: 1520, waitMs: 6000 },
+      { x: 1550, y: 1520, waitMs: 5000 },
+      { x: 1550, y: 2050, waitMs: 7000 },
+      { x: 950, y: 2050, waitMs: 5000 },
+    ],
+  },
+];
+
+interface Vendor {
+  def: VendorDef;
+  actor: Actor;
+  cart: Phaser.GameObjects.Image;
+  stage: number;
+  waitUntil: number;
 }
 
 const RIDES: Record<RideId, RideDef> = {
@@ -230,6 +301,101 @@ function rideGateTexture(name: string, icon: string): HTMLCanvasElement {
   return canvas;
 }
 
+/** A vendor's push cart, painted for the snack it leads with. */
+function vendorCartTexture(kind: SnackKind): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(120, 96);
+  const base = 88;
+  const schemes: Record<SnackKind, { a: string; b: string; sign: string }> = {
+    icecream: { a: '#ff8fb3', b: '#fff0f5', sign: 'ICE CREAM' },
+    popcorn: { a: '#ff6b6b', b: '#fff6e6', sign: 'POPCORN' },
+    lemonade: { a: '#ffc857', b: '#fff3cf', sign: 'LEMONADE' },
+  };
+  const s = schemes[kind];
+  fillAt(ctx, 'rgba(52,38,63,0.18)', () => ellipse(ctx, 60, base, 46, 8));
+  for (const wx of [28, 92]) {
+    fillAt(ctx, '#3c3346', () => ellipse(ctx, wx, base - 4, 9, 9));
+    fillAt(ctx, '#d9cdb4', () => ellipse(ctx, wx, base - 4, 4, 4));
+  }
+  fillAt(ctx, '#8a7f9e', () => rr(ctx, 14, base - 26, 92, 18, 4));
+  fillAt(ctx, s.b, () => rr(ctx, 18, base - 46, 84, 24, 5));
+  fillAt(ctx, 'rgba(52,38,63,0.08)', () => rr(ctx, 18, base - 30, 84, 6, 3));
+  // Treats on the counter.
+  if (kind === 'icecream') {
+    for (let i = 0; i < 3; i += 1) {
+      const x = 34 + i * 26;
+      fillAt(ctx, '#d9a066', () => {
+        ctx.beginPath();
+        ctx.moveTo(x - 5, base - 50);
+        ctx.lineTo(x + 5, base - 50);
+        ctx.lineTo(x, base - 40);
+        ctx.closePath();
+        ctx.fill();
+      });
+      fillAt(ctx, ['#ffb3c1', '#a8e6cf', '#ffe29a'][i], () => ellipse(ctx, x, base - 53, 6, 6));
+    }
+  } else if (kind === 'popcorn') {
+    for (let i = 0; i < 3; i += 1) {
+      const x = 32 + i * 26;
+      fillAt(ctx, i % 2 ? '#fff6e6' : '#ff6b6b', () => {
+        ctx.beginPath();
+        ctx.moveTo(x - 8, base - 38);
+        ctx.lineTo(x + 8, base - 38);
+        ctx.lineTo(x + 5, base - 52);
+        ctx.lineTo(x - 5, base - 52);
+        ctx.closePath();
+        ctx.fill();
+      });
+      fillAt(ctx, '#fff0b8', () => ellipse(ctx, x, base - 53, 6, 4));
+    }
+  } else {
+    for (let i = 0; i < 3; i += 1) {
+      const x = 34 + i * 26;
+      fillAt(ctx, 'rgba(255,255,255,0.75)', () => rr(ctx, x - 6, base - 56, 12, 16, 3));
+      fillAt(ctx, '#ffd94a', () => ellipse(ctx, x, base - 46, 5, 4));
+      strokeAt(ctx, '#ff6b6b', 1.6, () => {
+        ctx.beginPath();
+        ctx.moveTo(x + 2, base - 55);
+        ctx.lineTo(x + 6, base - 64);
+        ctx.stroke();
+      });
+    }
+  }
+  // Striped canopy on two poles.
+  fillAt(ctx, '#8a6748', () => rr(ctx, 16, base - 74, 4, 30, 2));
+  fillAt(ctx, '#8a6748', () => rr(ctx, 100, base - 74, 4, 30, 2));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(6, base - 72);
+  ctx.lineTo(114, base - 72);
+  ctx.lineTo(104, base - 86);
+  ctx.lineTo(16, base - 86);
+  ctx.closePath();
+  ctx.clip();
+  for (let i = 0; i < 8; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? s.a : s.b;
+    ctx.fillRect(6 + i * 13.5, base - 88, 14, 18);
+  }
+  ctx.restore();
+  fillAt(ctx, '#3b2e44', () => rr(ctx, 60 - 34, base - 34, 68, 15, 6));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, 60 - 32, base - 32.5, 64, 12, 5));
+  ctx.fillStyle = '#34263f';
+  ctx.font = '800 9px "Baloo 2", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(s.sign, 60, base - 26);
+  return canvas;
+}
+
+/** Emoji badge texture for a bought snack (also used for distant buyers). */
+function snackTexture(kind: SnackKind): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(48, 48);
+  ctx.font = '36px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ITEM_ICONS[kind], 24, 26);
+  return canvas;
+}
+
 function duckTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(54, 40);
   strokeAt(ctx, 'rgba(255,255,255,0.5)', 1.4, () => {
@@ -276,6 +442,9 @@ class ParkScene extends Phaser.Scene {
   private crumbsAt = 0;
   private balloon: Phaser.GameObjects.Image | null = null;
   private remoteBalloons = new Map<string, Phaser.GameObjects.Image>();
+  /** Wandering snack vendors (locally simulated, like the ducks). */
+  private vendors: Vendor[] = [];
+  private vendorByActor = new Map<string, Vendor>();
   /** Where the visitor's body rests while sitting; null when on their feet. */
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
@@ -393,6 +562,7 @@ class ParkScene extends Phaser.Scene {
     this.selfMounted = this.visitor.look.vehicle !== 'none';
     this.self.mounted = this.selfMounted;
     this.hooks.onVehicle?.(this.vehicleState());
+    this.spawnVendors();
 
     this.setupCamera();
     this.setupInput();
@@ -676,6 +846,80 @@ class ParkScene extends Phaser.Scene {
     this.reportPeople();
   }
 
+  /** The wandering vendors: always out in the park, online or solo. Each
+   *  client simulates its own, like the ducks and the wildlife. */
+  private spawnVendors(): void {
+    if (this.vendors.length > 0) return;
+    for (const def of VENDOR_DEFS) {
+      const cartKey = 'vendor-cart-' + def.cart;
+      if (!this.textures.exists(cartKey)) this.textures.addCanvas(cartKey, vendorCartTexture(def.cart));
+      const start = def.route[0];
+      const actor = this.addActor({
+        id: def.id,
+        name: def.name,
+        look: def.look,
+        npc: true,
+        self: false,
+        x: start.x,
+        y: start.y,
+        dir: 'down',
+        mounted: true,
+      });
+      actor.speed = 74;
+      const cart = this.add.image(start.x, start.y + 32, cartKey).setOrigin(0.5, 0.8).setDepth(start.y + 34);
+      const vendor: Vendor = { def, actor, cart, stage: 0, waitUntil: this.time.now + 2500, };
+      this.vendors.push(vendor);
+      this.vendorByActor.set(actor.id, vendor);
+    }
+  }
+
+  private updateVendorActor(actor: Actor, dt: number, time: number): void {
+    const vendor = this.vendorByActor.get(actor.id);
+    if (!vendor) return;
+    if (time < vendor.waitUntil) {
+      // Parked at a stop, serving: turn to face the promenade.
+      actor.moving = false;
+      if (actor.dir !== 'down') {
+        actor.dir = 'down';
+        actor.view.setDir('down');
+      }
+    } else {
+      const wp = vendor.def.route[vendor.stage];
+      const dx = wp.x - actor.x;
+      const dy = wp.y - actor.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 10) {
+        vendor.waitUntil = time + wp.waitMs;
+        vendor.stage = (vendor.stage + 1) % vendor.def.route.length;
+        actor.moving = false;
+      } else {
+        const step = actor.speed * dt;
+        const moved = moveWithCollision(actor.x, actor.y, (dx / dist) * step, (dy / dist) * step, 13);
+        if (Math.hypot(moved.x - actor.x, moved.y - actor.y) < 0.15) {
+          vendor.stage = (vendor.stage + 1) % vendor.def.route.length;
+          vendor.waitUntil = time + 900;
+          actor.moving = false;
+        } else {
+          actor.x = moved.x;
+          actor.y = moved.y;
+          actor.moving = true;
+          const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+          actor.dir = dir;
+          actor.view.setDir(dir);
+        }
+      }
+    }
+    const off =
+      actor.dir === 'up'
+        ? { x: 0, y: -36 }
+        : actor.dir === 'left'
+          ? { x: -46, y: 8 }
+          : actor.dir === 'right'
+            ? { x: 46, y: 8 }
+            : { x: 0, y: 32 };
+    vendor.cart.setPosition(actor.x + off.x, actor.y + off.y).setDepth(actor.y + off.y + 2);
+  }
+
   private spawnSoloNpcs(): void {
     if (this.soloNpcs.size > 0) return;
     STAFF.forEach((s, i) => {
@@ -844,6 +1088,8 @@ class ParkScene extends Phaser.Scene {
         actor.view.setDir(actor.dir);
       } else if (actor.npc && this.soloNpcs.has(actor.id)) {
         this.updateNpc(actor, time, dt);
+      } else if (this.vendorByActor.has(actor.id)) {
+        this.updateVendorActor(actor, dt, time);
       } else {
         actor.moving = false;
       }
@@ -1001,6 +1247,22 @@ class ParkScene extends Phaser.Scene {
         options.push({ d, prompt: { kind: 'balloon', label: t('Take a balloon'), target: BALLOON_SPOT.id } });
       }
     }
+    for (const vendor of this.vendors) {
+      const d = Math.hypot(vendor.actor.x - x, vendor.actor.y - y);
+      if (d < 140)
+        options.push({
+          d: d - 40,
+          prompt: { kind: 'buy', label: t('Buy a snack from {name}', { name: vendor.def.name }), target: vendor.def.id, icon: '🛒' },
+        });
+    }
+    for (const truck of FOOD_TRUCKS) {
+      const d = Math.hypot(truck.x - x, truck.y - 16 - y);
+      if (d < 180)
+        options.push({
+          d: d - 70,
+          prompt: { kind: 'buy', label: t('Order at the food truck'), target: truck.id, icon: '🚚' },
+        });
+    }
     for (const ride of Object.values(RIDES)) {
       const d = Math.hypot(ride.x - x, ride.y - y);
       if (d < 130) {
@@ -1030,6 +1292,7 @@ class ParkScene extends Phaser.Scene {
     else if (kind === 'pick') this.pickHarvest();
     else if (kind === 'feed') this.feedDucks();
     else if (kind === 'balloon') this.takeBalloon();
+    else if (kind === 'buy') this.openSnackMenu(this.prompt?.target ?? '');
     else if (kind === 'swim') {
       if (this.prompt?.kind === 'swim') this.games?.handlePlayTarget(this.prompt.target);
     } else if (kind === 'play') {
@@ -1038,6 +1301,56 @@ class ParkScene extends Phaser.Scene {
       const ride = this.nearestRide();
       if (ride) this.openRide(ride);
     }
+  }
+
+  // ------------------------------------------------------------ snacks ---
+
+  private openSnackMenu(target: string): void {
+    const vendor = this.vendors.find((v) => v.def.id === target);
+    const truck = FOOD_TRUCKS.find((t) => t.id === target);
+    if (!vendor && !truck) return;
+    const menu = vendor ? vendor.def.menu : ALL_SNACKS;
+    const coins = this.wallet.coins;
+    openModal({
+      title: vendor ? '🛒 ' + t('Snacks with {name}', { name: vendor.def.name }) : '🚚 ' + t('The food truck'),
+      body:
+        '<p>' +
+        (vendor
+          ? t('{name} pushes their cart all over the park. What will it be?', { name: vendor.def.name })
+          : t('Hot drinks, cold drinks and everything in between — straight off the grill.' )) +
+        '</p><p>' +
+        t('You have ⭐ {coins} coins.', { coins }) +
+        '</p>',
+      actions: [
+        ...menu.map((kind) => ({
+          label: ITEM_ICONS[kind] + ' ' + t(ITEM_NAMES[kind]) + ' · ' + SNACK_PRICES[kind] + '⭐',
+          primary: kind === menu[0],
+          onClick: () => this.buySnack(target, kind),
+        })),
+        { label: t('Not right now'), secondary: true },
+      ],
+    });
+  }
+
+  private buySnack(target: string, kind: SnackKind): void {
+    const price = SNACK_PRICES[kind];
+    const next = spendCoins(this.wallet, price);
+    if (!next) {
+      parkAudio.sfx('oops');
+      this.hooks.onToast(t('Not enough coins — harvest, fish or visit a booth and earn a few more ⭐.' ));
+      return;
+    }
+    this.setWallet(next);
+    const item = makeItem(kind, ++this.itemSeq);
+    this.myItems.push(item);
+    this.bumpTally('buy', 1);
+    parkAudio.sfx('coin');
+    this.hooks.onAct('buy', t('Yum! {name} for {price}⭐', { name: t(ITEM_NAMES[kind]), price }));
+    this.net?.sendAction('buy', target, item);
+    const key = 'harvest-item-' + kind + '-classic';
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, snackTexture(kind));
+    const badge = this.add.image(this.self.x, this.self.y - 96, key).setDepth(91000).setScale(0.55);
+    this.tweens.add({ targets: badge, y: this.self.y - 132, alpha: { from: 1, to: 0 }, duration: 1300, onComplete: () => badge.destroy() });
   }
 
   // -------------------------------------------------------- ride games ---
@@ -2045,8 +2358,12 @@ class ParkScene extends Phaser.Scene {
     }
     if (item) {
       const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
-      if (item.kind !== 'fish' && !this.textures.exists(key) && (item.kind as string) in HARVEST) {
-        this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
+      if (item.kind !== 'fish' && !this.textures.exists(key)) {
+        if ((item.kind as string) in HARVEST) {
+          this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
+        } else if (item.kind === 'icecream' || item.kind === 'popcorn' || item.kind === 'lemonade') {
+          this.textures.addCanvas(key, snackTexture(item.kind));
+        }
       }
       const actor = this.actors.get(id);
       const x = actor?.x ?? DOCK.x;
