@@ -12,7 +12,7 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 - **Room first on phones** — the mirror and visitor fill the screen; the wardrobe slides up as a bottom sheet when you tap Dress up, with a live mini preview so every change is visible.
 - **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview.
 - **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does). The first time a pass steps into the park its name tag is claimed and locked — fellow visitors recognize you by it, so it can't be swapped later — while the look stays yours to change anytime.
-- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
+- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world. The park has doubled to 9200×6000: the Far East Gardens (a second bandstand, more snack stalls and a big lake with shore lanes) stretch east along the high street, and the Deep South Gardens run south through the old gates along the promenade.
 - **Things to do, not just places to go** — take a seat on a bench or picnic blanket, fish off the pond jetty, shake apples out of the trees, feed the ducks and take a balloon from the cart by the gate. Each one is shared: everyone sees you sit, cast, pluck and drift past with a balloon.
 - **Five free game rooms** — Flag Dash, Hide & Seek, Milly's Milk Bar, Splash Dash and Star Catch each open in their own little world, with their own camera and scenery. No tickets: walk up to a booth and step in. Each room pays coins, and a good run wins a prize.
 - **Two playable rides** — the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are real timing games. Each ride offers two ways to play: a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride with no prize. Stop the moving marker in the gold band three times.
@@ -132,7 +132,7 @@ src/
     ground.ts, props.ts, art.ts  Procedural scenery
   shared/
     protocol.ts       Shared message types and sanitizers
-    staff.ts          The park's eight resident wanderers (client + server)
+    staff.ts          The park's ten resident wanderers (client + server)
   ui/
     creator.ts        Dressing-room character creator
     hud.ts            In-park HUD, chat, minimap, touch joystick
