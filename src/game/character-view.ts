@@ -236,8 +236,35 @@ export class CharacterView {
     return Boolean(a.mounted === false || a.seated || a.swimming || a.riding);
   }
 
+  private bareHashValue?: string;
+  private bareHashLook?: Look;
+
   private get bareHash(): string {
-    return lookKey({ ...this.actor.look, vehicle: 'none' });
+    // Cached by look identity: update() asks every frame, and lookKey would
+    // otherwise rebuild a spread object + string ~50×/second per actor.
+    if (this.bareHashLook !== this.actor.look) {
+      this.bareHashLook = this.actor.look;
+      this.bareHashValue = lookKey({ ...this.actor.look, vehicle: 'none' });
+    }
+    return this.bareHashValue as string;
+  }
+
+  /** Texture/anim keys are immutable per (kind, bare, dir) — build once. */
+  private readonly keyCache = new Map<string, string>();
+  private keyFor(kind: 'idle' | 'blink' | 'walk', dir: Dir): string {
+    const cacheKey = kind + '|' + (this.bare ? 'b' : 'm') + '|' + dir;
+    let key = this.keyCache.get(cacheKey);
+    if (!key) {
+      const hash = this.bare ? this.bareHash : this.hash;
+      key =
+        kind === 'walk'
+          ? 'walk-' + hash + '-' + dir
+          : kind === 'blink'
+            ? 'visitor-' + hash + '-' + dir + '-blink'
+            : 'visitor-' + hash + '-' + dir + '-0';
+      this.keyCache.set(cacheKey, key);
+    }
+    return key;
   }
 
   private texKey(dir: Dir, frame: number, bare = this.bare): string {
@@ -285,7 +312,7 @@ export class CharacterView {
   setDir(dir: Dir): void {
     if (this.actor.dir === dir) return;
     this.actor.dir = dir;
-    if (!this.actor.moving) this.sprite.setTexture(this.texKey(dir, 0));
+    if (!this.actor.moving) this.sprite.setTexture(this.keyFor('idle', dir));
   }
 
   hop(): void {
@@ -369,7 +396,7 @@ export class CharacterView {
     this.shadow.setAlpha(0.28 - hopT * 0.12);
 
     if (a.moving && !a.riding) {
-      const key = 'walk-' + (this.bare ? this.bareHash : this.hash) + '-' + a.dir;
+      const key = this.keyFor('walk', a.dir);
       if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
         this.sprite.play(key, true);
       }
@@ -377,7 +404,7 @@ export class CharacterView {
     } else {
       if (this.sprite.anims.isPlaying) this.sprite.stop();
       const blink = time < this.blinkAt + 160;
-      const tex = blink ? 'visitor-' + (this.bare ? this.bareHash : this.hash) + '-' + a.dir + '-blink' : this.texKey(a.dir, 0);
+      const tex = blink ? this.keyFor('blink', a.dir) : this.keyFor('idle', a.dir);
       if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
       if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
       // A passenger leans with the vehicle's sway instead of snapping upright.

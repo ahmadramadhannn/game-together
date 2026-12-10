@@ -195,6 +195,8 @@ interface Vendor {
   cart: Phaser.GameObjects.Image;
   stage: number;
   waitUntil: number;
+  /** Parked, serving a nearby visitor until this time (refreshed while close). */
+  serveUntil: number;
 }
 
 const RIDES: Record<RideId, RideDef> = {
@@ -945,7 +947,7 @@ class ParkScene extends Phaser.Scene {
       });
       actor.speed = 74;
       const cart = this.add.image(start.x, start.y + 32, cartKey).setOrigin(0.5, 0.8).setDepth(start.y + 34);
-      const vendor: Vendor = { def, actor, cart, stage: 0, waitUntil: this.time.now + 2500, };
+      const vendor: Vendor = { def, actor, cart, stage: 0, waitUntil: this.time.now + 2500, serveUntil: 0 };
       this.vendors.push(vendor);
       this.vendorByActor.set(actor.id, vendor);
     }
@@ -954,12 +956,30 @@ class ParkScene extends Phaser.Scene {
   private updateVendorActor(actor: Actor, dt: number, time: number): void {
     const vendor = this.vendorByActor.get(actor.id);
     if (!vendor) return;
-    if (time < vendor.waitUntil) {
-      // Parked at a stop, serving: turn to face the promenade.
+    // A visitor close by wants to buy: stop and serve them (the pause lasts
+    // a few seconds past their arrival, refreshed while they stay near) —
+    // vendors never walk away from a customer mid-order.
+    const dxS = this.self.x - actor.x;
+    const dyS = this.self.y - actor.y;
+    const dSelf = Math.hypot(dxS, dyS);
+    if (dSelf < 155) vendor.serveUntil = time + 6000;
+    if (time < vendor.waitUntil || time < vendor.serveUntil) {
+      // Parked at a stop (or serving): face the visitor when one is near,
+      // otherwise face the promenade.
       actor.moving = false;
-      if (actor.dir !== 'down') {
-        actor.dir = 'down';
-        actor.view.setDir('down');
+      const face: Dir =
+        dSelf < 230
+          ? Math.abs(dxS) > Math.abs(dyS)
+            ? dxS < 0
+              ? 'left'
+              : 'right'
+            : dyS < 0
+              ? 'up'
+              : 'down'
+          : 'down';
+      if (actor.dir !== face) {
+        actor.dir = face;
+        actor.view.setDir(face);
       }
     } else {
       const wp = vendor.def.route[vendor.stage];
@@ -1057,8 +1077,12 @@ class ParkScene extends Phaser.Scene {
       onChat: (id, name, text) => {
         if (id === this.net?.selfId) return;
         const actor = this.actors.get(id);
-        actor?.view.say(text);
-        parkAudio.sfx('chat');
+        // Bubbles are canvas textures: only paint them for neighbours you can
+        // actually see (the chat log still records everything park-wide).
+        if (actor && this.nearSelf(actor.x, actor.y)) {
+          actor.view.say(text);
+          parkAudio.sfx('chat');
+        }
         this.hooks.onChat(name, text, false);
       },
       onCount: () => this.reportPeople(),
@@ -1068,8 +1092,11 @@ class ParkScene extends Phaser.Scene {
       onAction: (id, action, target, item) => this.onRemoteAction(id, action, target, item),
       onEmote: (id, emote) => {
         if (id === this.net?.selfId) return;
-        this.actors.get(id)?.view.emote(emote);
-        parkAudio.sfx('emote');
+        const actor = this.actors.get(id);
+        if (actor && this.nearSelf(actor.x, actor.y)) {
+          actor.view.emote(emote);
+          parkAudio.sfx('emote');
+        }
       },
     });
   }
@@ -2274,11 +2301,25 @@ class ParkScene extends Phaser.Scene {
   }
 
   /** Solo mode runs the same shared life planner the park server runs. */
+  /** Cached solo cast list — rebuilt only when the cast size changes, so
+   *  the per-frame planner step stays allocation-light. */
+  private soloCast: Actor[] | null = null;
+
+  private nearSelf(x: number, y: number, dist = 1150): boolean {
+    if (!this.self) return true;
+    const dx = x - this.self.x;
+    const dy = y - this.self.y;
+    return dx * dx + dy * dy < dist * dist;
+  }
+
   private stepSoloLife(delta: number, time: number): void {
     if (this.soloNpcs.size === 0) return;
-    const npcs = [...this.soloNpcs]
-      .map((id) => this.actors.get(id))
-      .filter((a): a is Actor => Boolean(a));
+    if (!this.soloCast || this.soloCast.length !== this.soloNpcs.size) {
+      this.soloCast = [...this.soloNpcs]
+        .map((id) => this.actors.get(id))
+        .filter((a): a is Actor => Boolean(a));
+    }
+    const npcs = this.soloCast;
     stepLife(
       {
         npcs,
@@ -2311,10 +2352,10 @@ class ParkScene extends Phaser.Scene {
   private emitSoloFx(actor: Actor, fx: LifeFx): void {
     if (!this.actors.has(actor.id)) return;
     if (fx.t === 'chat') {
-      actor.view.say(fx.text);
+      if (this.nearSelf(actor.x, actor.y)) actor.view.say(fx.text);
       this.hooks.onChat(actor.name, fx.text, false);
     } else if (fx.t === 'emote') {
-      actor.view.emote(fx.emote);
+      if (this.nearSelf(actor.x, actor.y)) actor.view.emote(fx.emote);
     } else {
       this.onRemoteAction(actor.id, fx.action, fx.target, fx.item);
     }

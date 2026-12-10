@@ -682,8 +682,35 @@ export const COLLIDERS: Collider[] = [
 
 export const WALK_BOUNDS = { minX: 90, maxX: WORLD.w - 90, minY: 585, maxY: WORLD.h - 70 };
 
+// Spatial broadphase for collision queries: each collider is bucketed into
+// every 256px grid cell its bounding box (grown by QUERY_PAD) overlaps, so a
+// point query only tests the handful of colliders in its own cell instead of
+// all ~340. Queries use radii up to ~20px, well under QUERY_PAD, which keeps
+// the single-cell lookup exact (see the equivalence check in git history).
+const CELL = 256;
+const QUERY_PAD = 64;
+const COLLIDER_GRID = new Map<string, Collider[]>();
+for (const c of COLLIDERS) {
+  const halfW = c.kind === 'rect' ? c.w / 2 : c.kind === 'circle' ? c.r : c.rx;
+  const halfH = c.kind === 'rect' ? c.h / 2 : c.kind === 'circle' ? c.r : c.ry;
+  const x0 = Math.floor((c.x - halfW - QUERY_PAD) / CELL);
+  const x1 = Math.floor((c.x + halfW + QUERY_PAD) / CELL);
+  const y0 = Math.floor((c.y - halfH - QUERY_PAD) / CELL);
+  const y1 = Math.floor((c.y + halfH + QUERY_PAD) / CELL);
+  for (let gy = y0; gy <= y1; gy += 1) {
+    for (let gx = x0; gx <= x1; gx += 1) {
+      const key = gx + ',' + gy;
+      const bucket = COLLIDER_GRID.get(key);
+      if (bucket) bucket.push(c);
+      else COLLIDER_GRID.set(key, [c]);
+    }
+  }
+}
+
 function hitsCollider(x: number, y: number, radius: number): boolean {
-  for (const c of COLLIDERS) {
+  const bucket = COLLIDER_GRID.get(Math.floor(x / CELL) + ',' + Math.floor(y / CELL));
+  if (!bucket) return false;
+  for (const c of bucket) {
     if (c.kind === 'rect') {
       const nx = Math.max(c.x - c.w / 2, Math.min(x, c.x + c.w / 2));
       const ny = Math.max(c.y - c.h / 2, Math.min(y, c.y + c.h / 2));
