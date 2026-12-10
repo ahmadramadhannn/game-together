@@ -297,8 +297,8 @@ export const NPC_WAYPOINTS: [number, number][] = [
   [1300, 780], [1500, 900], [1640, 1540],
   // East Gardens wander-loop: spine, pond bank, high street and far lawns.
   [3400, 850], [3150, 1050], [3300, 1350], [3600, 1520],
-  [4100, 1500], [4300, 1200], [4050, 900], [2900, 1000],
-  [3000, 1750], [4200, 1750], [2700, 1250],
+  [4000, 1600], [4300, 1200], [4050, 900], [2900, 1000],
+  [2950, 1860], [4200, 1750], [2700, 1250],
 ];
 
 export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south';
