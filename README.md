@@ -10,9 +10,9 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 
 - **Splash, then the dressing room** — a few seconds of hello fade into a cosy room with a mirror and an open door. No marketing page in the way.
 - **Room first on phones** — the mirror and visitor fill the screen; the wardrobe slides up as a bottom sheet when you tap Dress up, with a live mini preview so every change is visible.
-- **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview, plus a 🚲 Ride tab to pick how you roll: bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart — each painted under its rider in every direction and rolling at its own pace (hold `Shift` to hurry). The ride is part of your look, so fellow visitors see it too, and it parks itself while you sit, swim or board the Sky Wheel.
+- **Character creator** — name, skin, hair, hats, outfits, shoes and accessories with a live animated preview, plus a 🚲 Ride tab to pick how you roll: bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart — each painted under its rider in every direction and rolling at its own pace (hold `Shift` to hurry). The ride is part of your look, so fellow visitors see it too, and it parks itself while you sit, swim or board the Sky Wheel. Press `V` (or the 🚲 HUD button) to park it where you stand and stroll on foot — it stays visible right there, and `V` next to it hops you back on; fellow visitors see you parked, too.
 - **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does). The first time a pass steps into the park its name tag is claimed and locked — fellow visitors recognize you by it, so it can't be swapped later — while the look stays yours to change anytime.
-- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world. The park has doubled to 9200×6000: the Far East Gardens (a second bandstand, more snack stalls and a big lake with shore lanes) stretch east along the high street, and the Deep South Gardens run south through the old gates along the promenade.
+- **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world. The park has doubled to 9200×6000: the Far East Gardens (a second bandstand, more snack stalls and a big lake with shore lanes) stretch east along the high street, and the Deep South Gardens run south through the old gates along the promenade. Wandering snack vendors — Mira's ice-cream cart on the high street, Theo's lemonade in the Far East Gardens, Pim's popcorn in the west loop — plus food trucks on three lawns sell ice cream, lemonade and popcorn for ⭐ coins: walk up, press `E`, and the snack lands in your pack with a little emoji badge for everyone nearby.
 - **Things to do, not just places to go** — take a seat on a bench or picnic blanket, fish off the pond jetty, shake apples out of the trees, feed the ducks and take a balloon from the cart by the gate. Each one is shared: everyone sees you sit, cast, pluck and drift past with a balloon.
 - **Five free game rooms** — Flag Dash, Hide & Seek, Milly's Milk Bar, Splash Dash and Star Catch each open in their own little world, with their own camera and scenery. No tickets: walk up to a booth and step in. Each room pays coins, and a good run wins a prize.
 - **Two playable rides** — the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are real timing games. Each ride offers two ways to play: a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride with no prize. Stop the moving marker in the gold band three times.
@@ -85,11 +85,12 @@ npm start
 | --- | --- |
 | `WASD` / arrow keys | Walk around |
 | `Shift` | Hurry — on foot or on your ride |
+| `V` | Park your ride and stroll on foot / hop back on (stand next to it) |
 | `Space` | Hop |
 | `Enter` or `/` | Open chat |
 | `Esc` | Close chat or a dialog |
 | `1` – `5` | Wave, heart, dance, laugh, twinkle-hop |
-| `E` | Do the thing you're standing next to (sit, fish, pick, feed, balloon, board a ride) |
+| `E` | Do the thing you're standing next to (sit, fish, pick, feed, balloon, buy a snack, board a ride) |
 | `Space` / `E` on a ride | Stop the marker in the gold band |
 | Touch joystick | Walk (appears on touch screens) |
 | Touch action pill | Same as `E` (appears when something is in reach) |

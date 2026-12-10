@@ -1275,7 +1275,7 @@ class ParkScene extends Phaser.Scene {
         const def = vehicleDef(this.self.look.vehicle);
         options.push({
           d: d - 24,
-          prompt: { kind: 'mount', label: t('Hop on the {name}', { name: def.label }), target: 'vehicle', icon: def.icon },
+          prompt: { kind: 'mount', label: t('Hop on the {name}', { name: t(def.label) }), target: 'vehicle', icon: def.icon },
         });
       }
     }
@@ -2417,7 +2417,7 @@ class ParkScene extends Phaser.Scene {
     const def = vehicleDef(this.self.look.vehicle);
     if (def.id === 'none') return this.vehicleState();
     if (this.rideGame || this.seat || this.self.swimming || this.games?.isMovementLocked()) {
-      this.hooks.onToast(t('Hop off first, then you can park your {name}.', { name: def.label }));
+      this.hooks.onToast(t('Hop off first, then you can park your {name}.', { name: t(def.label) }));
       return this.vehicleState();
     }
     if (this.selfMounted) {
@@ -2428,15 +2428,15 @@ class ParkScene extends Phaser.Scene {
       this.prevBare = false;
       this.showParked(this.parkedSpot);
       parkAudio.sfx('pop');
-      this.hooks.onToast(t('Parked your {name} here — press V next to it to hop back on.', { name: def.label }));
+      this.hooks.onToast(t('Parked your {name} here — press V next to it to hop back on.', { name: t(def.label) }));
     } else {
       const d = this.parkedSpot ? Math.hypot(this.parkedSpot.x - this.self.x, this.parkedSpot.y - this.self.y) : Infinity;
       if (!this.parkedSpot || d > 95) {
         const zone = this.parkedSpot ? zoneAt(this.parkedSpot.x, this.parkedSpot.y) : null;
         this.hooks.onToast(
           zone
-            ? t('Your {name} is parked over in the {zone} — wander back to it.', { name: def.label, zone: t(ZONE_NAMES[zone]) })
-            : t('Your {name} is parked somewhere nearby.', { name: def.label }),
+            ? t('Your {name} is parked over in the {zone} — wander back to it.', { name: t(def.label), zone: t(ZONE_NAMES[zone]) })
+            : t('Your {name} is parked somewhere nearby.', { name: t(def.label) }),
         );
         return this.vehicleState();
       }
@@ -2445,7 +2445,7 @@ class ParkScene extends Phaser.Scene {
       this.hideParked();
       this.parkedSpot = null;
       parkAudio.sfx('go');
-      this.hooks.onToast(t('On your {name}! Hold Shift to hurry.', { name: def.label }));
+      this.hooks.onToast(t('On your {name}! Hold Shift to hurry.', { name: t(def.label) }));
     }
     this.sendMoveNow();
     this.hooks.onVehicle?.(this.vehicleState());

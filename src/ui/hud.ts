@@ -458,8 +458,8 @@ export class ParkHud {
     this.vehicleBtn.textContent = def.icon;
     this.vehicleBtn.classList.toggle('is-parked', !state.mounted);
     this.vehicleBtn.title = state.mounted
-      ? t('Park your {name} (V)', { name: def.label })
-      : t('Hop back on your {name} (V)', { name: def.label });
+      ? t('Park your {name} (V)', { name: t(def.label) })
+      : t('Hop back on your {name} (V)', { name: t(def.label) });
   }
 
   setState(state: ParkState): void {

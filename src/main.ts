@@ -69,15 +69,15 @@ const HELP_BODY_EN = `
   <p><strong>Stroll the park.</strong> Everyone you pass is a real visitor — the park is shared. Wave, chat, or just wander together.</p>
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
-    <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is twice as big now (9200×6000), and <kbd>Shift</kbd> hurries on any of them. Your ride is parked while you sit, swim or board a park ride.</li>
+    <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is twice as big now (9200×6000), and <kbd>Shift</kbd> hurries on any of them. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
-    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon or board a ride</li>
+    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon, buy a snack or board a ride</li>
     <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
   </ul>
   <p><strong>Ride the rides:</strong> the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are both playable. Each has two ways to ride — a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride just for the view. Ride the ticket ride for the prize, or take the free ride to practise the timing.</p>
-  <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, pick whatever is ripe — apples and oranges on the trees, strawberries and blueberries on the bushes, flowers in the patches, and whatever the old seasonal tree is bearing this season — and take a balloon from the cart by the gate. Whatever you do, everyone else can see it.</p>
+  <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, pick whatever is ripe — apples and oranges on the trees, strawberries and blueberries on the bushes, flowers in the patches, and whatever the old seasonal tree is bearing this season — and take a balloon from the cart by the gate. Mira, Theo and Pim push snack carts around the park — flag one down for an ice cream, lemonade or popcorn, or order at a food truck on the lawns. Whatever you do, everyone else can see it.</p>
   <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
   <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
 `;
@@ -86,15 +86,15 @@ const HELP_BODY_ID = `
   <p><strong>Keliling taman yuk.</strong> Orang yang kamu lewatin itu pemain asli — tamannya dipakai bareng-bareng. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah buat jalan (tahan <kbd>Shift</kbd> buat jalan lebih cepat)</li>
-    <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya sekarang dua kali lebih gede (9200×6000), dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman.</li>
+    <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya sekarang dua kali lebih gede (9200×6000), dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman. Pencet <kbd>V</kbd> (atau tombol 🚲) buat parkir kendaraanmu terus jalan kaki — dia nungguin tepat di tempat kamu ninggalin, dan <kbd>V</kbd> di sebelahnya bikin kamu naik lagi.</li>
     <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
     <li><kbd>Spasi</kbd> buat lompat dikit</li>
-    <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, atau naik wahana</li>
+    <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, beli jajan, atau naik wahana</li>
     <li>Pas naik wahana, berhentiin penandanya pas di garis emas pakai <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
   </ul>
   <p><strong>Naik wahana:</strong> Bianglala di padang rumput barat sama kereta Skyline Run di pagar utara bisa dinaikin beneran. Tiap wahana ada dua cara naik — pakai 🎟️ tiket, bisa dapet hadiah + 10 koin, atau gratis cuma buat nikmatin pemandangan. Pakai tiket kalau mau hadiahnya, gratisan buat latihan timing-nya.</p>
-  <p><strong>Bikin tamannya serasa punya kamu:</strong> duduk di bangku sama alas piknik, taburin remah roti buat bebek dari pinggir kolam, jalan ke dermaga buat mancing, metik apa aja yang udah mateng — apel sama jeruk di pohon, stroberi sama blueberry di semak, bunga-bunga di kebun, sama buah apa aja yang lagi keluar dari pohon musimannya — terus ambil balon dari gerobak deket gerbang. Apa pun yang kamu lakuin, orang lain bisa liat kok.</p>
+  <p><strong>Bikin tamannya serasa punya kamu:</strong> duduk di bangku sama alas piknik, taburin remah roti buat bebek dari pinggir kolam, jalan ke dermaga buat mancing, metik apa aja yang udah mateng — apel sama jeruk di pohon, stroberi sama blueberry di semak, bunga-bunga di kebun, sama buah apa aja yang lagi keluar dari pohon musimannya — terus ambil balon dari gerobak deket gerbang. Mira, Theo, sama Pim dorong gerobak jajanan keliling taman — panggil salah satu buat es krim, limun, atau popcorn, atau pesan di food truck yang parkir di padang rumput. Apa pun yang kamu lakuin, orang lain bisa liat kok.</p>
   <p><strong>Tempat-tempat yang bisa dicari:</strong> Bianglala di padang rumput barat, komidi putar sama panggung musik sebelah timur air mancur, jalan jajanan di tenggara, sama kolam bebek lewat jalur taman. Kereta Skyline Run muter di balik pagar utara.</p>
   <p>Tampilan kamu kesimpan di perangkat ini, jadi pas balik lagi tamannya bakal inget kamu. 🌷</p>
 `;
