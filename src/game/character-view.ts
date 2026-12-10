@@ -18,6 +18,20 @@ export interface Actor {
   waitUntil: number;
   /** Set while the visitor is parked on a bench or picnic blanket. */
   seated?: boolean;
+  /**
+   * Set while the visitor is a passenger on a ride vehicle (a Sky Wheel
+   * gondola or a Skyline Run car). While riding, the view shrinks the
+   * visitor into the seat, hides the ground shadow (there is no ground
+   * under a gondola at the top of the wheel!) and pins the sprite to the
+   * vehicle's depth so the cabin front / car body can cover their legs.
+   */
+  riding?: boolean;
+  /** Scale multiplier while riding (tweened in on boarding, out on landing). */
+  rideScale?: number;
+  /** Explicit depth while riding; overrides the usual feet-y depth. */
+  rideDepth?: number;
+  /** Vehicle sway applied to the sprite while riding, in radians. */
+  rideAngle?: number;
   view: CharacterView;
 }
 
@@ -277,20 +291,22 @@ export class CharacterView {
 
   update(time: number, delta: number): void {
     const a = this.actor;
-    const bob = a.moving ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
+    const bob = a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14;
 
     // Sitting drops the body onto the seat instead of leaving it hovering.
-    const seatDrop = a.seated ? 10 : 0;
+    // A rider's feet are already placed on the vehicle floor by the park.
+    const seatDrop = a.seated && !a.riding ? 10 : 0;
     this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop);
-    this.sprite.setDepth(a.y);
+    this.sprite.setDepth(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y);
     this.shadow.setPosition(a.x, a.y + 3);
     this.shadow.setDepth(a.y - 1);
+    this.shadow.setVisible(!a.riding);
     this.shadow.setScale(1 + hopT * 0.1, 1);
     this.shadow.setAlpha(0.28 - hopT * 0.12);
 
-    if (a.moving) {
+    if (a.moving && !a.riding) {
       const key = 'walk-' + this.hash + '-' + a.dir;
       if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
         this.sprite.play(key, true);
@@ -302,10 +318,16 @@ export class CharacterView {
       const tex = blink ? 'visitor-' + this.hash + '-' + a.dir + '-blink' : this.texKey(a.dir, 0);
       if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
       if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
-      this.sprite.setAngle(0);
+      // A passenger leans with the vehicle's sway instead of snapping upright.
+      this.sprite.setAngle(a.riding ? (a.rideAngle ?? 0) * 0.85 : 0);
     }
 
-    if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
+    if (a.riding) {
+      // Tucked into the seat: smaller, and squashed like the bench pose so
+      // the vehicle's front panel / car body finishes the illusion.
+      const s = a.rideScale ?? 1;
+      this.sprite.setScale(s * 1.02, s * (0.74 - hopT * 0.04));
+    } else if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
     else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
     this.tag.setPosition(a.x, a.y - 128 + hopY);

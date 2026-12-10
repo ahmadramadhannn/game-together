@@ -185,6 +185,25 @@ function gondolaTexture(variant: number): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * The front panel of a gondola cabin, drawn on its own layer so a rider can
+ * be tucked *behind* it: cabin back and roof below the visitor, this panel
+ * over their legs — the visitor reads as sitting inside, not on top of.
+ * Transparent above the window line, in the exact gondola frame.
+ */
+function gondolaFrontTexture(variant: number): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(58, 74);
+  const cols = [CORAL, SUN, MINT, SKY, GRAPE, '#ff9fb4'];
+  const c = cols[variant % cols.length];
+  // Lower cabin front (below the window the rider sits behind).
+  fillAt(ctx, '#fff6e6', () => rr(ctx, 10, 46, 38, 17, 6));
+  fillAt(ctx, shade(c, -12), () => rr(ctx, 10, 46, 38, 5, 2.5));
+  fillAt(ctx, 'rgba(255,255,255,0.35)', () => rr(ctx, 14, 52, 30, 3, 1.5));
+  // Floor strip, matching the base gondola texture.
+  fillAt(ctx, '#e8cfae', () => rr(ctx, 10, 58, 38, 7, 3));
+  return canvas;
+}
+
 // ----------------------------------------------------------- carousel ---
 
 function carouselBaseTexture(): HTMLCanvasElement {
@@ -374,7 +393,9 @@ const TRACK_POINTS: [number, number][] = [
   [1660, 300], [1800, 210], [1960, 140], [2120, 180],
 ];
 
-export const COASTER_ORIGIN = { x: 200, y: 100 } as const;
+export const COASTER_ORIGIN = { x: 200, y: 180 } as const;
+/** Where the front car rests when the train is stopped at the station. */
+export const COASTER_STATION = { x: 1860, y: 480 } as const;
 
 function coasterTrackTexture(spline: Phaser.Curves.Spline): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(2200, 440);
@@ -416,36 +437,69 @@ function coasterTrackTexture(spline: Phaser.Curves.Spline): HTMLCanvasElement {
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Station platform near the middle.
-  fillAt(ctx, '#e8d3ae', () => rr(ctx, 1610, 296, 210, 14, 6));
-  fillAt(ctx, '#c9a97a', () => rr(ctx, 1610, 310, 210, 16, 5));
-  fillAt(ctx, '#ff9b8b', () => {
-    ctx.moveTo(1616, 292);
-    ctx.lineTo(1814, 292);
-    ctx.lineTo(1800, 260);
-    ctx.lineTo(1630, 260);
-    ctx.closePath();
-  });
-  for (let i = 0; i < 8; i += 1) {
+  // Station building front, tucked under the track where it dips low:
+  // platform deck just under the rails, striped awning, and the name board
+  // on the facade (never in the cars' path).
+  fillAt(ctx, '#e8d3ae', () => rr(ctx, 1540, 306, 360, 14, 6));
+  fillAt(ctx, '#c9a97a', () => rr(ctx, 1540, 320, 360, 12, 5));
+  fillAt(ctx, '#fff3da', () => rr(ctx, 1560, 332, 320, 94, 8));
+  for (let i = 0; i < 14; i += 1) {
     fillAt(ctx, i % 2 ? CREAM : '#ff9b8b', () => {
-      const x = 1628 + i * 22;
-      ctx.moveTo(x, 292);
-      ctx.lineTo(x + 22, 292);
-      ctx.lineTo(x + 16, 264);
-      ctx.lineTo(x + 6, 264);
+      const x = 1566 + i * 22;
+      ctx.moveTo(x, 396);
+      ctx.lineTo(x + 22, 396);
+      ctx.lineTo(x + 17, 366);
+      ctx.lineTo(x + 5, 366);
       ctx.closePath();
     });
   }
-  fillAt(ctx, '#fff6e6', () => rr(ctx, 1648, 232, 128, 28, 10));
+  fillAt(ctx, '#ff9b8b', () => rr(ctx, 1560, 362, 320, 6, 3));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, 1636, 400, 168, 26, 10));
   ctx.fillStyle = INK;
-  ctx.font = '800 17px "Baloo 2", system-ui, sans-serif';
+  ctx.font = '800 16px "Baloo 2", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('SKYLINE RUN', 1712, 247);
-  fillAt(ctx, '#b8a690', () => {
-    rr(ctx, 1648, 260, 6, 44, 2);
-    rr(ctx, 1770, 260, 6, 44, 2);
+  ctx.fillText('SKYLINE RUN', 1720, 414);
+  return canvas;
+}
+
+/**
+ * The boarding stairs: a plank ramp in park (top-down) space running from
+ * the ride gate south of the fence up through the fence gap to the elevated
+ * station platform. Drawn flat like a path, so visitors walking up it read
+ * as climbing to the platform.
+ */
+function coasterRampTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(130, 250);
+  // Planked steps.
+  for (let y = 6; y < 244; y += 13) {
+    fillAt(ctx, (y / 13) % 2 === 0 ? '#dcb98a' : '#cda771', () => rr(ctx, 16, y, 98, 12, 3));
+    fillAt(ctx, 'rgba(120,82,52,0.28)', () => rr(ctx, 16, y + 10, 98, 2.5, 1));
+  }
+  // Stringers and handrails.
+  fillAt(ctx, '#a87f52', () => {
+    rr(ctx, 6, 2, 10, 246, 4);
+    rr(ctx, 114, 2, 10, 246, 4);
   });
+  fillAt(ctx, '#8a6748', () => {
+    rr(ctx, 20, 2, 4, 246, 2);
+    rr(ctx, 106, 2, 4, 246, 2);
+  });
+  fillAt(ctx, 'rgba(255,255,255,0.35)', () => {
+    rr(ctx, 8, 4, 3, 242, 1.5);
+    rr(ctx, 116, 4, 3, 242, 1.5);
+  });
+  // Newel posts top and bottom.
+  for (const y of [2, 238]) {
+    fillAt(ctx, '#8a6748', () => {
+      rr(ctx, 2, y, 14, 12, 3);
+      rr(ctx, 114, y, 14, 12, 3);
+    });
+    fillAt(ctx, '#ffc857', () => {
+      ellipse(ctx, 9, y + 6, 4, 4);
+      ellipse(ctx, 121, y + 6, 4, 4);
+    });
+  }
   return canvas;
 }
 
@@ -545,11 +599,30 @@ function fountainTexture(): HTMLCanvasElement {
 // ------------------------------------------------------------- classes ---
 
 export class FerrisWheel {
+  /** Gentle perpetual crawl: a gondola reaches the deck every few seconds. */
+  private static readonly IDLE_VEL = 0.085;
+  /** Speed while carrying a rider (one revolution in ~20 s). */
+  private static readonly CRUISE_VEL = 0.32;
+  /** Bottom of the wheel, where gondolas meet the boarding deck. */
+  private static readonly BOTTOM = Math.PI / 2;
+
   private readonly scene: Phaser.Scene;
   private wheel: Phaser.GameObjects.Image;
   private lights: Phaser.GameObjects.Image;
   private gondolas: Phaser.GameObjects.Image[] = [];
+  /** Front panel worn by the gondola carrying the visitor, if any. */
+  private playerPanel: Phaser.GameObjects.Image | null = null;
+  private playerGondola = -1;
   private angle = 0;
+  /** Current sway (pendulum lag + idle drift) per gondola, in radians. */
+  private sways: number[] = [];
+  /** Angular velocity in rad/s; eased toward the mode's target each frame. */
+  private vel = FerrisWheel.IDLE_VEL;
+  private mode: 'idle' | 'align' | 'cruise' | 'stopped' = 'idle';
+  /** Gondola being aligned to the bottom (boarding) by requestAlign/Return. */
+  private alignGondola = 0;
+  /** Fastest approach speed while aligning (-1 = derive from current mode). */
+  private alignMaxVel = 0.16;
   private readonly cx = FERRIS.x;
   private readonly cy = FERRIS.hubY;
 
@@ -558,7 +631,10 @@ export class FerrisWheel {
     addCanvas(scene, 'ferris-base', ferrisBaseTexture());
     addCanvas(scene, 'ferris-wheel', ferrisWheelTexture(false));
     addCanvas(scene, 'ferris-lights', ferrisWheelTexture(true));
-    for (let i = 0; i < 6; i += 1) addCanvas(scene, 'ferris-gondola-' + i, gondolaTexture(i));
+    for (let i = 0; i < 6; i += 1) {
+      addCanvas(scene, 'ferris-gondola-' + i, gondolaTexture(i));
+      addCanvas(scene, 'ferris-gondola-front-' + i, gondolaFrontTexture(i));
+    }
 
     const base = scene.add.image(FERRIS.x, FERRIS.baseY, 'ferris-base').setOrigin(0.5, 390 / 400);
     base.setDepth(FERRIS.baseY);
@@ -570,8 +646,9 @@ export class FerrisWheel {
       const g = scene.add.image(0, 0, 'ferris-gondola-' + (i % 6)).setOrigin(0.5, 0.08);
       g.setDepth(FERRIS.baseY + 0.5);
       this.gondolas.push(g);
+      this.sways.push(0);
     }
-    this.placeGondolas();
+    this.placeGondolas(0);
 
     scene.tweens.add({
       targets: this.lights,
@@ -583,20 +660,138 @@ export class FerrisWheel {
     });
   }
 
-  private placeGondolas(): void {
+  /** Forward (direction-of-travel) angle from gondola i to the bottom. */
+  private angleToBottom(i: number): number {
+    const a = this.angle + (i / 12) * Math.PI * 2;
+    let d = (FerrisWheel.BOTTOM - a) % (Math.PI * 2);
+    if (d < 0) d += Math.PI * 2;
+    return d;
+  }
+
+  /**
+   * Roll the wheel to a stop with the next gondola at the boarding deck.
+   * Returns that gondola's index — the one the visitor will climb into.
+   */
+  requestAlign(): number {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < 12; i += 1) {
+      const d = this.angleToBottom(i);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    this.alignGondola = best;
+    this.alignMaxVel = 0.16;
+    this.mode = 'align';
+    return best;
+  }
+
+  /** Bring gondola i back to the deck and stop there (end of a ride). */
+  requestReturn(gondola: number): void {
+    this.alignGondola = gondola;
+    this.alignMaxVel = FerrisWheel.CRUISE_VEL;
+    this.mode = 'align';
+  }
+
+  /** Send the wheel around with a rider aboard. */
+  depart(): void {
+    this.mode = 'cruise';
+  }
+
+  /** Back to the gentle perpetual crawl (no rider). */
+  resumeIdle(): void {
+    this.playerGondola = -1;
+    this.playerPanel?.destroy();
+    this.playerPanel = null;
+    this.mode = 'idle';
+  }
+
+  /** True once an align/return has rolled to a stop at the deck. */
+  isStoppedAtDeck(): boolean {
+    return this.mode === 'stopped';
+  }
+
+  /** World position (the rim hanger point) and depth of gondola i. */
+  gondolaPos(i: number): { x: number; y: number; depth: number } {
+    const g = this.gondolas[i];
+    return { x: g.x, y: g.y, depth: g.depth };
+  }
+
+  gondolaSway(i: number): number {
+    return this.sways[i] ?? 0;
+  }
+
+  /**
+   * Give gondola i its front panel, so a rider can sit behind it. The panel
+   * follows the gondola (position, sway, depth) in `update`.
+   */
+  setPlayerGondola(i: number): void {
+    this.playerGondola = i;
+    this.playerPanel?.destroy();
+    this.playerPanel = this.scene.add
+      .image(0, 0, 'ferris-gondola-front-' + (i % 6))
+      .setOrigin(0.5, 0.08)
+      .setVisible(false);
+  }
+
+  clearPlayerGondola(): void {
+    this.playerGondola = -1;
+    this.playerPanel?.destroy();
+    this.playerPanel = null;
+  }
+
+  private placeGondolas(time: number): void {
     const r = FERRIS.radius;
     this.gondolas.forEach((g, i) => {
       const a = this.angle + (i / 12) * Math.PI * 2;
+      // Pendulum sway: cabins trail the wheel's motion and drift idly.
+      const sway = Math.sin(time * 0.0011 + i * 1.7) * 0.035 - this.vel * 0.3;
+      this.sways[i] = sway;
       g.setPosition(this.cx + Math.cos(a) * r, this.cy + Math.sin(a) * r);
+      g.setRotation(sway);
       g.setDepth(FERRIS.baseY + (Math.sin(a) > 0 ? 0.4 : 0.6));
     });
+    if (this.playerPanel && this.playerGondola >= 0) {
+      const g = this.gondolas[this.playerGondola];
+      if (g) {
+        this.playerPanel.setVisible(true);
+        this.playerPanel.setPosition(g.x, g.y);
+        this.playerPanel.setRotation(g.rotation);
+        this.playerPanel.setDepth(g.depth + 0.3);
+      }
+    }
   }
 
-  update(delta: number): void {
-    this.angle += delta * 0.000045;
+  update(delta: number, time: number): void {
+    const dt = Math.min(delta, 50) / 1000;
+    let targetVel: number;
+    if (this.mode === 'cruise') targetVel = FerrisWheel.CRUISE_VEL;
+    else if (this.mode === 'stopped') targetVel = 0;
+    else if (this.mode === 'align') {
+      const remaining = this.angleToBottom(this.alignGondola);
+      targetVel = Math.min(this.alignMaxVel, remaining * 0.5);
+    } else targetVel = FerrisWheel.IDLE_VEL;
+
+    // Ease the velocity (brake harder than we accelerate when aligning).
+    const rate = this.mode === 'align' && targetVel < this.vel ? 2.2 : 1.1;
+    this.vel += (targetVel - this.vel) * Math.min(1, dt * rate);
+    this.angle += this.vel * dt;
+
+    if (this.mode === 'align') {
+      const remaining = this.angleToBottom(this.alignGondola);
+      if (remaining < 0.004 || remaining > Math.PI * 2 - 0.004) {
+        // Snap the last fraction of a degree onto the deck stop.
+        this.angle = FerrisWheel.BOTTOM - (this.alignGondola / 12) * Math.PI * 2;
+        this.vel = 0;
+        this.mode = 'stopped';
+      }
+    }
+
     this.wheel.setRotation(this.angle);
     this.lights.setRotation(this.angle);
-    this.placeGondolas();
+    this.placeGondolas(time);
   }
 }
 
@@ -651,20 +846,52 @@ export class Coaster {
   private readonly scene: Phaser.Scene;
   private readonly spline: Phaser.Curves.Spline;
   private carts: Phaser.GameObjects.Image[] = [];
-  private progress = 0;
-  private length = 0;
+  /** Arc-length position of the front car, 0..1 around the circuit. */
+  private progress = 0.35;
+  /** Front-car speed in arc-length fraction per second. */
+  private vel = 0;
+  private mode: 'loop' | 'brake' | 'cruise' | 'stopped' = 'loop';
+  private brakeMax = 0;
+  private readonly length: number;
+  private readonly idleSpeed: number;
+  private readonly cruiseSpeed: number;
+  /** Arc position where the front car stops at the station platform. */
+  private readonly stationT: number;
+  private readonly tmpPoint = new Phaser.Math.Vector2();
+  private readonly tmpTangent = new Phaser.Math.Vector2();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     const local = new Phaser.Curves.Spline(TRACK_POINTS.map(([x, y]) => new Phaser.Math.Vector2(x, y)));
     addCanvas(scene, 'coaster-track', coasterTrackTexture(local));
+    addCanvas(scene, 'coaster-ramp', coasterRampTexture());
 
     const track = scene.add.image(COASTER_ORIGIN.x, COASTER_ORIGIN.y, 'coaster-track').setOrigin(0, 0);
     track.setDepth(360);
 
+    // Boarding stairs from the ride gate up to the station platform.
+    scene.add.image(1900, 592, 'coaster-ramp').setDepth(340);
+
     const worldPoints = TRACK_POINTS.map(([x, y]) => new Phaser.Math.Vector2(x + COASTER_ORIGIN.x, y + COASTER_ORIGIN.y));
     this.spline = new Phaser.Curves.Spline(worldPoints);
     this.length = this.spline.getLength();
+    this.idleSpeed = 132 / this.length;
+    this.cruiseSpeed = 188 / this.length;
+    this.vel = this.idleSpeed;
+
+    // Find where the front car rests beside the station platform.
+    let bestT = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < 800; i += 1) {
+      const t = i / 800;
+      const p = this.spline.getPointAt(t, this.tmpPoint);
+      const d = Math.hypot(p.x - COASTER_STATION.x, p.y - COASTER_STATION.y);
+      if (d < bestD) {
+        bestD = d;
+        bestT = t;
+      }
+    }
+    this.stationT = bestT;
 
     for (let i = 0; i < 5; i += 1) addCanvas(scene, 'coaster-cart-' + i, cartTexture(i));
     for (let i = 0; i < 4; i += 1) {
@@ -679,17 +906,71 @@ export class Coaster {
       yoyo: true,
       repeat: -1,
     });
+    this.placeCarts();
+  }
+
+  /** Roll the train to a stop with the front car at the station. */
+  requestStopAtStation(fromSpeed: 'idle' | 'cruise'): void {
+    this.brakeMax = fromSpeed === 'cruise' ? this.cruiseSpeed * 0.95 : this.idleSpeed * 1.15;
+    this.mode = 'brake';
+  }
+
+  /** Launch the train around the circuit with a rider aboard. */
+  depart(): void {
+    this.mode = 'cruise';
+  }
+
+  /** Back to the perpetual idle loop (no rider). */
+  resumeLoop(): void {
+    this.mode = 'loop';
+  }
+
+  isStoppedAtStation(): boolean {
+    return this.mode === 'stopped';
+  }
+
+  /** World position of the front car (its track point). */
+  frontCartPos(): { x: number; y: number } {
+    const p = this.spline.getPointAt(this.progress, this.tmpPoint);
+    return { x: p.x, y: p.y };
+  }
+
+  private placeCarts(): void {
+    this.carts.forEach((cart, i) => {
+      const t = (this.progress - i * 0.011 + 1) % 1;
+      const p = this.spline.getPointAt(t, this.tmpPoint);
+      const tangent = this.spline.getTangentAt(t, this.tmpTangent);
+      cart.setPosition(p.x, p.y);
+      cart.setRotation(Math.atan2(tangent.y, tangent.x) * 0.55);
+    });
   }
 
   update(delta: number): void {
-    this.progress = (this.progress + (delta * 130) / this.length) % 1;
-    this.carts.forEach((cart, i) => {
-      const t = (this.progress - i * 0.012 + 1) % 1;
-      const p = this.spline.getPoint(t);
-      const tangent = this.spline.getTangent(t);
-      cart.setPosition(p.x, p.y);
-      cart.setRotation(Math.atan2(tangent.y, tangent.x) * 0.18);
-    });
+    const dt = Math.min(delta, 50) / 1000;
+    let targetVel: number;
+    if (this.mode === 'cruise') targetVel = this.cruiseSpeed;
+    else if (this.mode === 'stopped') targetVel = 0;
+    else if (this.mode === 'brake') {
+      let remaining = (this.stationT - this.progress) % 1;
+      if (remaining < 0) remaining += 1;
+      targetVel = Math.min(this.brakeMax, remaining * 1.5);
+    } else targetVel = this.idleSpeed;
+
+    const rate = targetVel < this.vel ? 1.9 : 1.1;
+    this.vel += (targetVel - this.vel) * Math.min(1, dt * rate);
+    this.progress = (this.progress + this.vel * dt) % 1;
+    if (this.progress < 0) this.progress += 1;
+
+    if (this.mode === 'brake') {
+      let remaining = (this.stationT - this.progress) % 1;
+      if (remaining < 0) remaining += 1;
+      if (remaining < 0.0012 || remaining > 0.9988) {
+        this.progress = this.stationT;
+        this.vel = 0;
+        this.mode = 'stopped';
+      }
+    }
+    this.placeCarts();
   }
 }
 

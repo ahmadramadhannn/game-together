@@ -130,7 +130,7 @@ const RIDES: Record<RideId, RideDef> = {
     icon: '🎢',
     x: 1900,
     y: 700,
-    blurb: 'Board at the north fence and time the cars over every hill of the Skyline Run.',
+    blurb: 'Climb the station stairs through the fence gate, jump into the front car and time the hills of the Skyline Run.',
   },
 };
 
@@ -292,9 +292,20 @@ class ParkScene extends Phaser.Scene {
     zoneStart: number;
     zoneWidth: number;
     locked: boolean;
-    phase: 'play' | 'result';
+    /**
+     * boarding  – vehicle is coming to a stop at the loading point
+     * seating   – visitor is walking into the gondola / front car
+     * play      – rounds are being played while the ride travels
+     * returning – rounds done; vehicle is bringing the visitor back
+     * leaving   – visitor is stepping back out onto the ground
+     */
+    phase: 'boarding' | 'seating' | 'play' | 'returning' | 'leaving';
+    /** Sky Wheel gondola carrying the visitor (-1 on the coaster). */
+    gondola: number;
     result: string;
   } | null = null;
+  /** True while a boarding/leaving walk tween is carrying the visitor. */
+  private rideWalk = false;
 
   constructor(visitor: Visitor, mode: 'online' | 'solo', hooks: ParkHooks) {
     super('park');
@@ -415,6 +426,8 @@ class ParkScene extends Phaser.Scene {
       this.textures.addCanvas(fence.key, fence.canvas);
     }
     for (let x = 70; x < WORLD.w; x += 140) {
+      // A gate gap in the north fence where the Skyline Run stairs pass through.
+      if (x > 1830 && x < 1980) continue;
       this.add.image(x, 564, 'prop-fence-0').setOrigin(0.5, 1).setDepth(556);
     }
   }
@@ -750,6 +763,7 @@ class ParkScene extends Phaser.Scene {
 
     this.updateSelf(dt, time);
     this.updateRideGame(delta);
+    this.updateRideVehicle();
     this.self.view.update(time, delta);
     for (const actor of this.actors.values()) {
       if (actor.self) continue;
@@ -775,7 +789,7 @@ class ParkScene extends Phaser.Scene {
       actor.view.update(time, delta);
     }
 
-    this.ferris.update(delta);
+    this.ferris.update(delta, time);
     this.carousel.update(delta, time);
     this.coaster.update(delta);
     this.fountain.update(delta);
@@ -799,7 +813,9 @@ class ParkScene extends Phaser.Scene {
   private updateSelf(dt: number, time: number): void {
     this.refreshPrompt();
     if (this.rideGame) {
-      this.self.moving = false;
+      // The visitor is parked (or being walked by a boarding tween) —
+      // `rideWalk` keeps the walk animation alive during those tweens.
+      this.self.moving = this.rideWalk;
       return;
     }
     if (this.chatting) {
@@ -982,7 +998,7 @@ class ParkScene extends Phaser.Scene {
     closeModal();
     this.setStick(0, 0);
     this.self.moving = false;
-    this.rideGame = {
+    const game: NonNullable<ParkScene['rideGame']> = {
       ride,
       mode,
       round: 1,
@@ -993,15 +1009,20 @@ class ParkScene extends Phaser.Scene {
       zoneStart: 0.4,
       zoneWidth: 0.24,
       locked: false,
-      phase: 'play',
+      phase: 'boarding',
+      gondola: -1,
       result: '',
     };
-    this.newRideRound();
-    parkAudio.sfx('go');
+    this.rideGame = game;
+    // Bring the vehicle to a stop at the loading point first — the rounds
+    // only start once the visitor is actually sitting in it.
+    if (ride === 'ferris') game.gondola = this.ferris.requestAlign();
+    else this.coaster.requestStopAtStation('idle');
+    this.publishGame();
     this.hooks.onToast(
-      mode === 'paid'
-        ? 'Ticket in hand — stop the marker in the gold band!'
-        : 'Free ride — stop the marker in the gold band!',
+      ride === 'ferris'
+        ? 'The Sky Wheel is rolling a gondola up to the deck for you…' 
+        : 'The Skyline Run train is rolling into the station for you…',
     );
   }
 
@@ -1046,7 +1067,6 @@ class ParkScene extends Phaser.Scene {
   private finishRide(): void {
     const g = this.rideGame;
     if (!g) return;
-    g.phase = 'result';
     g.locked = true;
     const won = g.hits >= 2;
     let result: string;
@@ -1058,7 +1078,6 @@ class ParkScene extends Phaser.Scene {
       this.setWallet(recordWin(this.wallet));
       this.earnCoins(10);
       this.bumpTally('play', 1);
-      this.net?.sendAction('play', RIDES[g.ride].id);
       parkAudio.sfx('win');
       result = 'You won ' + ITEM_NAMES[kind] + ' and 10 coins!';
     } else if (g.mode === 'paid') {
@@ -1070,15 +1089,28 @@ class ParkScene extends Phaser.Scene {
     }
     g.result = result;
     this.hooks.onToast(result);
+    // The ride is not over until the vehicle brings the visitor back to
+    // the loading point and lets them step out again.
+    g.phase = 'returning';
+    this.requestVehicleReturn(g);
     this.publishGame();
-    this.time.delayedCall(2800, () => this.endGame(true));
   }
 
   private publishGame(): void {
     const g = this.rideGame;
     if (!g) return;
     const ride = RIDES[g.ride];
-    if (g.phase === 'result') {
+    if (g.phase === 'boarding' || g.phase === 'seating') {
+      this.hooks.onGame({
+        title: ride.name,
+        big: 'Boarding…',
+        sub: g.ride === 'ferris' ? 'Rolling a gondola up to the deck for you.' : 'Rolling the train into the station for you.',
+        pct: 0,
+        canStop: false,
+      });
+      return;
+    }
+    if (g.phase === 'returning') {
       this.hooks.onGame({
         title: ride.name,
         big: g.hits >= 2 ? '🏆 Great ride!' : 'Ride complete',
@@ -1086,6 +1118,10 @@ class ParkScene extends Phaser.Scene {
         pct: 1,
         canStop: false,
       });
+      return;
+    }
+    if (g.phase === 'leaving') {
+      this.hooks.onGame({ title: ride.name, big: 'Thanks for riding!', sub: 'Mind the step as you hop out.', pct: 1, canStop: false });
       return;
     }
     this.hooks.onGame({
@@ -1096,6 +1132,161 @@ class ParkScene extends Phaser.Scene {
       meter: { marker: g.marker, start: g.zoneStart, width: g.zoneWidth },
       canStop: !g.locked,
     });
+  }
+
+  // ------------------------------------------------- boarding the vehicle --
+
+  private vehicleStoppedAtLoad(g: NonNullable<ParkScene['rideGame']>): boolean {
+    return g.ride === 'ferris' ? this.ferris.isStoppedAtDeck() : this.coaster.isStoppedAtStation();
+  }
+
+  private resumeVehicle(g: NonNullable<ParkScene['rideGame']>): void {
+    if (g.ride === 'ferris') this.ferris.resumeIdle();
+    else this.coaster.resumeLoop();
+  }
+
+  private requestVehicleReturn(g: NonNullable<ParkScene['rideGame']>): void {
+    if (g.ride === 'ferris') this.ferris.requestReturn(g.gondola);
+    else this.coaster.requestStopAtStation('cruise');
+  }
+
+  /** Where the visitor's feet rest while sitting in the vehicle. */
+  private seatPos(g: NonNullable<ParkScene['rideGame']>): { x: number; y: number } {
+    if (g.ride === 'ferris') {
+      const gp = this.ferris.gondolaPos(g.gondola);
+      // Cabin floor: a gondola-frame down from its hanger point.
+      return { x: gp.x, y: gp.y + 60 };
+    }
+    const cp = this.coaster.frontCartPos();
+    return { x: cp.x, y: cp.y + 4 };
+  }
+
+  /** Pin the visitor into their seat and let the vehicle carry them. */
+  private updateRiderPosition(g: NonNullable<ParkScene['rideGame']>): void {
+    if (g.ride === 'ferris') {
+      const gp = this.ferris.gondolaPos(g.gondola);
+      const sway = this.ferris.gondolaSway(g.gondola);
+      const off = 60;
+      this.self.x = gp.x - Math.sin(sway) * off;
+      this.self.y = gp.y + Math.cos(sway) * off;
+      // Just above the gondola, just below its front panel.
+      this.self.rideDepth = gp.depth + 0.12;
+      this.self.rideAngle = sway;
+    } else {
+      const cp = this.coaster.frontCartPos();
+      this.self.x = cp.x;
+      this.self.y = cp.y + 4;
+      // Behind the cars (365) so the car body covers the rider's legs,
+      // above the track (360) so the rider stays readable on the hills.
+      this.self.rideDepth = 364;
+      this.self.rideAngle = 0;
+    }
+    this.self.moving = false;
+    this.self.netTarget = { x: this.self.x, y: this.self.y };
+  }
+
+  /**
+   * Walk the visitor's feet along a straight path (used both into the
+   * vehicle over the deck/station stairs and back out to the ride gate),
+   * keeping the walk animation and facing direction in sync.
+   */
+  private walkSelfTo(to: { x: number; y: number }, duration: number, onDone: () => void): void {
+    this.rideWalk = true;
+    this.self.moving = true;
+    const faceTravel = (): void => {
+      const dx = to.x - this.self.x;
+      const dy = to.y - this.self.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      this.self.view.setDir(dir);
+      this.self.dir = dir;
+    };
+    faceTravel();
+    this.tweens.add({
+      targets: this.self,
+      x: to.x,
+      y: to.y,
+      duration,
+      ease: 'Quad.inOut',
+      onUpdate: faceTravel,
+      onComplete: () => {
+        this.rideWalk = false;
+        this.self.moving = false;
+        this.self.netTarget = { x: to.x, y: to.y };
+        this.sendMoveNow();
+        onDone();
+      },
+    });
+  }
+
+  private startSeating(g: NonNullable<ParkScene['rideGame']>): void {
+    g.phase = 'seating';
+    this.publishGame();
+    this.walkSelfTo(this.seatPos(g), 820, () => {
+      if (this.rideGame === g) this.seatRider(g);
+    });
+  }
+
+  private seatRider(g: NonNullable<ParkScene['rideGame']>): void {
+    this.setSeated(this.self, true, 'down');
+    this.self.riding = true;
+    this.self.rideScale = 1;
+    this.self.rideAngle = 0;
+    this.self.rideDepth = g.ride === 'ferris' ? this.ferris.gondolaPos(g.gondola).depth + 0.12 : 364;
+    this.updateRiderPosition(g);
+    if (g.ride === 'ferris') this.ferris.setPlayerGondola(g.gondola);
+    // Shrink into the seat, then let the vehicle roll away with us in it.
+    this.tweens.add({ targets: this.self, rideScale: 0.55, duration: 300, ease: 'Quad.out' });
+    if (g.ride === 'ferris') this.ferris.depart();
+    else this.coaster.depart();
+    parkAudio.sfx('go');
+    // Other visitors see the climb-in (and the seated pose that goes with it).
+    this.net?.sendAction('play', RIDES[g.ride].id);
+    this.sendMoveNow();
+    g.phase = 'play';
+    this.newRideRound();
+    this.hooks.onToast(
+      g.mode === 'paid' ? 'Ticket in hand — stop the marker in the gold band!' : 'Free ride — stop the marker in the gold band!',
+    );
+  }
+
+  /** Drop the rider pose and hand the vehicle back to its idle loop. */
+  private leaveVehiclePose(g: NonNullable<ParkScene['rideGame']>): void {
+    this.resumeVehicle(g);
+    this.self.riding = false;
+    this.self.rideDepth = undefined;
+    this.self.rideAngle = undefined;
+    this.setSeated(this.self, false);
+    this.net?.sendAction('stand', RIDES[g.ride].id);
+  }
+
+  private startLeaving(g: NonNullable<ParkScene['rideGame']>): void {
+    g.phase = 'leaving';
+    this.publishGame();
+    this.tweens.add({
+      targets: this.self,
+      rideScale: 1,
+      duration: 280,
+      ease: 'Quad.out',
+      onComplete: () => {
+        if (this.rideGame !== g) return;
+        this.leaveVehiclePose(g);
+        const gate = RIDES[g.ride];
+        this.walkSelfTo({ x: gate.x, y: gate.y }, 820, () => this.endGame(true));
+      },
+    });
+  }
+
+  /** Per-frame ride choreography: board, carry, bring back, let out. */
+  private updateRideVehicle(): void {
+    const g = this.rideGame;
+    if (!g) return;
+    if (g.phase === 'boarding') {
+      if (this.vehicleStoppedAtLoad(g)) this.startSeating(g);
+    } else if (g.phase === 'play' || g.phase === 'returning') {
+      this.updateRiderPosition(g);
+      if (g.phase === 'returning' && this.vehicleStoppedAtLoad(g)) this.startLeaving(g);
+    }
   }
 
   private updateRideGame(delta: number): void {
@@ -1573,8 +1764,15 @@ class ParkScene extends Phaser.Scene {
     if (action === 'sit' || action === 'stand') {
       if (action === 'stand') {
         // A stand-up must unseat the remote visitor (previously the early
-        // return left them folded onto the bench forever).
-        if (actor) this.setSeated(actor, false);
+        // return left them folded onto the bench forever). A stand sent by
+        // a rider stepping off also clears their aboard pose.
+        if (actor) {
+          actor.riding = false;
+          actor.rideDepth = undefined;
+          actor.rideAngle = undefined;
+          actor.rideScale = 1;
+          this.setSeated(actor, false);
+        }
         return;
       }
       const seatSpot = SIT_SPOTS.find((s) => s.id === target);
@@ -1584,6 +1782,18 @@ class ParkScene extends Phaser.Scene {
         actor.netTarget = { x: seatSpot.sitX, y: seatSpot.sitY };
         this.setSeated(actor, true, seatSpot.kind === 'bench' ? 'down' : actor.dir);
       }
+      return;
+    }
+    if (action === 'play' && actor) {
+      // A remote visitor has climbed into a ride vehicle: tuck them into
+      // the seat (shrunk, legs covered by the vehicle) while their
+      // position broadcasts carry them around the ride.
+      actor.riding = true;
+      actor.rideScale = actor.rideScale ?? 1;
+      actor.rideDepth = target === RIDES.ferris.id ? 1010.65 : 364;
+      actor.rideAngle = 0;
+      this.setSeated(actor, true, 'down');
+      this.tweens.add({ targets: actor, rideScale: 0.55, duration: 280, ease: 'Quad.out' });
       return;
     }
     if (actor?.seated) this.setSeated(actor, false);
@@ -1691,12 +1901,51 @@ class ParkScene extends Phaser.Scene {
 
   /** Leaves any running park game and hands control back. */
   quitGame(): void {
-    this.endGame(false);
+    const g = this.rideGame;
+    if (!g) return;
+    if (g.phase === 'leaving') return; // already hopping out — let it land
+    if (g.phase === 'boarding') {
+      // Not aboard yet: the vehicle can go back to minding its own loop.
+      this.resumeVehicle(g);
+      this.endGame(false);
+      return;
+    }
+    if (g.phase === 'seating') {
+      // Caught mid-step into the vehicle: hop back out to the gate.
+      this.tweens.killTweensOf(this.self);
+      this.leaveVehiclePose(g);
+      g.phase = 'leaving';
+      this.publishGame();
+      const gate = RIDES[g.ride];
+      this.walkSelfTo({ x: gate.x, y: gate.y }, 700, () => this.endGame(false));
+      return;
+    }
+    // Seated (playing or already heading back): forfeit and ride back to
+    // the station like a finished ride — never strand the visitor in
+    // the gondola or the front car.
+    if (g.phase === 'play') {
+      g.phase = 'returning';
+      g.locked = true;
+      g.result = 'Ride ended — heading back to the station.';
+      this.requestVehicleReturn(g);
+      this.publishGame();
+    }
   }
 
   private endGame(_finished: boolean): void {
     if (!this.rideGame) return;
+    const g = this.rideGame;
     this.rideGame = null;
+    // No rider pose or vehicle mode outlives the game.
+    this.tweens.killTweensOf(this.self);
+    this.rideWalk = false;
+    this.self.riding = false;
+    this.self.rideScale = undefined;
+    this.self.rideDepth = undefined;
+    this.self.rideAngle = undefined;
+    this.setSeated(this.self, false);
+    if (g.ride === 'ferris') this.ferris.clearPlayerGondola();
+    this.resumeVehicle(g);
     this.hooks.onGame(null);
     this.self.moving = false;
     this.refreshPrompt();
