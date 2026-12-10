@@ -22,7 +22,8 @@ import {
 import { STAFF } from '../src/shared/staff';
 import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
 import { normalizeLook, vehicleWanderSpeed } from '../src/data/customization';
-import { NPC_WAYPOINTS, SPAWN, WORLD, isWalkable, moveWithCollision } from '../src/game/world';
+import { SPAWN, WORLD, isWalkable } from '../src/game/world';
+import { initLife, stepLife, type LifeFx, type LifeNpc } from '../src/shared/life';
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -30,24 +31,14 @@ const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const TICK_MS = 160;
 
-interface Guest {
-  id: string;
-  name: string;
+interface Guest extends LifeNpc {
   look: Look;
-  x: number;
-  y: number;
-  dir: Dir;
-  moving: boolean;
-  mounted: boolean;
   npc: boolean;
   socket?: WebSocket;
   joinedAt: number;
   lastChatAt: number;
   lastActionAt: number;
   dirty: boolean;
-  target?: { x: number; y: number };
-  waitUntil: number;
-  speed: number;
   alive: boolean;
 }
 
@@ -56,13 +47,13 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0 };
 
 const SNACKS = ['icecream', 'popcorn', 'lemonade'];
 
 
 function personOf(g: Guest): Person {
-  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, npc: g.npc };
+  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, npc: g.npc, activity: g.activity, partnerId: g.partnerId };
 }
 
 function realPlayers(): number {
@@ -116,52 +107,41 @@ function makeNpcs(): void {
       dirty: false,
       waitUntil: Date.now() + 1500 + Math.random() * 5000,
       speed: vehicleWanderSpeed(member.look.vehicle) || 62 + Math.random() * 30,
+      vehicle: member.look.vehicle,
       alive: true,
     });
+    const guest = guests.get(id);
+    if (guest) initLife(guest, Date.now());
   });
 }
 
+/** Last 'move' snapshot broadcast per resident, so idle NPCs stay quiet. */
+const npcSent = new Map<string, string>();
+
+function broadcastNpcMove(g: Guest): void {
+  const key = [
+    Math.round(g.x / 5), Math.round(g.y / 5), g.dir, g.moving ? 1 : 0,
+    g.mounted ? 1 : 0, g.activity ?? '', g.partnerId ?? '',
+  ].join(':');
+  if (npcSent.get(g.id) === key) return;
+  npcSent.set(g.id, key);
+  broadcast({
+    t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving,
+    mounted: g.mounted, activity: g.activity, partnerId: g.partnerId,
+  });
+}
+
+function emitLifeFx(npc: LifeNpc, fx: LifeFx): void {
+  const g = npc as Guest;
+  if (fx.t === 'chat') broadcast({ t: 'chat', id: g.id, name: g.name, text: fx.text, at: Date.now() });
+  else if (fx.t === 'emote') broadcast({ t: 'emote', id: g.id, emote: fx.emote });
+  else broadcast({ t: 'action', id: g.id, action: fx.action, target: fx.target, item: fx.item });
+}
+
 function stepNpcs(): void {
-  const now = Date.now();
-  for (const g of guests.values()) {
-    if (!g.npc) continue;
-    if (!g.target) {
-      if (now < g.waitUntil) {
-        if (g.moving) {
-          g.moving = false;
-          broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: false });
-        }
-        continue;
-      }
-      const pick = NPC_WAYPOINTS[Math.floor(Math.random() * NPC_WAYPOINTS.length)];
-      g.target = { x: pick[0] + (Math.random() * 60 - 30), y: pick[1] + (Math.random() * 30 - 15) };
-    }
-    const dx = g.target.x - g.x;
-    const dy = g.target.y - g.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 8) {
-      g.target = undefined;
-      g.waitUntil = now + 800 + Math.random() * 3400;
-      g.moving = false;
-      broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: false });
-      continue;
-    }
-    const step = g.speed * (TICK_MS / 1000);
-    const moved = moveWithCollision(g.x, g.y, (dx / dist) * step, (dy / dist) * step, 13);
-    const gained = Math.hypot(moved.x - g.x, moved.y - g.y);
-    if (gained < 0.2) {
-      g.target = undefined;
-      g.waitUntil = now + 500 + Math.random() * 700;
-      g.moving = false;
-      broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: false });
-      continue;
-    }
-    g.x = moved.x;
-    g.y = moved.y;
-    g.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-    g.moving = true;
-    broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: true });
-  }
+  const npcs = [...guests.values()].filter((g) => g.npc);
+  stepLife({ npcs, emit: emitLifeFx }, TICK_MS, Date.now());
+  for (const g of npcs) broadcastNpcMove(g);
 }
 
 function clampCoord(value: unknown, max: number): number | null {
@@ -176,7 +156,7 @@ const FISH = ['kipper', 'goldie', 'blueboy', 'stripey', 'boot'];
 function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
   const now = Date.now();
   if (g.lastActionAt && now - g.lastActionAt < 800) return;
-  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy'];
+  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy', 'toss'];
   if (!allowed.includes(msg.action)) return;
   if (typeof msg.target !== 'string' || msg.target.length > 24) return;
   g.lastActionAt = now;
@@ -184,7 +164,7 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
   if (msg.action === 'fish') {
     item = { id: 'fish-' + now, kind: 'fish', variant: FISH[Math.floor(Math.random() * FISH.length)] };
     tally.fish += 1;
-  } else if (msg.action === 'feed' || msg.action === 'balloon') {
+  } else if (msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'toss') {
     tally[msg.action] += 1;
   } else if (msg.action === 'play') {
     tally.play += 1;
@@ -209,7 +189,7 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
     }
   }
   broadcast({ t: 'action', id: g.id, action: msg.action, target: msg.target, item });
-  if (item || msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'play' || msg.action === 'swim') broadcast({ t: 'state', tally });
+  if (item || msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'play' || msg.action === 'swim' || msg.action === 'toss') broadcast({ t: 'state', tally });
 }
 
 function handleMove(g: Guest, msg: Extract<ClientMessage, { t: 'move' }>): void {
@@ -281,6 +261,7 @@ function joinPark(socket: WebSocket, raw: Extract<ClientMessage, { t: 'join' }>)
     dirty: false,
     waitUntil: 0,
     speed: 0,
+    vehicle: look.vehicle,
     alive: true,
   };
   guests.set(id, guest);

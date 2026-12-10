@@ -675,7 +675,55 @@ function foodTruck(ctx: Ctx, w: number, h: number, variant: number): void {
   }
 }
 
+function badmintonCourt(ctx: Ctx, w: number, h: number): void {
+  const base = h - 8;
+  const cy = base - 32; // centre of the painted ground court
+  // Painted court: a flattened rectangle on the grass (2.5D perspective).
+  fillAt(ctx, 'rgba(255,255,255,0.16)', () => rr(ctx, 22, cy - 42, w - 44, 84, 10));
+  strokeAt(ctx, 'rgba(255,250,240,0.92)', 3, () => rr(ctx, 26, cy - 38, w - 52, 76, 8));
+  strokeAt(ctx, 'rgba(255,250,240,0.75)', 2, () => {
+    ctx.moveTo(w / 2, cy - 38);
+    ctx.lineTo(w / 2, cy + 38);
+    ctx.moveTo(26, cy);
+    ctx.lineTo(w - 26, cy);
+    ctx.moveTo(w / 2 - 44, cy - 38);
+    ctx.lineTo(w / 2 - 44, cy + 38);
+    ctx.moveTo(w / 2 + 44, cy - 38);
+    ctx.lineTo(w / 2 + 44, cy + 38);
+  });
+  // Net posts and the sagging mesh between them.
+  fillAt(ctx, '#d9cdb4', () => {
+    rr(ctx, w / 2 - 3, base - 132, 6, 100, 3);
+    rr(ctx, w / 2 - 84, base - 122, 5, 90, 2);
+    rr(ctx, w / 2 + 79, base - 122, 5, 90, 2);
+  });
+  strokeAt(ctx, 'rgba(52,38,63,0.55)', 1.1, () => {
+    const topY = base - 118;
+    const botY = base - 42;
+    ctx.moveTo(w / 2 - 82, topY + 6);
+    ctx.quadraticCurveTo(w / 2, topY + 16, w / 2 + 82, topY + 6);
+    ctx.moveTo(w / 2 - 82, botY);
+    ctx.quadraticCurveTo(w / 2, botY + 8, w / 2 + 82, botY);
+    for (let i = 1; i < 10; i += 1) {
+      const x = w / 2 - 82 + (i / 10) * 164;
+      ctx.moveTo(x, topY + 6 + Math.sin((i / 10) * Math.PI) * 9);
+      ctx.lineTo(x, botY);
+    }
+    for (let i = 1; i < 4; i += 1) {
+      const y = topY + 8 + i * 20;
+      ctx.moveTo(w / 2 - 82, y);
+      ctx.quadraticCurveTo(w / 2, y + 8, w / 2 + 82, y);
+    }
+  });
+  strokeAt(ctx, '#fff6e6', 3, () => {
+    const topY = base - 118;
+    ctx.moveTo(w / 2 - 84, topY + 4);
+    ctx.quadraticCurveTo(w / 2, topY + 14, w / 2 + 84, topY + 4);
+  });
+}
+
 const DRAWERS: Record<string, Drawer> = {
+  badmintoncourt: (ctx, w, h) => badmintonCourt(ctx, w, h),
   tree: (ctx, w, h, variant) => tree(ctx, w, h, variant ?? 0),
   lamp: (ctx, w, h) => lamp(ctx, w, h),
   bench: (ctx, w, h) => bench(ctx, w, h),
@@ -707,6 +755,7 @@ const SIZES: Record<string, [number, number]> = {
   ballooncart: [96, 120],
   picnic: [130, 84],
   foodtruck: [280, 190],
+  badmintoncourt: [340, 190],
 };
 
 export function buildPropTexture(kind: string, variant = 0, label = ''): { key: string; texture: PropTexture } {

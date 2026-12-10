@@ -495,6 +495,7 @@ export class ParkHud {
     else if (state.tally.play) bits.push(t('games {count}×', { count: state.tally.play }));
     if (state.wallet.wins) bits.push(t('won {count}×', { count: state.wallet.wins }));
     if (state.tally.swim) bits.push(t('swam {count}×', { count: state.tally.swim }));
+    if (state.tally.toss) bits.push(t('binned {count}×', { count: state.tally.toss }));
     this.packStats.textContent = bits.length ? bits.join(' · ') : t('Nothing yet — go play');
     const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
     this.pack.hidden = empty;

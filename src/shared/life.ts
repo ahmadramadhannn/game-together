@@ -1,0 +1,881 @@
+import type { ActionKind, Dir, EmoteKind, Item, ItemKind } from './protocol';
+import { HARVEST, HARVEST_SPOTS, harvestReach, spotCrop } from './harvest';
+import { FOOD_TRUCKS, NPC_WAYPOINTS, PROPS, isWalkable, moveWithCollision } from '../game/world';
+
+/**
+ * The park's shared lawn life: residents don't just wander — they meet up.
+ * This planner is pure simulation (no rendering, no sockets), so the Node
+ * server, the Cloudflare Worker and the solo-mode client all run the exact
+ * same behaviour and merely translate its effects differently:
+ *   - servers broadcast move/chat/emote/action messages,
+ *   - the solo client applies them to its local actors.
+ *
+ * An NPC is either wandering (mode 'wander') or following a little plan
+ * (mode 'plan'): walk somewhere, face someone, sync up with a partner,
+ * chat, emote, buy a snack, feed the ducks… then wander off again. Scenes
+ * are picked by nearest-anchor scoring, so whoever happens to be nearby
+ * gets cast together — that is what makes the green fields feel met-upon
+ * rather than staged.
+ */
+
+export type LifeFx =
+  | { t: 'chat'; text: string }
+  | { t: 'emote'; emote: EmoteKind }
+  | { t: 'action'; action: ActionKind; target: string; item?: Item };
+
+export interface LifeFxStep {
+  action: ActionKind;
+  target: string;
+  itemKind?: ItemKind;
+  everyMs: number;
+}
+
+export type LifeStep =
+  | { k: 'go'; x: number; y: number; timeoutMs?: number }
+  | { k: 'face'; dir?: Dir; partner?: boolean; x?: number; y?: number }
+  | { k: 'sync' }
+  | { k: 'wait'; ms: number; lines?: string[]; chatEveryMs?: number; emote?: EmoteKind; emoteEveryMs?: number; fx?: LifeFxStep }
+  | { k: 'fx'; fx: LifeFx }
+  | { k: 'sit'; spotId: string }
+  | { k: 'stand'; spotId: string };
+
+/** The slice of a park resident both simulators (server guest, client actor) share. */
+export interface LifeNpc {
+  id: string;
+  name: string;
+  /** Ride id ('none' on foot) — wheeled residents skip physical lawn games. */
+  vehicle?: string;
+  x: number;
+  y: number;
+  dir: Dir;
+  moving: boolean;
+  mounted?: boolean;
+  speed: number;
+  target?: { x: number; y: number };
+  waitUntil: number;
+  // -- life state (managed by this module) --
+  mode?: 'wander' | 'plan';
+  plan?: LifeStep[];
+  stepIdx?: number;
+  stepKey?: string;
+  planSeq?: number;
+  stepUntil?: number;
+  nextChatAt?: number;
+  nextFxAt?: number;
+  nextEmoteAt?: number;
+  lineIdx?: number;
+  role?: number;
+  activity?: string;
+  partnerId?: string;
+  sceneId?: string;
+  freeAt?: number;
+  greetAt?: number;
+  syncReady?: boolean;
+  stuckTicks?: number;
+}
+
+export interface LifeEnv {
+  npcs: LifeNpc[];
+  emit: (npc: LifeNpc, fx: LifeFx) => void;
+  /** Optional separation push (solo client only; the server never had one). */
+  avoid?: (npc: LifeNpc) => { x: number; y: number };
+}
+
+// ------------------------------------------------------------------ data ---
+
+/** Sit spots used by plans. Coordinates must match SIT_SPOTS in game/actions.ts. */
+const SIT: Record<string, { x: number; y: number }> = {
+  'bench-2': { x: 900, y: 802 },
+  'bench-5': { x: 1660, y: 1562 },
+  'bench-6': { x: 1860, y: 1562 },
+  'bench-7': { x: 2230, y: 1562 },
+  'bench-8': { x: 6250, y: 2322 },
+  'bench-11': { x: 8800, y: 2322 },
+  'bench-12': { x: 7000, y: 1622 },
+  'bench-13': { x: 8300, y: 1622 },
+  'bench-14': { x: 7100, y: 3552 },
+  'bench-18': { x: 1080, y: 4102 },
+  'bench-24': { x: 2900, y: 3922 },
+  'bench-25': { x: 3300, y: 1307 },
+  'bench-26': { x: 3750, y: 1307 },
+  'bench-28': { x: 4200, y: 1622 },
+  'bench-30': { x: 1080, y: 2482 },
+  'picnic-0': { x: 880, y: 1334 },
+  'picnic-1': { x: 2160, y: 1714 },
+  'picnic-3': { x: 7000, y: 3654 },
+  'picnic-7': { x: 950, y: 4354 },
+  'picnic-8': { x: 1900, y: 5204 },
+  'picnic-10': { x: 3050, y: 1754 },
+  'picnic-11': { x: 4000, y: 1704 },
+  'picnic-12': { x: 900, y: 2584 },
+};
+
+type Pt = [number, number];
+
+interface SceneDef {
+  id: string;
+  kind: string;
+  /** Anchor the scheduler scores distance against. */
+  x: number;
+  y: number;
+  need: 1 | 2;
+  /** Solo scenes may still gain a partner when one is near. */
+  pairOk?: boolean;
+  /** Stand points / loop / furniture for the plan builder. */
+  spots: Pt[];
+  sitId?: string;
+  targetId?: string;
+  snack?: ItemKind;
+  faceDir?: Dir;
+  facePt?: Pt;
+  crop?: ItemKind;
+}
+
+/** First walkable stand point at/near (x,y), trying a ring of offsets. */
+function standNear(x: number, y: number): Pt {
+  if (isWalkable(x, y, 13)) return [x, y];
+  const offs: Pt[] = [[-52, 26], [52, 26], [0, 52], [-64, -8], [64, -8], [0, -44], [-80, 40], [80, 40], [-30, 70], [30, 70]];
+  for (const [dx, dy] of offs) {
+    if (isWalkable(x + dx, y + dy, 13)) return [x + dx, y + dy];
+  }
+  return [x, y];
+}
+
+const SNACK_BY_LABEL: Record<string, ItemKind> = {
+  Popcorn: 'popcorn',
+  Lemonade: 'lemonade',
+  'Ice cream': 'icecream',
+};
+const SIT_AFTER_STALL = [
+  'bench-5', 'bench-6', 'picnic-1', 'bench-7', 'bench-26', 'bench-28', 'bench-8',
+  'bench-8', 'bench-12', 'bench-13', 'bench-12', 'bench-11', 'picnic-7', 'bench-24',
+];
+
+function buildScenes(): SceneDef[] {
+  const scenes: SceneDef[] = [];
+  const add = (s: SceneDef) => scenes.push(s);
+
+  // Badminton courts (the net props stand in world.ts `extras`).
+  const courts: Pt[] = [[1810, 1800], [3750, 1850], [1380, 2250], [6650, 2750], [1850, 4450]];
+  courts.forEach(([cx, cy], i) => {
+    add({ id: 'badminton-' + i, kind: 'badminton', x: cx, y: cy, need: 2, spots: [[cx - 125, cy], [cx + 125, cy]] });
+  });
+  // Frisbee lawns.
+  const frisbees: Pt[] = [[900, 2300], [4130, 880], [7600, 1950], [2650, 5150]];
+  frisbees.forEach(([cx, cy], i) => {
+    add({ id: 'frisbee-' + i, kind: 'frisbee', x: cx, y: cy, need: 2, spots: [[cx - 150, cy], [cx + 150, cy]] });
+  });
+  // Picnic blankets: pairs settle down together.
+  for (const id of ['picnic-0', 'picnic-1', 'picnic-3', 'picnic-7', 'picnic-10', 'picnic-11', 'picnic-12']) {
+    const s = SIT[id];
+    add({ id: 'picnic-' + id, kind: 'picnic', x: s.x, y: s.y, need: 2, spots: [[s.x - 70, s.y + 8], [s.x + 70, s.y + 8]], sitId: id });
+  }
+  // Bench chats.
+  for (const id of ['bench-2', 'bench-5', 'bench-14', 'bench-18', 'bench-25', 'bench-30']) {
+    const s = SIT[id];
+    add({ id: 'bench-' + id, kind: 'bench', x: s.x, y: s.y, need: 2, spots: [[s.x, s.y], [s.x, s.y]], sitId: id });
+  }
+  // Snack stalls: queue, buy, then go and sit down with it.
+  const stalls = PROPS.filter((p) => p.kind === 'stall');
+  stalls.forEach((stall, i) => {
+    const snack = SNACK_BY_LABEL[stall.label ?? ''] ?? (['popcorn', 'lemonade', 'icecream'] as ItemKind[])[i % 3];
+    add({
+      id: 'snack-stall-' + i, kind: 'snack', x: stall.x, y: stall.y, need: 2, pairOk: true,
+      spots: [[stall.x, stall.y + 82], [stall.x + 58, stall.y + 122]],
+      sitId: SIT_AFTER_STALL[i % SIT_AFTER_STALL.length],
+      targetId: 'stall-' + (stall.label ?? 'snacks').toLowerCase(), snack, facePt: [stall.x, stall.y - 100],
+    });
+  });
+  // Food trucks.
+  const truckSits = ['bench-28', 'picnic-3', 'picnic-8'];
+  FOOD_TRUCKS.forEach((truck, i) => {
+    add({
+      id: 'snack-' + truck.id, kind: 'snack', x: truck.x, y: truck.y, need: 2, pairOk: true,
+      spots: [[truck.x, truck.y + 78], [truck.x + 58, truck.y + 118]],
+      sitId: truckSits[i % truckSits.length], targetId: truck.id, snack: (['icecream', 'popcorn', 'lemonade'] as ItemKind[])[i % 3],
+      facePt: [truck.x, truck.y - 120],
+    });
+  });
+  // Bins: the eternal wrapper toss.
+  PROPS.filter((p) => p.kind === 'bin').forEach((bin, i) => {
+    const cands: Pt[] = [[-54, 32], [54, 32], [-58, -26], [58, -26], [0, 54], [0, -54]];
+    const found = cands.find(([dx, dy]) => isWalkable(bin.x + dx, bin.y + dy, 13)) ?? [-54, 32];
+    add({
+      id: 'bin-' + i, kind: 'bin', x: bin.x, y: bin.y, need: 1,
+      spots: [[bin.x + found[0], bin.y + found[1]]], targetId: 'bin-' + i, facePt: [bin.x, bin.y],
+    });
+  });
+  // Duck feeding banks.
+  add({ id: 'feed-north', kind: 'feed', x: 470, y: 1360, need: 2, pairOk: true, spots: [[440, 1362], [512, 1362]], targetId: 'feed-north', facePt: [470, 1442] });
+  add({ id: 'feed-east', kind: 'feed', x: 776, y: 1700, need: 2, pairOk: true, spots: [[776, 1700], [712, 1714]], targetId: 'feed-east', facePt: [660, 1640] });
+  add({ id: 'feed-west', kind: 'feed', x: 150, y: 1500, need: 1, spots: [[150, 1500]], targetId: 'feed-west', facePt: [320, 1560] });
+  // Fishing off the jetty.
+  add({ id: 'fish-pond', kind: 'fish', x: 476, y: 1758, need: 1, spots: [[476, 1758]], faceDir: 'up' });
+  // Harvesting whatever is ripe.
+  for (const spot of HARVEST_SPOTS) {
+    const r = harvestReach(spot);
+    add({
+      id: 'pick-' + spot.id, kind: 'pick', x: spot.x, y: spot.y, need: 1, pairOk: true,
+      spots: [standNear(r.x, r.y), standNear(r.x - 52, r.y + 26)], targetId: spot.id, crop: spotCrop(spot), facePt: [spot.x, spot.y],
+    });
+  }
+  // A balloon from the cart by the gate.
+  add({ id: 'balloon-gate', kind: 'balloon', x: 1520, y: 1786, need: 1, spots: [[1520, 1786]], faceDir: 'up' });
+  // Kite flying on the far lawns.
+  for (const [x, y] of [[7000, 1240], [7400, 5050], [1750, 5320]] as Pt[]) {
+    add({ id: 'kite-' + x + '-' + y, kind: 'kite', x, y, need: 1, spots: [[x, y]], faceDir: 'up' });
+  }
+  // Impromptu dancing in front of the bandstands.
+  add({ id: 'dance-south', kind: 'dance', x: 2150, y: 2665, need: 2, spots: [[2080, 2665], [2220, 2665]] });
+  add({ id: 'dance-fareast', kind: 'dance', x: 7600, y: 2405, need: 2, spots: [[7530, 2405], [7670, 2405]] });
+  // Say-cheese photo poses at the scenic spots.
+  add({ id: 'pose-pond', kind: 'pose', x: 470, y: 1345, need: 2, spots: [[435, 1345], [505, 1345]], faceDir: 'down' });
+  add({ id: 'pose-fountain', kind: 'pose', x: 1300, y: 1215, need: 2, spots: [[1240, 1215], [1360, 1215]], faceDir: 'up' });
+  add({ id: 'pose-lake', kind: 'pose', x: 7600, y: 4175, need: 2, spots: [[7540, 4175], [7660, 4175]], faceDir: 'up' });
+  // Strolls: pairs walk a little loop together, chatting at each stop.
+  const loops: Pt[][] = [
+    [[900, 860], [1300, 780], [1700, 780], [1930, 1210], [1480, 1400]],
+    [[3400, 850], [3600, 1520], [4000, 1600], [4300, 1200]],
+    [[1300, 2300], [900, 2500], [1300, 2650], [1750, 2560]],
+    [[6050, 1470], [6400, 2450], [7600, 2450], [7600, 3400]],
+    [[1300, 3400], [1300, 4300], [2400, 3800], [2400, 4700]],
+  ];
+  loops.forEach((loop, i) => {
+    const cx = loop.reduce((a, p) => a + p[0], 0) / loop.length;
+    const cy = loop.reduce((a, p) => a + p[1], 0) / loop.length;
+    add({ id: 'stroll-' + i, kind: 'stroll', x: cx, y: cy, need: 2, spots: loop });
+  });
+  return scenes;
+}
+
+const SCENES = buildScenes();
+
+/** Scene/sit tables, exported for validation tooling. */
+export const LIFE_SCENES = SCENES;
+export const LIFE_SIT = SIT;
+
+// ------------------------------------------------------------- chat lines ---
+
+const LINES: Record<string, string[]> = {
+  greet: [
+    'Oh, {name}! Lovely to bump into you.',
+    'Fancy meeting you here, {name}.',
+    'You are a sight for sore eyes, {name}.',
+    '{name}! I was just thinking about you.',
+    'Well hello, {name}. Best bench luck.',
+    'Mind if I say hi a proper hi? Hi!',
+    'The park always improves when you show up, {name}.',
+    '{name}! Save me from this wandering.',
+  ],
+  badminton: [
+    'Ready when you are, {name}.',
+    'Nice rally last time. This time I win.',
+    'My serve is deadly today.',
+    'Loser buys lemonade, deal?',
+    'That shuttle has seen things.',
+    'High ones are mine, low ones yours.',
+    'I have been practising my flick.',
+    'Best of three thousand, then.',
+  ],
+  frisbee: [
+    'Heads up, {name} — coming in friendly.',
+    'That one curved. The wind loves you.',
+    'I meant to throw it that high.',
+    'Catch of the century, watch this.',
+    'Frisbee counts as sport, right?',
+    'Again! My arm is warmed up now.',
+  ],
+  picnic: [
+    'The blanket fits us perfectly.',
+    'I brought snacks. I always bring snacks.',
+    'This is the best seat in the park, {name}.',
+    'Cloud of the day: a very good cloud.',
+    'Tell me everything. Start with the ducks.',
+    'Picnic rule: nobody leaves hungry.',
+    'I could sit here until the lamps come on.',
+  ],
+  bench: [
+    'Good bench. Great bench, actually.',
+    'My feet said thank you.',
+    'People-watch with me a while, {name}.',
+    'This bench has the best view of the wandering.',
+    'We should sit here more often.',
+    'I can feel my worries filing out.',
+  ],
+  snack: [
+    'Order anything. My treat-ish.',
+    'The queue is half the fun, {name}.',
+    'I have been craving this all morning.',
+    'Today I am being brave: the big one.',
+    'Smell that? Pure happiness.',
+  ],
+  feed: [
+    'Easy, ducks. There is plenty.',
+    'They know the words to our footsteps now.',
+    'Best crumbs in the park, right here.',
+    '{name}, you have an audience of ducks.',
+    'One for you, one for the bold one.',
+  ],
+  dance: [
+    'One, two — the bandstand is ours.',
+    'I call this move the happy lamppost.',
+    'You dance like nobody is watching.',
+    '{name}, the ducks are judging our footwork.',
+    'Encore! From nobody, for everybody.',
+  ],
+  pose: [
+    'Say cheese, {name}!',
+    'Chin up, smile wider…',
+    'One more — the pigeons blinked.',
+    'This one goes on the fridge.',
+    'Perfect. Absolutely perfect timing.',
+  ],
+  stroll: [
+    'Best walking weather ever.',
+    'Race you to the next lamppost? No? Good.',
+    'I love this loop. It loves us back.',
+    'Tell me a secret while we walk, {name}.',
+    'Left, right, left — companionable.',
+    'The long way round is the short way.',
+  ],
+  kite: ['Higher… higher… that is the stuff.'],
+  fish: ['Patience, fish. Patience.'],
+  pick: ['Come on, you ripe little beauty.'],
+  bin: ['In you go. Nearly. There we go.'],
+  balloon: ['A balloon makes any walk better.'],
+};
+
+function splitLines(kind: string, role: number, solo: boolean): string[] {
+  const pool = LINES[kind] ?? LINES.greet;
+  if (solo) return pool;
+  return pool.filter((_, i) => i % 2 === role);
+}
+
+// ------------------------------------------------------------- plan tools ---
+
+const go = (x: number, y: number, timeoutMs?: number): LifeStep => ({ k: 'go', x, y, timeoutMs });
+const facePt = (p: Pt): LifeStep => ({ k: 'face', x: p[0], y: p[1] });
+const faceDir = (dir: Dir): LifeStep => ({ k: 'face', dir });
+const facePartner = (): LifeStep => ({ k: 'face', partner: true });
+const emoteStep = (emote: EmoteKind): LifeStep => ({ k: 'fx', fx: { t: 'emote', emote } });
+const wheeled = (n: LifeNpc): boolean => Boolean(n.vehicle && n.vehicle !== 'none');
+
+function exitStep(sitId: string, role: number): LifeStep {
+  const s = SIT[sitId];
+  return go(s.x + (role === 0 ? -56 : 56), s.y + 46, 12000);
+}
+
+function buildScene(scene: SceneDef, parts: LifeNpc[]): LifeStep[][] {
+  const solo = parts.length === 1;
+  const lines = (kind: string, role: number) => splitLines(kind, role, solo);
+  switch (scene.kind) {
+    case 'badminton':
+    case 'frisbee': {
+      const dur = scene.kind === 'badminton' ? 30000 + Math.random() * 14000 : 24000 + Math.random() * 10000;
+      return parts.map((_, role) => [
+        go(scene.spots[role][0], scene.spots[role][1]),
+        facePartner(),
+        { k: 'sync' },
+        { k: 'wait', ms: dur, lines: lines(scene.kind, role), chatEveryMs: 8000, emote: 'laugh', emoteEveryMs: 17000 },
+        { k: 'fx', fx: { t: 'emote', emote: 'heart' } },
+        { k: 'wait', ms: 1400 },
+      ]);
+    }
+    case 'picnic': {
+      const dur = 34000 + Math.random() * 18000;
+      return parts.map((_, role) => [
+        go(scene.spots[role][0], scene.spots[role][1]),
+        facePartner(),
+        { k: 'sync' },
+        { k: 'sit', spotId: scene.sitId! },
+        {
+          k: 'wait', ms: dur, lines: lines('picnic', role), chatEveryMs: 5200,
+          emote: 'heart', emoteEveryMs: 15000,
+          fx: { action: 'buy' as ActionKind, target: scene.sitId!, itemKind: (['popcorn', 'lemonade', 'icecream'] as ItemKind[])[role % 3], everyMs: 13000 },
+        },
+        { k: 'stand', spotId: scene.sitId! },
+        go(scene.spots[role][0], scene.spots[role][1] + 44, 12000),
+      ]);
+    }
+    case 'bench': {
+      const dur = 30000 + Math.random() * 20000;
+      return parts.map((_, role) => [
+        go(scene.spots[role][0], scene.spots[role][1]),
+        { k: 'sit', spotId: scene.sitId! },
+        {
+          k: 'wait', ms: dur, lines: lines('bench', role), chatEveryMs: 5400,
+          emote: 'heart', emoteEveryMs: 17000,
+          ...(Math.random() < 0.6
+            ? { fx: { action: 'buy' as ActionKind, target: scene.sitId!, itemKind: 'popcorn' as ItemKind, everyMs: 16000 } }
+            : {}),
+        },
+        { k: 'stand', spotId: scene.sitId! },
+        exitStep(scene.sitId!, role),
+      ]);
+    }
+    case 'snack': {
+      const stand = scene.spots[0];
+      const sit = SIT[scene.sitId!];
+      return parts.map((_, role) => {
+        const queue = role === 0 ? stand : scene.spots[1];
+        const steps: LifeStep[] = [
+          go(queue[0], queue[1]),
+          facePt(scene.facePt!),
+          ...(parts.length > 1 ? [{ k: 'wait', ms: role === 0 ? 2400 : 5600, lines: lines('snack', role), chatEveryMs: 4200 } satisfies LifeStep] : []),
+          { k: 'fx', fx: { t: 'action', action: 'buy', target: scene.targetId!, item: snackItem(scene.snack!) } },
+          { k: 'wait', ms: 1400 },
+          go(sit.x, sit.y),
+          { k: 'sit', spotId: scene.sitId! },
+          {
+            k: 'wait', ms: 17000 + Math.random() * 7000,
+            lines: parts.length > 1 ? lines('snack', role) : undefined, chatEveryMs: 6000,
+            emote: 'heart', emoteEveryMs: 12000,
+            fx: { action: 'buy' as ActionKind, target: scene.targetId!, itemKind: scene.snack!, everyMs: 11000 },
+          },
+          { k: 'stand', spotId: scene.sitId! },
+          go(sit.x + (role === 0 ? -56 : 56), sit.y + 46, 12000),
+        ];
+        return steps;
+      });
+    }
+    case 'bin': {
+      const steps: LifeStep[] = [
+        go(scene.spots[0][0], scene.spots[0][1]),
+        facePt(scene.facePt!),
+        { k: 'wait', ms: 1500, lines: [LINES.bin[0]], chatEveryMs: 99999 },
+        { k: 'fx', fx: { t: 'action', action: 'toss', target: scene.targetId! } },
+        { k: 'wait', ms: 4300 },
+        { k: 'fx', fx: { t: 'action', action: 'toss', target: scene.targetId! } },
+        ...(Math.random() < 0.7 ? [emoteStep('laugh')] : []),
+        { k: 'wait', ms: 4200 },
+        { k: 'fx', fx: { t: 'action', action: 'toss', target: scene.targetId! } },
+        { k: 'wait', ms: 1800 },
+      ];
+      return [steps];
+    }
+    case 'feed':
+      return parts.map((_, role): LifeStep[] => [
+        go(scene.spots[Math.min(role, scene.spots.length - 1)][0], scene.spots[Math.min(role, scene.spots.length - 1)][1]),
+        facePt(scene.facePt!),
+        ...(parts.length > 1 ? [{ k: 'sync' } satisfies LifeStep] : []),
+        { k: 'wait', ms: 1800, lines: parts.length > 1 ? lines('feed', role) : undefined, chatEveryMs: 6500 },
+        { k: 'fx', fx: { t: 'action', action: 'feed', target: scene.targetId! } },
+        { k: 'wait', ms: 6500 },
+        { k: 'fx', fx: { t: 'action', action: 'feed', target: scene.targetId! } },
+        { k: 'wait', ms: 4200 },
+      ]);
+    case 'fish':
+      return [[
+        go(scene.spots[0][0], scene.spots[0][1]),
+        faceDir('up'),
+        { k: 'wait', ms: 1600 },
+        { k: 'fx', fx: { t: 'action', action: 'fish', target: 'dock' } },
+        { k: 'wait', ms: 9000, emote: 'heart', emoteEveryMs: 20000 },
+        { k: 'fx', fx: { t: 'action', action: 'fish', target: 'dock' } },
+        { k: 'wait', ms: 9000 },
+        { k: 'fx', fx: { t: 'action', action: 'fish', target: 'dock' } },
+        { k: 'wait', ms: 3500 },
+      ]];
+    case 'pick':
+      return parts.map((_, role) => [
+        go(scene.spots[Math.min(role, scene.spots.length - 1)][0], scene.spots[Math.min(role, scene.spots.length - 1)][1]),
+        facePt(scene.facePt!),
+        { k: 'wait', ms: 1400 },
+        { k: 'fx', fx: { t: 'action', action: 'pick', target: scene.targetId!, item: harvestItem(scene.crop!) } },
+        { k: 'wait', ms: 6200 },
+        { k: 'fx', fx: { t: 'action', action: 'pick', target: scene.targetId!, item: harvestItem(scene.crop!) } },
+        { k: 'wait', ms: 3000 },
+      ]);
+    case 'balloon':
+      return [[
+        go(scene.spots[0][0], scene.spots[0][1]),
+        faceDir('up'),
+        { k: 'wait', ms: 1300, lines: [LINES.balloon[0]], chatEveryMs: 99999 },
+        { k: 'fx', fx: { t: 'action', action: 'balloon', target: 'balloon-cart' } },
+        { k: 'wait', ms: 3600 },
+      ]];
+    case 'kite':
+      return [[
+        go(scene.spots[0][0], scene.spots[0][1]),
+        faceDir('up'),
+        { k: 'wait', ms: 32000 + Math.random() * 12000, lines: [LINES.kite[0]], chatEveryMs: 26000, emote: 'heart', emoteEveryMs: 18000 },
+      ]];
+    case 'dance':
+      return parts.map((_, role) => [
+        go(scene.spots[role][0], scene.spots[role][1]),
+        facePartner(),
+        { k: 'sync' },
+        { k: 'wait', ms: 26000, lines: lines('dance', role), chatEveryMs: 7000, emote: 'dance', emoteEveryMs: 2800 },
+        { k: 'fx', fx: { t: 'emote', emote: 'heart' } },
+        { k: 'wait', ms: 1200 },
+      ]);
+    case 'pose':
+      return parts.map((_, role) => [
+        go(scene.spots[role][0], scene.spots[role][1]),
+        faceDir(scene.faceDir!),
+        { k: 'sync' },
+        { k: 'wait', ms: 17000, lines: lines('pose', role), chatEveryMs: 5600, emote: 'jump', emoteEveryMs: 5200 },
+        { k: 'fx', fx: { t: 'emote', emote: 'heart' } },
+        { k: 'wait', ms: 1200 },
+      ]);
+    case 'stroll': {
+      const loop = scene.spots;
+      return parts.map((_, role) => {
+        const off: Pt = role === 0 ? [0, 0] : [44, 28];
+        const steps: LifeStep[] = [
+          go(loop[0][0] + off[0], loop[0][1] + off[1]),
+          { k: 'sync' },
+        ];
+        for (let i = 1; i < loop.length; i += 1) {
+          steps.push({ k: 'wait', ms: 2600, lines: lines('stroll', role), chatEveryMs: 2800 });
+          steps.push(go(loop[i][0] + off[0], loop[i][1] + off[1]));
+        }
+        steps.push({ k: 'wait', ms: 3200, lines: lines('stroll', role), chatEveryMs: 3000 });
+        return steps;
+      });
+    }
+    default:
+      return parts.map(() => []);
+  }
+}
+
+let itemSeq = 0;
+function snackItem(kind: ItemKind): Item {
+  return { id: 'npc-item-' + ++itemSeq + '-' + Math.floor(Math.random() * 1e6), kind, variant: 'classic' };
+}
+function harvestItem(kind: ItemKind): Item {
+  const variants = kind in HARVEST ? HARVEST[kind as keyof typeof HARVEST].variants : ['classic'];
+  return { id: 'npc-item-' + ++itemSeq + '-' + Math.floor(Math.random() * 1e6), kind, variant: variants[Math.floor(Math.random() * variants.length)] };
+}
+
+// --------------------------------------------------------------- stepping ---
+
+const PHYSICAL = new Set(['badminton', 'frisbee', 'kite', 'dance']);
+const MAX_ACTIVE = 8;
+
+function dirTo(x: number, y: number, tx: number, ty: number): Dir {
+  const dx = tx - x;
+  const dy = ty - y;
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+}
+
+function partnerOf(env: LifeEnv, npc: LifeNpc): LifeNpc | undefined {
+  return npc.partnerId ? env.npcs.find((n) => n.id === npc.partnerId) : undefined;
+}
+
+function stepAlong(env: LifeEnv, npc: LifeNpc, tx: number, ty: number, dt: number): boolean {
+  const dx = tx - npc.x;
+  const dy = ty - npc.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 10) {
+    npc.moving = false;
+    npc.stuckTicks = 0;
+    return true;
+  }
+  let vx = dx / dist;
+  let vy = dy / dist;
+  const push = env.avoid?.(npc);
+  if (push && (push.x !== 0 || push.y !== 0)) {
+    vx += push.x * 1.6;
+    vy += push.y * 1.6;
+    const len = Math.hypot(vx, vy) || 1;
+    vx /= len;
+    vy /= len;
+  }
+  const step = npc.speed * dt;
+  const moved = moveWithCollision(npc.x, npc.y, vx * step, vy * step, 13);
+  const gained = Math.hypot(moved.x - npc.x, moved.y - npc.y);
+  npc.x = moved.x;
+  npc.y = moved.y;
+  npc.dir = dirTo(npc.x, npc.y, tx, ty);
+  npc.moving = gained > 0.05;
+  if (gained < 0.15) {
+    npc.stuckTicks = (npc.stuckTicks ?? 0) + 1;
+    if (npc.stuckTicks > 5) {
+      npc.stuckTicks = 0;
+      npc.moving = false;
+      return true;
+    }
+  } else {
+    npc.stuckTicks = 0;
+  }
+  return false;
+}
+
+function emitAction(env: LifeEnv, npc: LifeNpc, fx: Extract<LifeFx, { t: 'action' }>): void {
+  env.emit(npc, fx);
+}
+
+function endPlan(npc: LifeNpc, now: number): void {
+  const wasGreet = npc.activity === 'greet';
+  npc.plan = undefined;
+  npc.mode = 'wander';
+  npc.target = undefined;
+  npc.moving = false;
+  npc.activity = undefined;
+  npc.partnerId = undefined;
+  npc.sceneId = undefined;
+  npc.syncReady = false;
+  npc.stepKey = undefined;
+  npc.waitUntil = now + 1200 + Math.random() * 2800;
+  npc.freeAt = now + (wasGreet ? 9000 : 18000 + Math.random() * 30000);
+}
+
+function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void {
+  switch (step.k) {
+    case 'go': {
+      const dist = Math.hypot(step.x - npc.x, step.y - npc.y);
+      const bySpeed = (dist / Math.max(30, npc.speed)) * 1000 + 7000;
+      npc.stepUntil = now + (step.timeoutMs ?? Math.min(75000, Math.max(8000, bySpeed)));
+      npc.stuckTicks = 0;
+      break;
+    }
+    case 'wait':
+      npc.stepUntil = now + step.ms;
+      npc.nextChatAt = now + 1100 + (npc.role ?? 0) * 1600;
+      npc.nextFxAt = now + 650;
+      npc.nextEmoteAt = now + 900 + (npc.role ?? 0) * ((step.emoteEveryMs ?? 6000) / 2);
+      npc.lineIdx = 0;
+      break;
+    case 'sync':
+      npc.syncReady = true;
+      npc.stepUntil = now + 45000;
+      break;
+    default:
+      break;
+  }
+  void env;
+}
+
+function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void {
+  const plan = npc.plan;
+  if (!plan) return;
+  for (let guard = 0; guard < 10; guard += 1) {
+    if ((npc.stepIdx ?? 0) >= plan.length) {
+      endPlan(npc, now);
+      return;
+    }
+    const step = plan[npc.stepIdx ?? 0];
+    const key = (npc.planSeq ?? 0) + ':' + (npc.stepIdx ?? 0);
+    if (npc.stepKey !== key) {
+      npc.stepKey = key;
+      initStep(env, npc, step, now);
+    }
+    const advance = () => {
+      npc.stepIdx = (npc.stepIdx ?? 0) + 1;
+    };
+    switch (step.k) {
+      case 'go': {
+        if (now >= (npc.stepUntil ?? 0)) {
+          npc.moving = false;
+          advance();
+          continue;
+        }
+        if (stepAlong(env, npc, step.x, step.y, dt)) advance();
+        else return;
+        break;
+      }
+      case 'face': {
+        const p = partnerOf(env, npc);
+        if (step.partner && p) npc.dir = dirTo(npc.x, npc.y, p.x, p.y);
+        else if (step.x !== undefined && step.y !== undefined) npc.dir = dirTo(npc.x, npc.y, step.x, step.y);
+        else if (step.dir) npc.dir = step.dir;
+        npc.moving = false;
+        advance();
+        break;
+      }
+      case 'sync': {
+        const p = partnerOf(env, npc);
+        if (p) npc.dir = dirTo(npc.x, npc.y, p.x, p.y);
+        npc.moving = false;
+        if (p?.syncReady || now >= (npc.stepUntil ?? 0) || !p) advance();
+        else return;
+        break;
+      }
+      case 'sit': {
+        const spot = SIT[step.spotId];
+        if (spot) {
+          npc.x = spot.x;
+          npc.y = spot.y;
+        }
+        npc.moving = false;
+        emitAction(env, npc, { t: 'action', action: 'sit', target: step.spotId });
+        advance();
+        break;
+      }
+      case 'stand': {
+        emitAction(env, npc, { t: 'action', action: 'stand', target: step.spotId });
+        const spot = SIT[step.spotId];
+        if (spot) {
+          const exits: Pt[] = [
+            [spot.x, spot.y + 30], [spot.x, spot.y + 44], [spot.x - 36, spot.y + 20],
+            [spot.x + 36, spot.y + 20], [spot.x, spot.y - 44],
+          ];
+          for (const [ex, ey] of exits) {
+            if (isWalkable(ex, ey, 13)) {
+              npc.x = ex;
+              npc.y = ey;
+              break;
+            }
+          }
+        }
+        advance();
+        break;
+      }
+      case 'fx': {
+        env.emit(npc, step.fx);
+        advance();
+        break;
+      }
+      case 'wait': {
+        npc.moving = false;
+        if (step.lines?.length && now >= (npc.nextChatAt ?? 0)) {
+          const idx = npc.lineIdx ?? 0;
+          const partner = partnerOf(env, npc);
+          const text = step.lines[idx % step.lines.length].replace('{name}', partner?.name ?? npc.name);
+          env.emit(npc, { t: 'chat', text });
+          npc.lineIdx = idx + 1;
+          npc.nextChatAt = now + (step.chatEveryMs ?? 5000) * (0.8 + Math.random() * 0.45);
+        }
+        if (step.fx && now >= (npc.nextFxAt ?? 0)) {
+          let item: Item | undefined;
+          if (step.fx.action === 'buy') item = snackItem(step.fx.itemKind ?? 'popcorn');
+          else if (step.fx.action === 'pick') item = harvestItem(step.fx.itemKind ?? 'apple');
+          emitAction(env, npc, { t: 'action', action: step.fx.action, target: step.fx.target, item });
+          npc.nextFxAt = now + step.fx.everyMs * (0.85 + Math.random() * 0.3);
+        }
+        if (step.emote && now >= (npc.nextEmoteAt ?? 0)) {
+          env.emit(npc, { t: 'emote', emote: step.emote });
+          npc.nextEmoteAt = now + (step.emoteEveryMs ?? 6000) * (0.85 + Math.random() * 0.3);
+        }
+        if (now >= (npc.stepUntil ?? 0)) advance();
+        else return;
+        break;
+      }
+    }
+  }
+}
+
+function tryGreet(env: LifeEnv, npc: LifeNpc, now: number): boolean {
+  if (now < (npc.greetAt ?? 0)) return false;
+  for (const other of env.npcs) {
+    if (other === npc || other.plan || now < (other.greetAt ?? 0)) continue;
+    const d = Math.hypot(other.x - npc.x, other.y - npc.y);
+    if (d < 44 || d > 135) continue;
+    if (Math.random() > 0.12) continue;
+    const dur = 4500 + Math.random() * 2500;
+    const assign = (n: LifeNpc, role: number) => {
+      n.plan = [
+        { k: 'face', partner: true },
+        ...(role === 0 ? [emoteStep('wave')] : []),
+        { k: 'wait', ms: dur, lines: splitLines('greet', role, false), chatEveryMs: 2700 },
+      ];
+      n.planSeq = (n.planSeq ?? 0) + 1;
+      n.stepIdx = 0;
+      n.stepKey = undefined;
+      n.mode = 'plan';
+      n.role = role;
+      n.activity = 'greet';
+      n.partnerId = role === 0 ? other.id : npc.id;
+      n.sceneId = 'greet';
+      n.target = undefined;
+      n.moving = false;
+      n.greetAt = now + 90000 + Math.random() * 60000;
+      n.syncReady = false;
+    };
+    assign(npc, 0);
+    assign(other, 1);
+    return true;
+  }
+  return false;
+}
+
+function wanderStep(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void {
+  if (!npc.target) {
+    if (now < npc.waitUntil) {
+      npc.moving = false;
+      return;
+    }
+    if (tryGreet(env, npc, now)) return;
+    const local = NPC_WAYPOINTS.filter(([x, y]) => Math.hypot(x - npc.x, y - npc.y) < 1700);
+    const pool = local.length && Math.random() < 0.72 ? local : NPC_WAYPOINTS;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    npc.target = { x: pick[0] + (Math.random() * 60 - 30), y: pick[1] + (Math.random() * 30 - 15) };
+    return;
+  }
+  if (stepAlong(env, npc, npc.target.x, npc.target.y, dt)) {
+    npc.target = undefined;
+    npc.moving = false;
+    npc.waitUntil = now + 800 + Math.random() * 3200;
+  }
+}
+
+function assignScene(scene: SceneDef, parts: LifeNpc[], now: number): void {
+  const plans = buildScene(scene, parts);
+  parts.forEach((npc, role) => {
+    npc.plan = plans[role];
+    npc.planSeq = (npc.planSeq ?? 0) + 1;
+    npc.stepIdx = 0;
+    npc.stepKey = undefined;
+    npc.mode = 'plan';
+    npc.role = role;
+    npc.activity = scene.kind;
+    npc.sceneId = scene.id;
+    npc.partnerId = parts.length > 1 ? parts[1 - role].id : undefined;
+    npc.target = undefined;
+    npc.moving = false;
+    npc.syncReady = false;
+    void now;
+  });
+}
+
+function tryStartActivity(env: LifeEnv, now: number): void {
+  const free = env.npcs.filter((n) => !n.plan && now >= (n.freeAt ?? 0));
+  if (!free.length) return;
+  const leader = free[Math.floor(Math.random() * free.length)];
+  const busyScenes = new Set(env.npcs.map((n) => n.sceneId).filter(Boolean));
+  const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 18);
+  let best: { scene: SceneDef; partner?: LifeNpc; score: number } | null = null;
+  for (const scene of shuffled) {
+    if (busyScenes.has(scene.id)) continue;
+    const physical = PHYSICAL.has(scene.kind);
+    if (physical && wheeled(leader)) continue;
+    let partner: LifeNpc | undefined;
+    if (scene.need === 2) {
+      let bestD = 3800;
+      for (const cand of free) {
+        if (cand === leader || (physical && wheeled(cand))) continue;
+        const d = Math.hypot(cand.x - scene.x, cand.y - scene.y);
+        if (d < bestD) {
+          bestD = d;
+          partner = cand;
+        }
+      }
+      if (!partner && !scene.pairOk) continue;
+    }
+    const dLeader = Math.hypot(leader.x - scene.x, leader.y - scene.y);
+    const score = dLeader + (partner ? Math.hypot(partner.x - scene.x, partner.y - scene.y) : 0) + Math.random() * 700;
+    if (!best || score < best.score) best = { scene, partner, score };
+  }
+  if (!best) return;
+  const parts = best.partner ? [leader, best.partner] : [leader];
+  assignScene(best.scene, parts, now);
+}
+
+/** Stagger each resident's first activity so the lawns don't all erupt at once. */
+export function initLife(npc: LifeNpc, now: number): void {
+  npc.mode = 'wander';
+  npc.freeAt = now + 4000 + Math.random() * 30000;
+  npc.greetAt = now + 15000 + Math.random() * 45000;
+}
+
+/** Advance every resident by dtMs of park time, emitting effects via env.emit. */
+export function stepLife(env: LifeEnv, dtMs: number, now: number): void {
+  const dt = Math.max(0, dtMs / 1000);
+  const busy = env.npcs.reduce((n, npc) => n + (npc.plan ? 1 : 0), 0);
+  if (busy < MAX_ACTIVE && Math.random() < 0.3) tryStartActivity(env, now);
+  for (const npc of env.npcs) {
+    if (npc.plan) processPlan(env, npc, dt, now);
+    else wanderStep(env, npc, dt, now);
+  }
+}

@@ -142,6 +142,8 @@ export const ID: Record<string, string> = {
   'sat {count}×': 'duduk {count}×',
   'squeeze in the gold band': 'perah pas di garis emas',
   'swam {count}×': 'renang {count}×',
+  'binned {count}×': 'buang sampah {count}×',
+  'Toss a wrapper in the bin': 'Buang bungkus ke tempat sampah',
   'win a prize and coins with two or more good stops.': 'menangin hadiah dan koin kalau berhenti bagusnya dua kali atau lebih.',
   'won {count}×': 'menang {count}×',
   '{caught}/{target} caught · best streak ×{best}': '{caught}/{target} ketangkep · streak terbaik ×{best}',

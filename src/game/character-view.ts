@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { characterFrame, lookKey } from './painter';
 import { EMOTE_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
+import type { LifeStep } from '../shared/life';
 
 export interface Actor {
   id: string;
@@ -37,6 +38,28 @@ export interface Actor {
   rideAngle?: number;
   /** Set while the visitor is in the water: sunken, squashed, tinted wet. */
   swimming?: boolean;
+  /** Ride id ('none' on foot) — the shared life planner reads this. */
+  vehicle?: string;
+  // -- shared life-planner state (see shared/life.ts; solo NPCs only) --
+  mode?: 'wander' | 'plan';
+  plan?: LifeStep[];
+  stepIdx?: number;
+  stepKey?: string;
+  planSeq?: number;
+  stepUntil?: number;
+  nextChatAt?: number;
+  nextFxAt?: number;
+  nextEmoteAt?: number;
+  lineIdx?: number;
+  role?: number;
+  /** Lawn activity shared with partnerId (badminton, frisbee, kite…). */
+  activity?: string;
+  partnerId?: string;
+  sceneId?: string;
+  freeAt?: number;
+  greetAt?: number;
+  syncReady?: boolean;
+  stuckTicks?: number;
   view: CharacterView;
 }
 

@@ -49,6 +49,20 @@ const BENCHES: { x: number; y: number; flip: boolean }[] = [
   { x: 900, y: 3920, flip: false },
   { x: 2150, y: 4820, flip: true },
   { x: 2900, y: 3920, flip: false },
+  // East & South Gardens benches (appended later; ids continue bench-25…).
+  { x: 3300, y: 1305, flip: true },
+  { x: 3750, y: 1305, flip: false },
+  { x: 3050, y: 1620, flip: false },
+  { x: 4200, y: 1620, flip: true },
+  { x: 3850, y: 880, flip: false },
+  { x: 1080, y: 2480, flip: true },
+  { x: 1520, y: 2480, flip: false },
+  { x: 1080, y: 2820, flip: true },
+  { x: 1520, y: 2820, flip: false },
+  { x: 2280, y: 2620, flip: true },
+  { x: 3550, y: 2320, flip: false },
+  { x: 4150, y: 2320, flip: true },
+  { x: 3550, y: 2720, flip: false },
 ];
 
 const PICNICS: { x: number; y: number; flip: boolean }[] = [
@@ -63,6 +77,12 @@ const PICNICS: { x: number; y: number; flip: boolean }[] = [
   { x: 950, y: 4350, flip: false },
   { x: 1900, y: 5200, flip: false },
   { x: 2900, y: 4350, flip: false },
+  // East & South Gardens blankets (appended later; ids continue picnic-10…).
+  { x: 3050, y: 1750, flip: false },
+  { x: 4000, y: 1700, flip: false },
+  { x: 900, y: 2580, flip: false },
+  { x: 1900, y: 2820, flip: false },
+  { x: 3950, y: 2650, flip: false },
 ];
 
 export const BENCH_SPOTS: Spot[] = BENCHES.map((b, i) => ({

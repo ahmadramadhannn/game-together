@@ -44,7 +44,6 @@ import {
 } from '../shared/harvest';
 import {
   FOOD_TRUCKS,
-  NPC_WAYPOINTS,
   POND,
   PROPS,
   SPAWN,
@@ -68,6 +67,7 @@ import {
   type Person,
   type Visitor,
 } from '../shared/protocol';
+import { initLife, stepLife, type LifeFx, type LifeNpc } from '../shared/life';
 import { loadProfile, saveWallet } from '../data/profile';
 import { DEFAULT_LOOK, vehicleDef, vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
 import { paintParkedVehicle, SPRITE_H, SPRITE_W } from './painter';
@@ -396,6 +396,77 @@ function snackTexture(kind: SnackKind): HTMLCanvasElement {
   return canvas;
 }
 
+/** A shuttlecock: white feather skirt over a cork tip. */
+function shuttlecockTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(36, 36);
+  fillAt(ctx, '#fff6e6', () => ellipse(ctx, 18, 13, 11, 9, -0.5));
+  strokeAt(ctx, 'rgba(52,38,63,0.45)', 1.4, () => {
+    ctx.moveTo(18, 20); ctx.lineTo(10, 29);
+    ctx.moveTo(20, 21); ctx.lineTo(17, 31);
+    ctx.moveTo(23, 19); ctx.lineTo(25, 29);
+  });
+  fillAt(ctx, '#ffd6a1', () => ellipse(ctx, 18, 20, 4.6, 4));
+  return canvas;
+}
+
+/** A frisbee disc, striped and ready to spin. */
+function frisbeeTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(44, 26);
+  fillAt(ctx, '#ff8fa3', () => ellipse(ctx, 22, 13, 20, 10));
+  fillAt(ctx, '#ffc2d1', () => ellipse(ctx, 22, 11, 15, 7, -0.15));
+  fillAt(ctx, '#fff6e6', () => ellipse(ctx, 22, 12, 7, 3.4));
+  return canvas;
+}
+
+/** A badminton racket, drawn pointing along +x from its grip. */
+function racketTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(64, 40);
+  strokeAt(ctx, '#8a6748', 4, () => { ctx.moveTo(4, 26); ctx.lineTo(26, 20); });
+  strokeAt(ctx, '#d9cdb4', 2.6, () => ellipse(ctx, 44, 16, 17, 12, -0.18));
+  strokeAt(ctx, 'rgba(255,250,240,0.85)', 1, () => {
+    for (let i = -2; i <= 2; i += 1) {
+      ctx.moveTo(44 + i * 6, 6); ctx.lineTo(44 + i * 5, 26);
+      ctx.moveTo(29, 16 + i * 4); ctx.lineTo(59, 16 + i * 4);
+    }
+  });
+  return canvas;
+}
+
+/** A diamond kite with a fluttering tail. */
+function kiteTexture(color: string): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(64, 84);
+  fillAt(ctx, color, () => {
+    ctx.moveTo(32, 4); ctx.lineTo(58, 34); ctx.lineTo(32, 70); ctx.lineTo(6, 34); ctx.closePath();
+  });
+  fillAt(ctx, 'rgba(255,255,255,0.5)', () => {
+    ctx.moveTo(32, 4); ctx.lineTo(58, 34); ctx.lineTo(32, 34); ctx.closePath();
+  });
+  strokeAt(ctx, 'rgba(52,38,63,0.5)', 1.6, () => {
+    ctx.moveTo(32, 4); ctx.lineTo(32, 70);
+    ctx.moveTo(6, 34); ctx.lineTo(58, 34);
+    ctx.moveTo(32, 70);
+    ctx.quadraticCurveTo(24, 76, 30, 82);
+  });
+  fillAt(ctx, '#ff6b6b', () => ellipse(ctx, 26, 76, 3.4, 2.6));
+  fillAt(ctx, '#ffc857', () => ellipse(ctx, 38, 80, 3.4, 2.6));
+  return canvas;
+}
+
+/** A crumpled wrapper, mid-toss toward the bin. */
+function trashBallTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(30, 30);
+  fillAt(ctx, '#f2ead8', () => {
+    ctx.beginPath();
+    ctx.moveTo(6, 18); ctx.lineTo(10, 8); ctx.lineTo(18, 5); ctx.lineTo(25, 10);
+    ctx.lineTo(26, 19); ctx.lineTo(20, 25); ctx.lineTo(11, 25); ctx.closePath();
+  });
+  strokeAt(ctx, 'rgba(140,110,80,0.7)', 1.4, () => {
+    ctx.moveTo(10, 12); ctx.lineTo(18, 16); ctx.lineTo(14, 23);
+    ctx.moveTo(20, 9); ctx.lineTo(17, 18);
+  });
+  return canvas;
+}
+
 function duckTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(54, 40);
   strokeAt(ctx, 'rgba(255,255,255,0.5)', 1.4, () => {
@@ -449,7 +520,9 @@ class ParkScene extends Phaser.Scene {
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0 };
+  /** Props for lawn activities (shuttlecocks, frisbees, kites, rackets). */
+  private lifeFx = new Map<string, { proj?: Phaser.GameObjects.Image; kite?: Phaser.GameObjects.Image; line?: Phaser.GameObjects.Graphics; rackets: Map<string, Phaser.GameObjects.Image>; cycle?: number }>();
   /** Tickets & coins on the visitor pass; persisted on every change. */
   private wallet: Wallet;
   private walletIsFresh: boolean;
@@ -814,6 +887,8 @@ class ParkScene extends Phaser.Scene {
     y: number;
     dir: Dir;
     mounted?: boolean;
+    activity?: string;
+    partnerId?: string;
   }): Actor {
     const actor: Actor = {
       id: opts.id,
@@ -824,6 +899,9 @@ class ParkScene extends Phaser.Scene {
       x: opts.x,
       y: opts.y,
       dir: opts.dir,
+      vehicle: opts.look.vehicle ?? 'none',
+      activity: opts.activity,
+      partnerId: opts.partnerId,
       moving: false,
       // Riders roll at a cheerful clip; everyone else strolls.
       speed: vehicleWanderSpeed(opts.look.vehicle) || 62 + Math.random() * 34,
@@ -926,7 +1004,7 @@ class ParkScene extends Phaser.Scene {
       const id = 'npc-' + i;
       if (this.actors.has(id)) return;
       this.soloNpcs.add(id);
-      this.addActor({
+      const actor = this.addActor({
         id,
         name: s.name,
         look: s.look,
@@ -936,6 +1014,7 @@ class ParkScene extends Phaser.Scene {
         y: s.spot[1],
         dir: 'down',
       });
+      initLife(actor, this.time.now);
     });
     this.reportPeople();
   }
@@ -961,12 +1040,14 @@ class ParkScene extends Phaser.Scene {
         parkAudio.sfx('join');
       },
       onLeave: (id) => this.removeActor(id),
-      onMove: (id, x, y, dir, moving, mounted) => {
+      onMove: (id, x, y, dir, moving, mounted, activity, partnerId) => {
         const actor = this.actors.get(id);
         if (!actor || actor.self) return;
         actor.netTarget = { x, y };
         actor.dir = dir;
         actor.moving = moving;
+        actor.activity = activity;
+        actor.partnerId = partnerId;
         if (mounted !== undefined && mounted !== actor.mounted) {
           actor.mounted = mounted;
           if (!mounted && actor.look.vehicle !== 'none') this.spawnRemoteParked(actor, actor.x, actor.y, dir);
@@ -1036,6 +1117,8 @@ class ParkScene extends Phaser.Scene {
     const existing = this.actors.get(p.id);
     if (existing) {
       existing.netTarget = { x: p.x, y: p.y };
+      existing.activity = p.activity;
+      existing.partnerId = p.partnerId;
       return;
     }
     if (!p.look) return;
@@ -1049,6 +1132,8 @@ class ParkScene extends Phaser.Scene {
       y: p.y,
       dir: p.dir ?? 'down',
       mounted: p.mounted,
+      activity: p.activity,
+      partnerId: p.partnerId,
     });
     if (p.mounted === false && p.look.vehicle !== 'none') this.spawnRemoteParked(actor, p.x, p.y, p.dir ?? 'down');
     actor.netTarget = undefined;
@@ -1071,6 +1156,7 @@ class ParkScene extends Phaser.Scene {
     this.games?.update(dt, time);
     this.syncSelfParked();
     this.self.view.update(time, delta);
+    this.stepSoloLife(delta, time);
     for (const actor of this.actors.values()) {
       if (actor.self) continue;
       if (actor.netTarget) {
@@ -1086,8 +1172,8 @@ class ParkScene extends Phaser.Scene {
           actor.moving = false;
         }
         actor.view.setDir(actor.dir);
-      } else if (actor.npc && this.soloNpcs.has(actor.id)) {
-        this.updateNpc(actor, time, dt);
+      } else if (this.soloNpcs.has(actor.id)) {
+        // Moved by stepSoloLife above; the view below does the rest.
       } else if (this.vendorByActor.has(actor.id)) {
         this.updateVendorActor(actor, dt, time);
       } else {
@@ -1104,6 +1190,7 @@ class ParkScene extends Phaser.Scene {
     this.updateDucks(dt);
     this.wildlife?.update(dt, time / 1000);
     this.updateBalloon(time);
+    this.updateLifeFx(time);
     this.updateAmbient(time, dt);
     this.sendMove(time);
 
@@ -2186,24 +2273,25 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  private updateNpc(actor: Actor, time: number, dt: number): void {
-    if (!actor.target) {
-      if (time < actor.waitUntil) {
-        actor.moving = false;
-        return;
-      }
-      const pick = NPC_WAYPOINTS[Math.floor(Math.random() * NPC_WAYPOINTS.length)];
-      actor.target = { x: pick[0] + (Math.random() * 60 - 30), y: pick[1] + (Math.random() * 40 - 20) };
-    }
-    const dx = actor.target.x - actor.x;
-    const dy = actor.target.y - actor.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 8) {
-      actor.target = undefined;
-      actor.moving = false;
-      actor.waitUntil = time + 600 + Math.random() * 2600;
-      return;
-    }
+  /** Solo mode runs the same shared life planner the park server runs. */
+  private stepSoloLife(delta: number, time: number): void {
+    if (this.soloNpcs.size === 0) return;
+    const npcs = [...this.soloNpcs]
+      .map((id) => this.actors.get(id))
+      .filter((a): a is Actor => Boolean(a));
+    stepLife(
+      {
+        npcs,
+        emit: (npc, fx) => this.emitSoloFx(npc as Actor, fx),
+        avoid: (npc) => this.soloAvoid(npc as Actor),
+      },
+      Math.min(delta, 50),
+      time,
+    );
+    for (const npc of npcs) npc.view.setDir(npc.dir);
+  }
+
+  private soloAvoid(actor: Actor): { x: number; y: number } {
     let pushX = 0;
     let pushY = 0;
     for (const other of this.actors.values()) {
@@ -2217,26 +2305,155 @@ class ParkScene extends Phaser.Scene {
         pushY += (oy / gap) * force;
       }
     }
-    let moveX = dx / dist + pushX * 1.6;
-    let moveY = dy / dist + pushY * 1.6;
-    const moveLen = Math.hypot(moveX, moveY) || 1;
-    moveX /= moveLen;
-    moveY /= moveLen;
-    const step = actor.speed * dt;
-    const moved = moveWithCollision(actor.x, actor.y, moveX * step, moveY * step, 13);
-    const gained = Math.hypot(moved.x - actor.x, moved.y - actor.y);
-    if (gained < 0.15) {
-      actor.target = undefined;
-      actor.waitUntil = time + 300 + Math.random() * 500;
-      actor.moving = false;
-      return;
+    return { x: pushX, y: pushY };
+  }
+
+  private emitSoloFx(actor: Actor, fx: LifeFx): void {
+    if (!this.actors.has(actor.id)) return;
+    if (fx.t === 'chat') {
+      actor.view.say(fx.text);
+      this.hooks.onChat(actor.name, fx.text, false);
+    } else if (fx.t === 'emote') {
+      actor.view.emote(fx.emote);
+    } else {
+      this.onRemoteAction(actor.id, fx.action, fx.target, fx.item);
     }
-    actor.x = moved.x;
-    actor.y = moved.y;
-    actor.moving = true;
-    const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-    actor.view.setDir(dir);
-    actor.dir = dir;
+  }
+
+  /** Lawn-activity props: shuttlecock & frisbee rallies, rackets, kites. */
+  private updateLifeFx(time: number): void {
+    const desired = new Set<string>();
+    const hash = (s: string) => {
+      let h = 0;
+      for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return h;
+    };
+    const entry = (key: string) => {
+      let e = this.lifeFx.get(key);
+      if (!e) {
+        e = { rackets: new Map() };
+        this.lifeFx.set(key, e);
+      }
+      return e;
+    };
+    for (const actor of this.actors.values()) {
+      if (actor.self || !actor.activity) continue;
+      if (actor.activity === 'kite') {
+        const key = 'kite:' + actor.id;
+        desired.add(key);
+        const e = entry(key);
+        if (!e.kite) {
+          const cols = ['#ff8fa3', '#7ec8e3', '#ffd166'];
+          const k = 'life-kite-' + (hash(actor.id) % 3);
+          if (!this.textures.exists(k)) this.textures.addCanvas(k, kiteTexture(cols[hash(actor.id) % 3]));
+          e.kite = this.add.image(actor.x, actor.y - 240, k).setDepth(8800).setScale(1.15);
+          e.line = this.add.graphics().setDepth(8790);
+        }
+        const seed = hash(actor.id);
+        const kx = actor.x + 70 + Math.sin(time * 0.0007 + seed) * 130;
+        const ky = actor.y - 245 + Math.sin(time * 0.0011 + seed * 1.7) * 26;
+        e.kite.setPosition(kx, ky);
+        e.kite.setRotation(Math.sin(time * 0.0013 + seed) * 0.18);
+        e.line?.clear().lineStyle(1.5, 0x34263f, 0.45);
+        e.line?.beginPath();
+        e.line?.moveTo(actor.x + 14, actor.y - 42);
+        e.line?.lineTo(kx, ky + 30);
+        e.line?.strokePath();
+        continue;
+      }
+      if (actor.activity !== 'badminton' && actor.activity !== 'frisbee') continue;
+      const partner = actor.partnerId ? this.actors.get(actor.partnerId) : undefined;
+      if (!partner || partner.activity !== actor.activity || partner.partnerId !== actor.id) continue;
+      if (actor.moving || partner.moving) continue;
+      if (Math.hypot(partner.x - actor.x, partner.y - actor.y) > 430) continue;
+      const pair = [actor, partner].sort((a, b) => (a.id < b.id ? -1 : 1));
+      const key = 'pair:' + pair[0].id + '+' + pair[1].id;
+      desired.add(key);
+      const e = entry(key);
+      const badminton = actor.activity === 'badminton';
+      const projKey = badminton ? 'life-shuttle' : 'life-frisbee';
+      if (!e.proj) {
+        if (!this.textures.exists(projKey)) {
+          this.textures.addCanvas(projKey, badminton ? shuttlecockTexture() : frisbeeTexture());
+        }
+        e.proj = this.add.image(actor.x, actor.y - 60, projKey).setDepth(actor.y + 4);
+      }
+      const [a, b] = pair;
+      const dur = badminton ? 1450 : 2300;
+      const offset = (hash(key) % 1000) / 1000;
+      const cycles = time / dur + offset;
+      const cycleIdx = Math.floor(cycles);
+      const t01 = cycles - cycleIdx;
+      const from = cycleIdx % 2 === 0 ? a : b;
+      const to = cycleIdx % 2 === 0 ? b : a;
+      if (e.cycle !== cycleIdx) {
+        e.cycle = cycleIdx;
+        to.view.hop();
+      }
+      const arc = Math.sin(t01 * Math.PI) * (badminton ? 88 : 30);
+      e.proj.setPosition(from.x + (to.x - from.x) * t01, from.y + (to.y - from.y) * t01 - 62 - arc);
+      e.proj.setDepth(Math.max(a.y, b.y) + 4);
+      if (badminton) {
+        if (!this.textures.exists('life-racket')) this.textures.addCanvas('life-racket', racketTexture());
+        for (const p of pair) {
+          let racket = e.rackets.get(p.id);
+          if (!racket) {
+            racket = this.add.image(p.x, p.y - 50, 'life-racket').setDepth(p.y + 5).setScale(1.05);
+            e.rackets.set(p.id, racket);
+          }
+          const other = p === a ? b : a;
+          const sgn = other.x >= p.x ? 1 : -1;
+          const swing = Math.sin(time * 0.004 + hash(p.id)) * 0.4;
+          racket.setPosition(p.x + sgn * 30, p.y - 52);
+          racket.setDepth(p.y + 5);
+          racket.setFlipX(sgn < 0);
+          racket.setRotation((sgn > 0 ? -0.35 : 0.35) + swing * sgn);
+        }
+      }
+    }
+    for (const [key, e] of [...this.lifeFx]) {
+      if (desired.has(key)) continue;
+      e.proj?.destroy();
+      e.kite?.destroy();
+      e.line?.destroy();
+      for (const r of e.rackets.values()) r.destroy();
+      this.lifeFx.delete(key);
+    }
+  }
+
+  /** A wrapper arcs from the visitor's hand to (or past) the park bin. */
+  private throwTrash(actor: Actor, target: string): void {
+    const bins = PROPS.filter((p) => p.kind === 'bin');
+    const idx = Number.parseInt(target.replace('bin-', ''), 10);
+    const bin = bins[idx];
+    if (!bin) return;
+    if (!this.textures.exists('life-trash')) this.textures.addCanvas('life-trash', trashBallTexture());
+    const miss = Math.random() < 0.32;
+    const tx = miss ? bin.x + 38 : bin.x;
+    const ty = miss ? bin.y + 10 : bin.y - 34;
+    const fromX = actor.x + 16;
+    const fromY = actor.y - 44;
+    const ball = this.add.image(fromX, fromY, 'life-trash').setDepth(actor.y + 6).setScale(1.1);
+    const proxy = { t: 0 };
+    this.tweens.add({
+      targets: proxy,
+      t: 1,
+      duration: 430,
+      ease: 'Quad.out',
+      onUpdate: () => {
+        ball.setPosition(fromX + (tx - fromX) * proxy.t, fromY + (ty - fromY) * proxy.t - Math.sin(proxy.t * Math.PI) * 40);
+        ball.setRotation(proxy.t * 5);
+        ball.setDepth(ball.y);
+      },
+      onComplete: () => {
+        if (miss) {
+          this.tweens.add({ targets: ball, y: ball.y - 7, duration: 130, yoyo: true });
+          this.time.delayedCall(3400, () => this.tweens.add({ targets: ball, alpha: 0, duration: 500, onComplete: () => ball.destroy() }));
+        } else {
+          this.tweens.add({ targets: ball, y: ball.y + 12, scale: 0.3, alpha: 0, duration: 200, onComplete: () => ball.destroy() });
+        }
+      },
+    });
   }
 
   private updateDucks(dt: number): void {
@@ -2267,8 +2484,16 @@ class ParkScene extends Phaser.Scene {
 
   private onRemoteAction(id: string, action: ActionKind, target: string, item?: Item): void {
     if (id === this.net?.selfId) return;
-    parkAudio.sfx(action === 'sit' || action === 'stand' ? 'sit' : action === 'fish' ? 'catch' : 'pluck');
     const actor = this.actors.get(id);
+    // Distant happenings stay silent — a fish splash across the park is not a sound.
+    if (!actor || Math.hypot(actor.x - this.self.x, actor.y - this.self.y) < 1300) {
+      parkAudio.sfx(
+        action === 'sit' || action === 'stand' ? 'sit'
+        : action === 'fish' ? 'catch'
+        : action === 'toss' ? 'pop'
+        : 'pluck',
+      );
+    }
     if (action === 'swim') {
       if (actor) {
         actor.swimming = true;
@@ -2294,9 +2519,12 @@ class ParkScene extends Phaser.Scene {
       }
       const seatSpot = SIT_SPOTS.find((s) => s.id === target);
       if (actor && seatSpot) {
-        actor.x = seatSpot.sitX;
+        // Residents sharing a bench/blanket spread along it instead of stacking.
+        const slot = actor.npc ? ((Number.parseInt(actor.id.replace(/\D/g, ''), 10) || 0) % 3) - 1 : 0;
+        const offX = slot * (seatSpot.kind === 'picnic' ? 30 : 20);
+        actor.x = seatSpot.sitX + offX;
         actor.y = seatSpot.sitY;
-        actor.netTarget = { x: seatSpot.sitX, y: seatSpot.sitY };
+        actor.netTarget = { x: seatSpot.sitX + offX, y: seatSpot.sitY };
         this.setSeated(actor, true, seatSpot.kind === 'bench' ? 'down' : actor.dir);
         if (actor.look.vehicle !== 'none' && actor.mounted !== false)
           this.spawnRemoteParked(actor, seatSpot.sitX, seatSpot.sitY, actor.dir, true);
@@ -2355,6 +2583,9 @@ class ParkScene extends Phaser.Scene {
       if (!this.textures.exists('pond-ring')) this.textures.addCanvas('pond-ring', splashRingTexture());
       const ring = this.add.image(CAST_SPOT.x, CAST_SPOT.y, 'pond-ring').setDepth(CAST_SPOT.y + 4).setScale(0.3);
       this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+    }
+    if (action === 'toss' && actor) {
+      this.throwTrash(actor, target);
     }
     if (item) {
       const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;

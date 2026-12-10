@@ -452,6 +452,14 @@ const extras: PropDef[] = [
   { kind: 'picnic', x: 8300, y: 3650 },
   { kind: 'picnic', x: 7000, y: 3950 },
   { kind: 'picnic', x: 8300, y: 3950 },
+  // Badminton courts on five lawns — a painted court and a net on the
+  // grass, ready for two residents to rally on. (Life spots live in
+  // shared/life.ts; keep the court centres in step.)
+  { kind: 'badmintoncourt', x: 1810, y: 1840 },
+  { kind: 'badmintoncourt', x: 3750, y: 1890 },
+  { kind: 'badmintoncourt', x: 1380, y: 2290 },
+  { kind: 'badmintoncourt', x: 6650, y: 2790 },
+  { kind: 'badmintoncourt', x: 1850, y: 4490 },
   // Deep South Gardens: signposts at the lane crossings, bins and lawns.
   { kind: 'signpost', x: 1470, y: 3850 },
   { kind: 'signpost', x: 1470, y: 4750 },
@@ -512,6 +520,15 @@ function inLake(x: number, y: number, padX: number, padY: number): boolean {
 }
 
 const BLOCKED_RECTS: [number, number, number, number][] = [
+  // Lawn-activity clearings in the planted ground: badminton courts,
+  // frisbee/kite lawns (see shared/life.ts).
+  [6430, 2660, 6870, 2860],
+  [1620, 4360, 2080, 4560],
+  [2420, 5040, 2880, 5260],
+  [7330, 1830, 7870, 2070],
+  [6750, 1100, 7250, 1400],
+  [7150, 4900, 7650, 5200],
+  [1500, 5150, 2000, 5450],
   // Far East bandstand stage and gateway arch footprints.
   [7380, 2020, 7820, 2420],
   [4490, 1460, 4950, 1600],

@@ -48,10 +48,14 @@ export interface Person {
   /** False while the visitor's ride is parked beside them (on foot). */
   mounted?: boolean;
   npc: boolean;
+  /** Lawn activity the wanderer is sharing right now (badminton, frisbee…). */
+  activity?: string;
+  /** Id of the partner sharing that activity, if any. */
+  partnerId?: string;
 }
 
 /** Things a visitor can actually do with the park's furniture. */
-export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy';
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy' | 'toss';
 
 export const ACTION_LABELS: Record<ActionKind, string> = {
   sit: 'Sit down',
@@ -63,6 +67,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   play: 'Play a park game',
   swim: 'Go swimming',
   buy: 'Buy a snack',
+  toss: 'Toss a wrapper in the bin',
 };
 
 export type ItemKind =
@@ -155,7 +160,7 @@ export type ServerMessage =
   | { t: 'hello'; selfId: string; people: Person[] }
   | { t: 'join'; person: Person }
   | { t: 'leave'; id: string; name: string }
-  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean }
+  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean; activity?: string; partnerId?: string }
   | { t: 'chat'; id: string; name: string; text: string; at: number }
   | { t: 'emote'; id: string; emote: EmoteKind }
   | { t: 'count'; people: number }
