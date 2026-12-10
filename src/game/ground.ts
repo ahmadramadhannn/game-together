@@ -1,5 +1,5 @@
 import { canvasOf, ellipse, fillAt, mulberry32, rgba, rr, shade, strokeAt, type Ctx } from './art';
-import { ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
+import { EAST_POND, ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
 
 const GRASS_TOP = '#b9e8b1';
 const GRASS_BOTTOM = '#8fd3a1';
@@ -47,7 +47,9 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
   for (let i = 0; i < 600; i += 1) {
     const x = rng() * WORLD.w;
     const y = 560 + rng() * (WORLD.h - 620);
-    const nearWater = Math.hypot((x - POND.x) / 1.2, y - POND.y) < 380;
+    const nearWater =
+      Math.hypot((x - POND.x) / 1.2, y - POND.y) < 380 ||
+      Math.hypot((x - EAST_POND.x) / 1.2, y - EAST_POND.y) < 380;
     if (!nearWater && rng() > 0.3) continue;
     ctx.fillStyle = '#fffdf2';
     for (let p = 0; p < 5; p += 1) {
@@ -144,8 +146,8 @@ function paintPaths(ctx: Ctx, rng: () => number): void {
   });
   ctx.restore();
 
-  // Cobbles on the snack lane.
-  for (let x = 1500; x < 2400; x += 26) {
+  // Cobbles on the snack lane, all the way east along the high street.
+  for (let x = 1500; x < 4450; x += 26) {
     for (let row = 0; row < 3; row += 1) {
       const y = 1406 + row * 44 + (x % 52 === 0 ? 10 : 0);
       ctx.fillStyle = rng() > 0.5 ? 'rgba(196, 165, 118, 0.22)' : 'rgba(255, 255, 255, 0.2)';
@@ -195,19 +197,19 @@ function paintPaths(ctx: Ctx, rng: () => number): void {
   strokeAt(ctx, 'rgba(255, 255, 255, 0.6)', 3, () => ellipse(ctx, 2060, 1430, 130, 84));
 }
 
-function paintPond(ctx: Ctx, rng: () => number): void {
-  fillAt(ctx, '#ead7a8', () => ellipse(ctx, POND.x, POND.y, POND.rx + 26, POND.ry + 22));
-  fillAt(ctx, '#f3e4bd', () => ellipse(ctx, POND.x, POND.y, POND.rx + 10, POND.ry + 8));
-  const g = ctx.createRadialGradient(POND.x - 60, POND.y - 50, 20, POND.x, POND.y, POND.rx);
+function paintPond(ctx: Ctx, rng: () => number, pond: { x: number; y: number; rx: number; ry: number }): void {
+  fillAt(ctx, '#ead7a8', () => ellipse(ctx, pond.x, pond.y, pond.rx + 26, pond.ry + 22));
+  fillAt(ctx, '#f3e4bd', () => ellipse(ctx, pond.x, pond.y, pond.rx + 10, pond.ry + 8));
+  const g = ctx.createRadialGradient(pond.x - 60, pond.y - 50, 20, pond.x, pond.y, pond.rx);
   g.addColorStop(0, '#9fdcef');
   g.addColorStop(0.55, '#79c4e4');
   g.addColorStop(1, '#54a7cf');
-  fillAt(ctx, g, () => ellipse(ctx, POND.x, POND.y, POND.rx, POND.ry));
+  fillAt(ctx, g, () => ellipse(ctx, pond.x, pond.y, pond.rx, pond.ry));
 
   // Ripples.
   for (let i = 0; i < 9; i += 1) {
-    const x = POND.x + (rng() - 0.5) * POND.rx * 1.3;
-    const y = POND.y + (rng() - 0.5) * POND.ry * 1.2;
+    const x = pond.x + (rng() - 0.5) * pond.rx * 1.3;
+    const y = pond.y + (rng() - 0.5) * pond.ry * 1.2;
     strokeAt(ctx, 'rgba(255, 255, 255, 0.45)', 1.6, () => ellipse(ctx, x, y, 18 + rng() * 26, 4 + rng() * 5));
   }
 
@@ -215,8 +217,8 @@ function paintPond(ctx: Ctx, rng: () => number): void {
   for (let i = 0; i < 14; i += 1) {
     const a = rng() * Math.PI * 2;
     const d = 0.35 + rng() * 0.55;
-    const x = POND.x + Math.cos(a) * POND.rx * d;
-    const y = POND.y + Math.sin(a) * POND.ry * d;
+    const x = pond.x + Math.cos(a) * pond.rx * d;
+    const y = pond.y + Math.sin(a) * pond.ry * d;
     fillAt(ctx, '#6fbf7e', () => ellipse(ctx, x, y, 11 + rng() * 6, 6 + rng() * 3, rng()));
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.beginPath();
@@ -237,8 +239,8 @@ function paintPond(ctx: Ctx, rng: () => number): void {
   // Reeds on the far bank.
   for (let i = 0; i < 26; i += 1) {
     const a = Math.PI * 0.55 + rng() * Math.PI * 0.9;
-    const x = POND.x + Math.cos(a) * (POND.rx - 6);
-    const y = POND.y + Math.sin(a) * (POND.ry - 4);
+    const x = pond.x + Math.cos(a) * (pond.rx - 6);
+    const y = pond.y + Math.sin(a) * (pond.ry - 4);
     ctx.strokeStyle = rng() > 0.5 ? '#5f9e63' : '#7cb26f';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -273,7 +275,8 @@ export function paintGround(): HTMLCanvasElement {
   const rng = mulberry32(20260214);
   paintGrass(ctx, rng);
   paintPaths(ctx, rng);
-  paintPond(ctx, rng);
+  paintPond(ctx, rng, POND);
+  paintPond(ctx, rng, EAST_POND);
   paintJetty(ctx);
 
   // A wash of warm afternoon light from the top-left.

@@ -10,6 +10,8 @@ export const WORLD = { w: 4600, h: 3000 } as const;
 export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
 export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;
 export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
+/** The East Gardens' pond — no jetty or ducks, just a pretty bank to sit by. */
+export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
 
 export interface PathDef {
@@ -77,6 +79,24 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 760, y: 1660, variant: 2 },
   { kind: 'tree', x: 980, y: 1720, variant: 0 },
   { kind: 'tree', x: 2180, y: 800, variant: 1 },
+  // East Gardens: the north boundary, the pond banks and the far lawns.
+  { kind: 'tree', x: 2750, y: 655, variant: 0 },
+  { kind: 'tree', x: 3050, y: 640, variant: 2 },
+  { kind: 'tree', x: 3750, y: 650, variant: 1 },
+  { kind: 'tree', x: 4100, y: 660, variant: 0 },
+  { kind: 'tree', x: 4400, y: 700, variant: 2 },
+  { kind: 'tree', x: 4480, y: 900, variant: 1 },
+  { kind: 'tree', x: 4500, y: 1200, variant: 0 },
+  { kind: 'tree', x: 4460, y: 1650, variant: 2 },
+  { kind: 'tree', x: 3880, y: 980, variant: 0 },
+  { kind: 'tree', x: 3920, y: 1180, variant: 2 },
+  { kind: 'tree', x: 3350, y: 855, variant: 1 },
+  { kind: 'tree', x: 3950, y: 1750, variant: 0 },
+  { kind: 'tree', x: 4250, y: 1850, variant: 1 },
+  { kind: 'tree', x: 3000, y: 1800, variant: 2 },
+  { kind: 'tree', x: 2850, y: 1650, variant: 1 },
+  { kind: 'tree', x: 2680, y: 1300, variant: 0 },
+  { kind: 'tree', x: 2750, y: 880, variant: 2 },
 ];
 
 const lamps: PropDef[] = [
@@ -94,6 +114,15 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 1940, y: 1560 },
   { kind: 'lamp', x: 2240, y: 1380 },
   { kind: 'lamp', x: 1980, y: 1250 },
+  // East Gardens lamps along the spine, the pond bank and the high street.
+  { kind: 'lamp', x: 2900, y: 860 },
+  { kind: 'lamp', x: 3600, y: 860 },
+  { kind: 'lamp', x: 3020, y: 1080 },
+  { kind: 'lamp', x: 3180, y: 1330 },
+  { kind: 'lamp', x: 2700, y: 1120 },
+  { kind: 'lamp', x: 3900, y: 830 },
+  { kind: 'lamp', x: 3550, y: 1590 },
+  { kind: 'lamp', x: 4100, y: 1590 },
 ];
 
 const benches: PropDef[] = [
@@ -105,6 +134,12 @@ const benches: PropDef[] = [
   { kind: 'bench', x: 1660, y: 1560, flip: false },
   { kind: 'bench', x: 1860, y: 1560, flip: true },
   { kind: 'bench', x: 2230, y: 1560, flip: false },
+  // East Gardens: pond-bank seats and high-street benches.
+  { kind: 'bench', x: 3300, y: 1305, flip: true },
+  { kind: 'bench', x: 3750, y: 1305, flip: false },
+  { kind: 'bench', x: 3050, y: 1620, flip: false },
+  { kind: 'bench', x: 4200, y: 1620, flip: true },
+  { kind: 'bench', x: 3850, y: 880, flip: false },
 ];
 
 const stalls: PropDef[] = [
@@ -112,6 +147,9 @@ const stalls: PropDef[] = [
   { kind: 'stall', x: 1870, y: 1390, variant: 1, label: 'Lemonade' },
   { kind: 'stall', x: 2080, y: 1390, variant: 2, label: 'Ice cream' },
   { kind: 'stall', x: 2290, y: 1390, variant: 3, label: 'Balloons' },
+  // East Gardens stalls continue the snack lane (variants cycle the schemes).
+  { kind: 'stall', x: 3620, y: 1390, variant: 4, label: 'Candy floss' },
+  { kind: 'stall', x: 3930, y: 1390, variant: 5, label: 'Toffee apples' },
 ];
 
 const flowers: PropDef[] = [
@@ -124,6 +162,13 @@ const flowers: PropDef[] = [
   { kind: 'flowers', x: 2360, y: 1580, variant: 0 },
   { kind: 'flowers', x: 320, y: 1480, variant: 1 },
   { kind: 'flowers', x: 2140, y: 1180, variant: 2 },
+  // East Gardens flower beds.
+  { kind: 'flowers', x: 2950, y: 1180, variant: 0 },
+  { kind: 'flowers', x: 2950, y: 660, variant: 1 },
+  { kind: 'flowers', x: 4000, y: 1350, variant: 2 },
+  { kind: 'flowers', x: 3750, y: 880, variant: 0 },
+  { kind: 'flowers', x: 2900, y: 1600, variant: 1 },
+  { kind: 'flowers', x: 4300, y: 1700, variant: 2 },
 ];
 
 const topiary: PropDef[] = [
@@ -131,6 +176,11 @@ const topiary: PropDef[] = [
   { kind: 'topiary', x: 1450, y: 1750, variant: 0 },
   { kind: 'topiary', x: 1100, y: 1470, variant: 1 },
   { kind: 'topiary', x: 1500, y: 1470, variant: 1 },
+  // East Gardens: topiary pairs flanking the spine's two ends.
+  { kind: 'topiary', x: 3260, y: 820, variant: 0 },
+  { kind: 'topiary', x: 3540, y: 820, variant: 0 },
+  { kind: 'topiary', x: 3220, y: 1565, variant: 1 },
+  { kind: 'topiary', x: 3580, y: 1565, variant: 1 },
 ];
 
 const extras: PropDef[] = [
@@ -144,6 +194,12 @@ const extras: PropDef[] = [
   { kind: 'picnic', x: 880, y: 1330 },
   { kind: 'picnic', x: 2160, y: 1710 },
   { kind: 'picnic', x: 960, y: 1660 },
+  // East Gardens: signpost at the spine junction, bins and picnic lawns.
+  { kind: 'signpost', x: 3500, y: 1560 },
+  { kind: 'bin', x: 3380, y: 1535 },
+  { kind: 'bin', x: 4100, y: 1520 },
+  { kind: 'picnic', x: 3050, y: 1750 },
+  { kind: 'picnic', x: 4000, y: 1700 },
 ];
 
 export const PROPS: PropDef[] = [
@@ -168,6 +224,7 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 520, y: 880, w: 200, h: 80 },
   { kind: 'circle', x: 2060, y: 1290, r: 118 },
   { kind: 'ellipse', x: POND.x, y: POND.y, rx: POND.rx + 10, ry: POND.ry + 8 },
+  { kind: 'ellipse', x: EAST_POND.x, y: EAST_POND.y, rx: EAST_POND.rx + 10, ry: EAST_POND.ry + 8 },
   // The fishing jetty ends over the water, so its rail keeps you on the bank.
   { kind: 'rect', x: POND.x - 62, y: POND.y + POND.ry + 6, w: 136, h: 10 },
   { kind: 'rect', x: 1118, y: 1905, w: 66, h: 90 },
@@ -176,6 +233,8 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 880, y: 1318, w: 104, h: 46 },
   { kind: 'rect', x: 2160, y: 1698, w: 104, h: 46 },
   { kind: 'rect', x: 960, y: 1648, w: 104, h: 46 },
+  { kind: 'rect', x: 3050, y: 1738, w: 104, h: 46 },
+  { kind: 'rect', x: 4000, y: 1688, w: 104, h: 46 },
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
   ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
   ...benches.map((b) => ({ kind: 'rect', x: b.x, y: b.y - 8, w: 86, h: 34 }) as WalkRect),
@@ -236,6 +295,10 @@ export const NPC_WAYPOINTS: [number, number][] = [
   [1000, 1470], [1300, 1520], [1540, 1520], [1780, 1560], [2000, 1500],
   [2200, 1440], [2220, 1300], [1960, 1150], [1740, 1000], [1700, 780],
   [1300, 780], [1500, 900], [1640, 1540],
+  // East Gardens wander-loop: spine, pond bank, high street and far lawns.
+  [3400, 850], [3150, 1050], [3300, 1350], [3600, 1520],
+  [4100, 1500], [4300, 1200], [4050, 900], [2900, 1000],
+  [3000, 1750], [4200, 1750], [2700, 1250],
 ];
 
 export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south';
