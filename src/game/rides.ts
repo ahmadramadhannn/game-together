@@ -771,7 +771,9 @@ export class FerrisWheel {
     else if (this.mode === 'stopped') targetVel = 0;
     else if (this.mode === 'align') {
       const remaining = this.angleToBottom(this.alignGondola);
-      targetVel = Math.min(this.alignMaxVel, remaining * 0.5);
+      // Ease in, but keep a minimum crawl speed near the deck so the
+      // approach never tails off exponentially just short of the stop.
+      targetVel = remaining > 0.09 ? Math.min(this.alignMaxVel, remaining * 0.6) : Math.min(this.alignMaxVel, 0.1);
     } else targetVel = FerrisWheel.IDLE_VEL;
 
     // Ease the velocity (brake harder than we accelerate when aligning).
@@ -781,7 +783,7 @@ export class FerrisWheel {
 
     if (this.mode === 'align') {
       const remaining = this.angleToBottom(this.alignGondola);
-      if (remaining < 0.004 || remaining > Math.PI * 2 - 0.004) {
+      if (remaining < 0.014 || remaining > Math.PI * 2 - 0.014) {
         // Snap the last fraction of a degree onto the deck stop.
         this.angle = FerrisWheel.BOTTOM - (this.alignGondola / 12) * Math.PI * 2;
         this.vel = 0;
@@ -953,7 +955,9 @@ export class Coaster {
     else if (this.mode === 'brake') {
       let remaining = (this.stationT - this.progress) % 1;
       if (remaining < 0) remaining += 1;
-      targetVel = Math.min(this.brakeMax, remaining * 1.5);
+      // Same minimum crawl as the wheel: brake in, then settle onto the
+      // station mark instead of creeping asymptotically toward it.
+      targetVel = remaining > 0.02 ? Math.min(this.brakeMax, remaining * 1.5) : Math.min(this.brakeMax, 0.045);
     } else targetVel = this.idleSpeed;
 
     const rate = targetVel < this.vel ? 1.9 : 1.1;
