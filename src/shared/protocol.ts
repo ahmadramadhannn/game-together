@@ -45,6 +45,8 @@ export interface Person {
   y: number;
   dir: Dir;
   moving: boolean;
+  /** False while the visitor's ride is parked beside them (on foot). */
+  mounted?: boolean;
   npc: boolean;
 }
 
@@ -142,7 +144,7 @@ export type ServerMessage =
   | { t: 'hello'; selfId: string; people: Person[] }
   | { t: 'join'; person: Person }
   | { t: 'leave'; id: string; name: string }
-  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean }
+  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean }
   | { t: 'chat'; id: string; name: string; text: string; at: number }
   | { t: 'emote'; id: string; emote: EmoteKind }
   | { t: 'count'; people: number }
@@ -151,7 +153,7 @@ export type ServerMessage =
 
 export type ClientMessage =
   | { t: 'join'; visitor: Visitor }
-  | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean }
+  | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean }
   | { t: 'chat'; text: string }
   | { t: 'emote'; emote: EmoteKind }
   | { t: 'action'; action: ActionKind; target: string; item?: Item };

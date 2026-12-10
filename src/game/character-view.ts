@@ -18,6 +18,9 @@ export interface Actor {
   waitUntil: number;
   /** Set while the visitor is parked on a bench or picnic blanket. */
   seated?: boolean;
+  /** False when the visitor's ride is parked beside them and they are on
+   *  foot; undefined counts as mounted. Uses the bare (ride-less) pose. */
+  mounted?: boolean;
   /**
    * Set while the visitor is a passenger on a ride vehicle (a Sky Wheel
    * gondola or a Skyline Run car). While riding, the view shrinks the
@@ -207,7 +210,7 @@ export class CharacterView {
    */
   private get bare(): boolean {
     const a = this.actor;
-    return Boolean(a.seated || a.swimming || a.riding);
+    return Boolean(a.mounted === false || a.seated || a.swimming || a.riding);
   }
 
   private get bareHash(): string {

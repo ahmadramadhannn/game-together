@@ -1,5 +1,13 @@
 import type { Dir, Look } from '../shared/protocol';
-import { HAIR_COLORS, HAT_COLORS, OUTFIT_COLORS, SHOE_COLORS, SKIN_TONES, colorOf } from '../data/customization';
+import {
+  DEFAULT_LOOK,
+  HAIR_COLORS,
+  HAT_COLORS,
+  OUTFIT_COLORS,
+  SHOE_COLORS,
+  SKIN_TONES,
+  colorOf,
+} from '../data/customization';
 
 /**
  * Every visitor in Togetherland is drawn with canvas calls. This painter is the
@@ -650,16 +658,24 @@ function drawVehicleBack(ctx: Ctx, vehicle: string, view: View, yaw: number, wal
   }
 }
 
-function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, col: Colors): void {
+function drawVehicleFront(
+  ctx: Ctx,
+  vehicle: string,
+  view: View,
+  yaw: number,
+  col: Colors,
+  hands = true,
+): void {
   const frame = VEHICLE_FRAME[vehicle] ?? '#ff6b6b';
   const side = view === 'side';
   const sleeve = col.outfit;
+  const grip: typeof gripHands = hands ? gripHands : () => undefined;
 
   if (vehicle === 'bicycle' || vehicle === 'tricycle') {
     if (side) {
       frameLine(ctx, '#3c3346', 2, [[22 + yaw * 9, 45], [22 + yaw * 8, 40.5]]);
       frameLine(ctx, '#3c3346', 1.8, [[22 + yaw * 5.5, 40.5], [22 + yaw * 10.5, 40.5]]);
-      gripHands(ctx, col, [[22 + yaw * 8, 41.5]], sleeve);
+      grip(ctx, col, [[22 + yaw * 8, 41.5]], sleeve);
       if (vehicle === 'tricycle') {
         fillAt(ctx, '#d9a06b', () => rr(ctx, 22 + yaw * 8.5 - 2.5, 43.5, 7, 5, 1.2));
         fillAt(ctx, '#b97f4a', () => rr(ctx, 22 + yaw * 8.5 - 2.5, 43.5, 7, 1.6, 0.8));
@@ -668,7 +684,7 @@ function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, co
       // Wide swept bars dipping to the stem, so the bar reads as a bar in
       // front of the rider instead of a belt across the torso.
       frameLine(ctx, '#3c3346', 2, [[11, 45.5], [22, 48.5], [33, 45.5]]);
-      gripHands(ctx, col, [[11.5, 46], [32.5, 46]], sleeve);
+      grip(ctx, col, [[11.5, 46], [32.5, 46]], sleeve);
       if (vehicle === 'tricycle') {
         fillAt(ctx, '#d9a06b', () => rr(ctx, 16.5, 48, 11, 6, 1.6));
         fillAt(ctx, '#b97f4a', () => rr(ctx, 16.5, 48, 11, 1.8, 0.9));
@@ -680,10 +696,10 @@ function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, co
   if (vehicle === 'scooter') {
     if (side) {
       frameLine(ctx, '#3c3346', 2, [[22 + yaw * 4.8, 39.8], [22 + yaw * 9, 39.8]]);
-      gripHands(ctx, col, [[22 + yaw * 6.5, 40.8]], sleeve);
+      grip(ctx, col, [[22 + yaw * 6.5, 40.8]], sleeve);
     } else {
       frameLine(ctx, '#3c3346', 2, [[12, 45], [22, 48], [32, 45]]);
-      gripHands(ctx, col, [[12.5, 45.5], [31.5, 45.5]], sleeve);
+      grip(ctx, col, [[12.5, 45.5], [31.5, 45.5]], sleeve);
     }
     return;
   }
@@ -692,11 +708,11 @@ function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, co
     if (side) {
       // Hands rest on the big wheels' push rims.
       strokeAt(ctx, frame, 1.8, () => ellipse(ctx, 22 - yaw * 3, 49.5, 12.3, 12.3));
-      gripHands(ctx, col, [[22 - yaw * 3 + Math.cos(-0.7) * 12.3 * yaw, 49.5 + Math.sin(-0.7) * 12.3]], sleeve);
+      grip(ctx, col, [[22 - yaw * 3 + Math.cos(-0.7) * 12.3 * yaw, 49.5 + Math.sin(-0.7) * 12.3]], sleeve);
       fillAt(ctx, frame, () => rr(ctx, 22 + yaw * 6.5, 54.4, 5.5, 1.8, 0.9));
     } else {
       fillAt(ctx, frame, () => rr(ctx, 15, 54.6, 14, 2, 1));
-      gripHands(ctx, col, [[7.5, 42], [36.5, 42]], sleeve);
+      grip(ctx, col, [[7.5, 42], [36.5, 42]], sleeve);
     }
     return;
   }
@@ -720,10 +736,10 @@ function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, co
     if (side) {
       frameLine(ctx, frame, 3.4, [[22 + yaw * 7.5, 52], [22 + yaw * 8.5, 41]]);
       fillAt(ctx, '#fff3c4', () => ellipse(ctx, 22 + yaw * 9.5, 44.5, 1.8, 1.8));
-      gripHands(ctx, col, [[22 + yaw * 6, 40.5]], sleeve);
+      grip(ctx, col, [[22 + yaw * 6, 40.5]], sleeve);
     } else {
       frameLine(ctx, '#3c3346', 1.8, [[12, 47], [22, 49.5], [32, 47]]);
-      gripHands(ctx, col, [[12.5, 47.5], [31.5, 47.5]], sleeve);
+      grip(ctx, col, [[12.5, 47.5], [31.5, 47.5]], sleeve);
       frameLine(ctx, '#3c3346', 1.2, [[13, 47], [10.5, 41]]);
       frameLine(ctx, '#3c3346', 1.2, [[31, 47], [33.5, 41]]);
       fillAt(ctx, '#b8c4d4', () => {
@@ -737,17 +753,26 @@ function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, co
   if (vehicle === 'parkcart') {
     if (side) {
       strokeAt(ctx, '#3c3346', 1.6, () => ellipse(ctx, 22 + yaw * 6, 44.5, 3.2, 4.2, yaw * -0.5));
-      gripHands(ctx, col, [[22 + yaw * 6, 44.5]], sleeve);
+      grip(ctx, col, [[22 + yaw * 6, 44.5]], sleeve);
       fillAt(ctx, '#fff6e6', () => ellipse(ctx, 22 + yaw * 10.5, 50.5, 1.8, 1.8));
     } else {
       strokeAt(ctx, '#3c3346', 1.8, () => ellipse(ctx, 22, 47.5, 6, 3.4));
-      gripHands(ctx, col, [[16.5, 47.5], [27.5, 47.5]], sleeve);
+      grip(ctx, col, [[16.5, 47.5], [27.5, 47.5]], sleeve);
       fillAt(ctx, '#fff3c4', () => {
         ellipse(ctx, 12, 50.5, 1.8, 1.8);
         ellipse(ctx, 32, 50.5, 1.8, 1.8);
       });
     }
   }
+}
+
+/** The ride on its own, parked beside its rider: back layer plus the front
+ *  layer without the rider's hands, so it reads as an empty vehicle. */
+export function paintParkedVehicle(ctx: Ctx, vehicle: string, dir: Dir): void {
+  const view: View = dir === 'up' ? 'back' : dir === 'left' || dir === 'right' ? 'side' : 'front';
+  const yaw = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+  drawVehicleBack(ctx, vehicle, view, yaw, 0);
+  drawVehicleFront(ctx, vehicle, view, yaw, colorsFor(DEFAULT_LOOK), false);
 }
 
 function drawVehicleShoes(ctx: Ctx, style: string, col: Colors, vehicle: string, view: View, yaw: number, walk: number): void {

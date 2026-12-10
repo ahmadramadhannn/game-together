@@ -1049,6 +1049,7 @@ h1 {
 
 .hud-btn:hover { transform: translateY(-2px); background: #fffdf8; }
 .hud-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(52, 38, 63, 0.08); }
+.hud-vehicle.is-parked { filter: grayscale(0.65); opacity: 0.72; }
 
 .hud-leave { color: var(--coral); }
 

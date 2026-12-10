@@ -48,6 +48,7 @@ interface Guest {
   y: number;
   dir: Dir;
   moving: boolean;
+  mounted: boolean;
   npc: boolean;
   socket?: WebSocket;
   joinedAt: number;
@@ -197,7 +198,7 @@ export class Park extends DurableObject<ParkEnv> {
   // -- the park itself (mirrors server/index.ts) ----------------------------
 
   private personOf(g: Guest): Person {
-    return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, npc: g.npc };
+    return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, npc: g.npc };
   }
 
   private realPlayers(): number {
@@ -243,6 +244,7 @@ export class Park extends DurableObject<ParkEnv> {
         y: member.spot[1],
         dir: 'down',
         moving: false,
+        mounted: true,
         npc: true,
         joinedAt: this.startedAt,
         lastChatAt: 0,
@@ -348,6 +350,7 @@ export class Park extends DurableObject<ParkEnv> {
     g.y = y;
     g.dir = msg.dir === 'up' || msg.dir === 'left' || msg.dir === 'right' ? msg.dir : 'down';
     g.moving = Boolean(msg.moving);
+    if (typeof msg.mounted === 'boolean') g.mounted = msg.mounted;
     g.dirty = true;
   }
 
@@ -389,6 +392,7 @@ export class Park extends DurableObject<ParkEnv> {
       y: spot.y,
       dir: 'up',
       moving: false,
+      mounted: true,
       npc: false,
       socket,
       joinedAt: Date.now(),
@@ -430,7 +434,7 @@ export class Park extends DurableObject<ParkEnv> {
       for (const g of this.guests.values()) {
         if (g.npc || !g.dirty) continue;
         g.dirty = false;
-        this.broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving }, g.id);
+        this.broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted }, g.id);
       }
     }, 110);
     this.npcTimer = setInterval(() => this.stepNpcs(), TICK_MS);

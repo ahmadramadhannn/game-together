@@ -4,7 +4,8 @@ import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
 import { t } from '../i18n';
 import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look, type ParkState } from '../shared/protocol';
-import type { ActionPrompt, GameHudState } from '../game/park';
+import type { ActionPrompt, GameHudState, ParkVehicleState } from '../game/park';
+import { vehicleDef } from '../data/customization';
 
 export type { GameHudState };
 
@@ -19,7 +20,8 @@ export interface HudOptions {
   onLeave: () => void;
   onSound: () => boolean;
   onHelp: () => void;
-  onAct: (kind: ActionKind) => void;
+  onAct: (kind: ActionKind | 'mount') => void;
+  onVehicleToggle?: () => void;
   onGameQuit: () => void;
   onGameStop: () => void;
   snapshot: () => ParkSnapshot[];
@@ -34,6 +36,7 @@ const ACTION_ICONS: Record<string, string> = {
   balloon: '🎈',
   play: '🎮',
   swim: '🏊',
+  mount: '🚲',
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -156,6 +159,7 @@ export class ParkHud {
   private readonly people: HTMLElement;
   private readonly mapLabel: HTMLElement;
   private readonly soundBtns: HTMLButtonElement[];
+  private readonly vehicleBtn: HTMLButtonElement;
   private readonly actionBtn: HTMLButtonElement;
   private readonly actionIcon: HTMLElement;
   private readonly actionLabel: HTMLElement;
@@ -172,7 +176,7 @@ export class ParkHud {
   private readonly gameMarker: HTMLElement;
   private readonly gameStop: HTMLButtonElement;
   private gameActive = false;
-  private actionKind: ActionKind | null = null;
+  private actionKind: (ActionKind | 'mount') | null = null;
   private open = false;
   private soundOn = true;
   private netState: 'connecting' | 'online' | 'solo' = 'solo';
@@ -202,6 +206,8 @@ export class ParkHud {
     this.people = el('hud-people');
     this.mapLabel = document.querySelector('.minimap-label') as HTMLElement;
     this.soundBtns = [el<HTMLButtonElement>('hud-sound')];
+    this.vehicleBtn = el<HTMLButtonElement>('hud-vehicle');
+    this.vehicleBtn.addEventListener('click', () => this.opts.onVehicleToggle?.());
     this.actionBtn = el<HTMLButtonElement>('hud-action');
     this.actionIcon = el('hud-action-icon');
     this.actionLabel = el('hud-action-label');
@@ -335,6 +341,10 @@ export class ParkHud {
       }
       return;
     }
+    if (e.key === 'v' || e.key === 'V') {
+      this.opts.onVehicleToggle?.();
+      return;
+    }
     if (!this.open && /^[1-5]$/.test(e.key)) {
       const kinds: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump'];
       const kind = kinds[Number(e.key) - 1];
@@ -437,6 +447,18 @@ export class ParkHud {
       this.actionBtn.classList.add('is-popping');
       window.setTimeout(() => this.actionBtn.classList.remove('is-popping'), 220);
     }
+  }
+
+  /** Shows the ride button (hidden on foot) and whether the ride is parked. */
+  setVehicle(state: ParkVehicleState): void {
+    const def = vehicleDef(state.vehicle);
+    this.vehicleBtn.hidden = def.id === 'none';
+    if (def.id === 'none') return;
+    this.vehicleBtn.textContent = def.icon;
+    this.vehicleBtn.classList.toggle('is-parked', !state.mounted);
+    this.vehicleBtn.title = state.mounted
+      ? t('Park your {name} (V)', { name: def.label })
+      : t('Hop back on your {name} (V)', { name: def.label });
   }
 
   setState(state: ParkState): void {

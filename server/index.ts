@@ -38,6 +38,7 @@ interface Guest {
   y: number;
   dir: Dir;
   moving: boolean;
+  mounted: boolean;
   npc: boolean;
   socket?: WebSocket;
   joinedAt: number;
@@ -59,7 +60,7 @@ const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, 
 
 
 function personOf(g: Guest): Person {
-  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, npc: g.npc };
+  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, npc: g.npc };
 }
 
 function realPlayers(): number {
@@ -105,6 +106,7 @@ function makeNpcs(): void {
       y: member.spot[1],
       dir: 'down',
       moving: false,
+      mounted: true,
       npc: true,
       joinedAt: startedAt,
       lastChatAt: 0,
@@ -210,6 +212,7 @@ function handleMove(g: Guest, msg: Extract<ClientMessage, { t: 'move' }>): void 
   g.y = y;
   g.dir = msg.dir === 'up' || msg.dir === 'left' || msg.dir === 'right' ? msg.dir : 'down';
   g.moving = Boolean(msg.moving);
+  if (typeof msg.mounted === 'boolean') g.mounted = msg.mounted;
   g.dirty = true;
 }
 
@@ -260,6 +263,7 @@ function joinPark(socket: WebSocket, raw: Extract<ClientMessage, { t: 'join' }>)
     y: spot.y,
     dir: 'up',
     moving: false,
+    mounted: true,
     npc: false,
     socket,
     joinedAt: Date.now(),
@@ -453,7 +457,7 @@ setInterval(() => {
   for (const g of guests.values()) {
     if (g.npc || !g.dirty) continue;
     g.dirty = false;
-    broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving }, g.id);
+    broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted }, g.id);
   }
 }, 110);
 

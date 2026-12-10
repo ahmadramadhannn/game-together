@@ -50,6 +50,7 @@ import {
   WORLD,
   isWalkable,
   moveWithCollision,
+  ZONE_NAMES,
   zoneAt,
   type Zone,
 } from './world';
@@ -67,7 +68,8 @@ import {
   type Visitor,
 } from '../shared/protocol';
 import { loadProfile, saveWallet } from '../data/profile';
-import { vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
+import { vehicleDef, vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
+import { paintParkedVehicle, SPRITE_H, SPRITE_W } from './painter';
 import {
   COIN_REWARDS,
   STARTING_WALLET,
@@ -93,6 +95,7 @@ export interface ParkHooks {
   onAct: (action: ActionKind, detail: string) => void;
   onState: (state: ParkState) => void;
   onGame: (state: GameHudState | null) => void;
+  onVehicle?: (state: ParkVehicleState) => void;
 }
 
 /** Live scoreboard the HUD shows while a park game is running. */
@@ -145,9 +148,15 @@ const RIDES: Record<RideId, RideDef> = {
 const RIDE_ROUNDS = 3;
 const RIDE_COST = 1;
 
+/** Mount state shown on the HUD ride button. */
+export interface ParkVehicleState {
+  vehicle: string;
+  mounted: boolean;
+}
+
 /** What the visitor could do right now, shown by the HUD action button. */
 export interface ActionPrompt {
-  kind: ActionKind | 'stand';
+  kind: ActionKind | 'mount' | 'stand';
   label: string;
   /** Target id the action needs (bench id, tree id, or 'dock'). */
   target: string;
@@ -167,7 +176,7 @@ export interface ParkSnapshot {
 export interface ParkHandle {
   say: (text: string) => void;
   emote: (kind: EmoteKind) => void;
-  act: (kind: ActionKind) => void;
+  act: (kind: ActionKind | 'mount') => void;
   setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
   quitGame: () => void;
@@ -178,6 +187,9 @@ export interface ParkHandle {
   /** Claims the broke-visitor gift of tickets, when eligible. */
   claimWelcomeGift: () => boolean;
   getWallet: () => Wallet;
+  /** Park or hop back on the visitor's ride, if the spot allows it. */
+  toggleVehicle: () => ParkVehicleState;
+  vehicleState: () => ParkVehicleState;
   snapshot: () => ParkSnapshot[];
   leave: () => void;
 }
@@ -291,6 +303,17 @@ class ParkScene extends Phaser.Scene {
   private lastY = 0;
   private lastDir: Dir = 'up';
   private lastMoving = false;
+  private lastMounted: boolean | undefined = undefined;
+  /** True while the visitor is riding their chosen vehicle (vs parked + on foot). */
+  private selfMounted = true;
+  /** Where the dismounted ride stands until it is mounted again. */
+  private parkedSpot: { x: number; y: number; dir: Dir } | null = null;
+  /** Where the ride was left while the visitor sits/swims/rides a park ride. */
+  private transientSpot: { x: number; y: number; dir: Dir } | null = null;
+  private prevBare = false;
+  private parkedVehicleImg: Phaser.GameObjects.Image | null = null;
+  private remoteParked = new Map<string, Phaser.GameObjects.Image>();
+  private remoteParkedTransient = new Set<string>();
   private lastZone: Zone | 'none' = 'none';
   private zoneTimer = 0;
   private offlineToast = false;
@@ -367,6 +390,8 @@ class ParkScene extends Phaser.Scene {
       y: isWalkable(spawnX, spawnY) ? spawnY : SPAWN.y,
       dir: 'up',
     });
+    this.selfMounted = this.visitor.look.vehicle !== 'none';
+    this.self.mounted = this.selfMounted;
 
     this.setupCamera();
     this.setupInput();
@@ -617,6 +642,7 @@ class ParkScene extends Phaser.Scene {
     x: number;
     y: number;
     dir: Dir;
+    mounted?: boolean;
   }): Actor {
     const actor: Actor = {
       id: opts.id,
@@ -631,6 +657,7 @@ class ParkScene extends Phaser.Scene {
       // Riders roll at a cheerful clip; everyone else strolls.
       speed: vehicleWanderSpeed(opts.look.vehicle) || 62 + Math.random() * 34,
       waitUntil: 0,
+      mounted: opts.mounted,
       view: null as unknown as CharacterView,
     };
     actor.view = new CharacterView(this, actor);
@@ -641,6 +668,7 @@ class ParkScene extends Phaser.Scene {
   private removeActor(id: string): void {
     const actor = this.actors.get(id);
     if (!actor || actor.self) return;
+    this.removeRemoteParked(id);
     actor.view.destroy();
     this.actors.delete(id);
     this.soloNpcs.delete(id);
@@ -670,6 +698,7 @@ class ParkScene extends Phaser.Scene {
   private clearServerPeople(): void {
     for (const [id, actor] of [...this.actors]) {
       if (actor.self || this.soloNpcs.has(id)) continue;
+      this.removeRemoteParked(actor.id);
       actor.view.destroy();
       this.actors.delete(id);
     }
@@ -687,12 +716,17 @@ class ParkScene extends Phaser.Scene {
         parkAudio.sfx('join');
       },
       onLeave: (id) => this.removeActor(id),
-      onMove: (id, x, y, dir, moving) => {
+      onMove: (id, x, y, dir, moving, mounted) => {
         const actor = this.actors.get(id);
         if (!actor || actor.self) return;
         actor.netTarget = { x, y };
         actor.dir = dir;
         actor.moving = moving;
+        if (mounted !== undefined && mounted !== actor.mounted) {
+          actor.mounted = mounted;
+          if (!mounted && actor.look.vehicle !== 'none') this.spawnRemoteParked(actor, actor.x, actor.y, dir);
+          if (mounted) this.removeRemoteParked(id);
+        }
       },
       onChat: (id, name, text) => {
         if (id === this.net?.selfId) return;
@@ -769,7 +803,9 @@ class ParkScene extends Phaser.Scene {
       x: p.x,
       y: p.y,
       dir: p.dir ?? 'down',
+      mounted: p.mounted,
     });
+    if (p.mounted === false && p.look.vehicle !== 'none') this.spawnRemoteParked(actor, p.x, p.y, p.dir ?? 'down');
     actor.netTarget = undefined;
     this.reportPeople();
   }
@@ -788,6 +824,7 @@ class ParkScene extends Phaser.Scene {
     this.updateRideGame(delta);
     this.updateRideVehicle();
     this.games?.update(dt, time);
+    this.syncSelfParked();
     this.self.view.update(time, delta);
     for (const actor of this.actors.values()) {
       if (actor.self) continue;
@@ -884,7 +921,11 @@ class ParkScene extends Phaser.Scene {
       // holding Shift hurries on any vehicle. Standing up from a seat
       // keeps its little hop-off speed.
       const speed =
-        (this.seat ? (this.keys.run.isDown ? 150 : 132) : vehicleSpeed(this.self.look.vehicle, this.keys.run.isDown)) * intensity;
+        (this.seat
+          ? this.keys.run.isDown
+            ? 150
+            : 132
+          : vehicleSpeed(this.selfMounted ? this.self.look.vehicle : 'none', this.keys.run.isDown)) * intensity;
       const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;
@@ -965,14 +1006,25 @@ class ParkScene extends Phaser.Scene {
         options.push({ d, prompt: { kind: 'play', label: t('Ride the {name}', { name: t(ride.name) }), target: ride.id, icon: ride.icon } });
       }
     }
+    if (!this.selfMounted && this.parkedSpot && this.self.look.vehicle !== 'none') {
+      const d = Math.hypot(this.parkedSpot.x - x, this.parkedSpot.y - y);
+      if (d < 95) {
+        const def = vehicleDef(this.self.look.vehicle);
+        options.push({
+          d: d - 24,
+          prompt: { kind: 'mount', label: t('Hop on the {name}', { name: def.label }), target: 'vehicle', icon: def.icon },
+        });
+      }
+    }
     if (mini) options.push({ d: mini.d, prompt: mini.prompt });
     if (!options.length) return null;
     options.sort((a, b) => a.d - b.d);
     return options[0].prompt;
   }
 
-  act(kind: ActionKind): void {
-    if (kind === 'sit') this.toggleSeat();
+  act(kind: ActionKind | 'mount'): void {
+    if (kind === 'mount') this.toggleVehicle();
+    else if (kind === 'sit') this.toggleSeat();
     else if (kind === 'fish') this.startFishing();
     else if (kind === 'pick') this.pickHarvest();
     else if (kind === 'feed') this.feedDucks();
@@ -1922,6 +1974,7 @@ class ParkScene extends Phaser.Scene {
           actor.rideAngle = undefined;
           actor.rideScale = 1;
           this.setSeated(actor, false);
+          if (this.remoteParkedTransient.has(id)) this.removeRemoteParked(id);
         }
         return;
       }
@@ -1931,6 +1984,8 @@ class ParkScene extends Phaser.Scene {
         actor.y = seatSpot.sitY;
         actor.netTarget = { x: seatSpot.sitX, y: seatSpot.sitY };
         this.setSeated(actor, true, seatSpot.kind === 'bench' ? 'down' : actor.dir);
+        if (actor.look.vehicle !== 'none' && actor.mounted !== false)
+          this.spawnRemoteParked(actor, seatSpot.sitX, seatSpot.sitY, actor.dir, true);
       }
       return;
     }
@@ -1943,6 +1998,8 @@ class ParkScene extends Phaser.Scene {
       actor.rideDepth = target === RIDES.ferris.id ? 1010.65 : 364;
       actor.rideAngle = 0;
       this.setSeated(actor, true, 'down');
+      if (actor.look.vehicle !== 'none' && actor.mounted !== false)
+        this.spawnRemoteParked(actor, actor.x, actor.y, 'down', true);
       this.tweens.add({ targets: actor, rideScale: 0.55, duration: 280, ease: 'Quad.out' });
       return;
     }
@@ -2007,19 +2064,146 @@ class ParkScene extends Phaser.Scene {
     this.lastY = Number.NaN;
     this.lastDir = this.self.dir;
     this.lastMoving = false;
+    this.lastMounted = undefined;
   }
 
   private sendMove(time: number): void {
     if (!this.net) return;
     if (time - this.lastSend < 90) return;
+    const mounted = this.self.mounted !== false;
     const moved = Math.abs(this.self.x - this.lastX) > 1.2 || Math.abs(this.self.y - this.lastY) > 1.2;
-    if (!moved && this.self.moving === this.lastMoving && this.self.dir === this.lastDir) return;
+    if (!moved && this.self.moving === this.lastMoving && this.self.dir === this.lastDir && mounted === this.lastMounted) return;
     this.lastSend = time;
     this.lastX = this.self.x;
     this.lastY = this.self.y;
     this.lastDir = this.self.dir;
     this.lastMoving = this.self.moving;
-    this.net.sendMove(this.self.x, this.self.y, this.self.dir, this.self.moving);
+    this.lastMounted = mounted;
+    this.net.sendMove(this.self.x, this.self.y, this.self.dir, this.self.moving, mounted);
+  }
+
+  // --------------------------------------------------- mount / dismount --
+
+  vehicleState(): ParkVehicleState {
+    return { vehicle: this.self.look.vehicle, mounted: this.selfMounted };
+  }
+
+  /**
+   * Park the ride beside you and carry on on foot, or hop back on when you
+   * are standing next to where you left it. The ride never teleports: it
+   * stays visible, parked, exactly where you got off.
+   */
+  toggleVehicle(): ParkVehicleState {
+    const def = vehicleDef(this.self.look.vehicle);
+    if (def.id === 'none') return this.vehicleState();
+    if (this.rideGame || this.seat || this.self.swimming || this.games?.isMovementLocked()) {
+      this.hooks.onToast(t('Hop off first, then you can park your {name}.', { name: def.label }));
+      return this.vehicleState();
+    }
+    if (this.selfMounted) {
+      this.selfMounted = false;
+      this.self.mounted = false;
+      this.parkedSpot = { x: this.self.x, y: this.self.y, dir: this.self.dir };
+      this.transientSpot = null;
+      this.prevBare = false;
+      this.showParked(this.parkedSpot);
+      parkAudio.sfx('pop');
+      this.hooks.onToast(t('Parked your {name} here — press V next to it to hop back on.', { name: def.label }));
+    } else {
+      const d = this.parkedSpot ? Math.hypot(this.parkedSpot.x - this.self.x, this.parkedSpot.y - this.self.y) : Infinity;
+      if (!this.parkedSpot || d > 95) {
+        const zone = this.parkedSpot ? zoneAt(this.parkedSpot.x, this.parkedSpot.y) : null;
+        this.hooks.onToast(
+          zone
+            ? t('Your {name} is parked over in the {zone} — wander back to it.', { name: def.label, zone: t(ZONE_NAMES[zone]) })
+            : t('Your {name} is parked somewhere nearby.', { name: def.label }),
+        );
+        return this.vehicleState();
+      }
+      this.selfMounted = true;
+      this.self.mounted = true;
+      this.hideParked();
+      this.parkedSpot = null;
+      parkAudio.sfx('go');
+      this.hooks.onToast(t('On your {name}! Hold Shift to hurry.', { name: def.label }));
+    }
+    this.sendMoveNow();
+    this.hooks.onVehicle?.(this.vehicleState());
+    return this.vehicleState();
+  }
+
+  private parkedOffset(dir: Dir): { x: number; y: number } {
+    if (dir === 'up') return { x: -22, y: -6 };
+    if (dir === 'left') return { x: -24, y: 4 };
+    if (dir === 'right') return { x: 24, y: 4 };
+    return { x: 22, y: 10 };
+  }
+
+  private parkedTextureKey(vehicle: string, dir: Dir): string {
+    const key = 'parked-' + vehicle + '-' + dir;
+    if (!this.textures.exists(key)) {
+      const { canvas, ctx } = canvasOf(SPRITE_W * 2, SPRITE_H * 2);
+      ctx.scale(2, 2);
+      paintParkedVehicle(ctx, vehicle, dir);
+      this.textures.addCanvas(key, canvas);
+    }
+    return key;
+  }
+
+  private showParked(spot: { x: number; y: number; dir: Dir }): void {
+    this.hideParked();
+    const vehicle = this.self.look.vehicle;
+    if (vehicle === 'none') return;
+    const off = this.parkedOffset(spot.dir);
+    this.parkedVehicleImg = this.add
+      .image(spot.x + off.x, spot.y + off.y, this.parkedTextureKey(vehicle, spot.dir))
+      .setOrigin(0.5, 60.5 / SPRITE_H)
+      .setDepth(spot.y + off.y + 2);
+  }
+
+  private hideParked(): void {
+    this.parkedVehicleImg?.destroy();
+    this.parkedVehicleImg = null;
+  }
+
+  /**
+   * While dismounted, the ride stands where you left it. While mounted but
+   * bare (seated, swimming, aboard a park ride) it waits at the spot where
+   * that began — the bench, the water's edge, the ride gate.
+   */
+  private syncSelfParked(): void {
+    if (this.self.look.vehicle === 'none') return;
+    if (!this.selfMounted) {
+      if (!this.parkedVehicleImg && this.parkedSpot) this.showParked(this.parkedSpot);
+      return;
+    }
+    const bareNow = Boolean(this.self.seated || this.self.swimming || this.self.riding);
+    if (bareNow && !this.prevBare) {
+      this.transientSpot = { x: this.self.x, y: this.self.y, dir: this.self.dir };
+      this.showParked(this.transientSpot);
+    } else if (!bareNow && this.prevBare) {
+      this.hideParked();
+      this.transientSpot = null;
+    }
+    this.prevBare = bareNow;
+  }
+
+  private spawnRemoteParked(actor: Actor, x: number, y: number, dir: Dir, transient = false): void {
+    this.removeRemoteParked(actor.id);
+    const off = this.parkedOffset(dir);
+    const img = this.add
+      .image(x + off.x, y + off.y, this.parkedTextureKey(actor.look.vehicle, dir))
+      .setOrigin(0.5, 60.5 / SPRITE_H)
+      .setDepth(y + off.y + 2);
+    this.remoteParked.set(actor.id, img);
+    if (transient) this.remoteParkedTransient.add(actor.id);
+    else this.remoteParkedTransient.delete(actor.id);
+  }
+
+  private removeRemoteParked(id: string): void {
+    this.remoteParked.get(id)?.destroy();
+    this.remoteParked.delete(id);
+    this.remoteParkedTransient.delete(id);
   }
 
   playerSay(text: string): void {
@@ -2138,6 +2322,8 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     buyTickets: (i) => scene.buyTickets(i),
     claimWelcomeGift: () => scene.claimWelcomeGift(),
     getWallet: () => scene.getWallet(),
+    toggleVehicle: () => scene.toggleVehicle(),
+    vehicleState: () => scene.vehicleState(),
     snapshot: () => scene.snapshot(),
     leave: () => {
       scene.leave();

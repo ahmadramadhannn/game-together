@@ -298,6 +298,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onAct: (_kind, detail) => hud?.toast(detail),
       onState: (state) => hud?.setState(state),
       onGame: (state) => hud?.setGame(state),
+      onVehicle: (state) => hud?.setVehicle(state),
     });
 
     const active = handle;
@@ -308,6 +309,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onChat: (text) => active.say(text),
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
+      onVehicleToggle: () => hud?.setVehicle(active.toggleVehicle()),
       onGameQuit: () => active.quitGame(),
       onGameStop: () => active.pressGameAction(),
       onChatOpen: (open) => active.setChatting(open),
@@ -317,6 +319,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onHelp: () => openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the park'), primary: true }] }),
       snapshot: () => active.snapshot(),
     });
+    hud.setVehicle(active.vehicleState());
     hud.setSound(soundOn);
     hud.setNet(payload.mode === 'online' ? 'connecting' : 'solo');
 
