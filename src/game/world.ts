@@ -44,6 +44,10 @@ export const PATHS: PathDef[] = [
   { points: [[650, 2720], [1300, 2700], [2100, 2720]], width: 130, style: 'lane' },
   { points: [[650, 2400], [650, 2720]], width: 120, style: 'lane' },
   { points: [[1950, 2400], [2700, 2200], [3400, 1900]], width: 130, style: 'lane' },
+  // South-east lawn lanes continue the East Gardens' spine southward.
+  { points: [[3400, 1900], [3400, 2450], [3400, 2850]], width: 130, style: 'lane' },
+  { points: [[3400, 2450], [4250, 2450]], width: 120, style: 'lane' },
+  { points: [[3400, 2850], [4300, 2850]], width: 120, style: 'lane' },
 ];
 
 export interface PropDef {
@@ -97,6 +101,27 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 2850, y: 1650, variant: 1 },
   { kind: 'tree', x: 2680, y: 1300, variant: 0 },
   { kind: 'tree', x: 2750, y: 880, variant: 2 },
+  // South Gardens: the far boundary, the meadow and the south-east lawn.
+  { kind: 'tree', x: 300, y: 2880, variant: 0 },
+  { kind: 'tree', x: 650, y: 2880, variant: 2 },
+  { kind: 'tree', x: 1000, y: 2880, variant: 1 },
+  { kind: 'tree', x: 1700, y: 2880, variant: 2 },
+  { kind: 'tree', x: 2050, y: 2880, variant: 0 },
+  { kind: 'tree', x: 2300, y: 2880, variant: 1 },
+  { kind: 'tree', x: 170, y: 2200, variant: 2 },
+  { kind: 'tree', x: 180, y: 2550, variant: 0 },
+  { kind: 'tree', x: 900, y: 2250, variant: 2 },
+  { kind: 'tree', x: 1750, y: 2250, variant: 0 },
+  { kind: 'tree', x: 2050, y: 2580, variant: 1 },
+  { kind: 'tree', x: 1080, y: 2150, variant: 0 },
+  { kind: 'tree', x: 1520, y: 2150, variant: 2 },
+  { kind: 'tree', x: 2800, y: 2050, variant: 1 },
+  { kind: 'tree', x: 3800, y: 2100, variant: 2 },
+  { kind: 'tree', x: 4300, y: 2300, variant: 0 },
+  { kind: 'tree', x: 3900, y: 2700, variant: 1 },
+  { kind: 'tree', x: 4400, y: 2750, variant: 2 },
+  { kind: 'tree', x: 3100, y: 2600, variant: 0 },
+  { kind: 'tree', x: 2850, y: 2800, variant: 2 },
 ];
 
 const lamps: PropDef[] = [
@@ -123,6 +148,19 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 3900, y: 830 },
   { kind: 'lamp', x: 3550, y: 1590 },
   { kind: 'lamp', x: 4100, y: 1590 },
+  // South Gardens lamps along the promenade and lanes; south-east lawn too.
+  { kind: 'lamp', x: 1160, y: 2300 },
+  { kind: 'lamp', x: 1450, y: 2300 },
+  { kind: 'lamp', x: 1160, y: 2620 },
+  { kind: 'lamp', x: 1450, y: 2620 },
+  { kind: 'lamp', x: 800, y: 2320 },
+  { kind: 'lamp', x: 1800, y: 2320 },
+  { kind: 'lamp', x: 800, y: 2640 },
+  { kind: 'lamp', x: 1850, y: 2640 },
+  { kind: 'lamp', x: 3320, y: 2200 },
+  { kind: 'lamp', x: 3600, y: 2380 },
+  { kind: 'lamp', x: 4100, y: 2380 },
+  { kind: 'lamp', x: 3650, y: 2780 },
 ];
 
 const benches: PropDef[] = [
@@ -140,6 +178,15 @@ const benches: PropDef[] = [
   { kind: 'bench', x: 3050, y: 1620, flip: false },
   { kind: 'bench', x: 4200, y: 1620, flip: true },
   { kind: 'bench', x: 3850, y: 880, flip: false },
+  // South Gardens: promenade seats, a bandstand bench and lawn benches.
+  { kind: 'bench', x: 1080, y: 2480, flip: true },
+  { kind: 'bench', x: 1520, y: 2480, flip: false },
+  { kind: 'bench', x: 1080, y: 2820, flip: true },
+  { kind: 'bench', x: 1520, y: 2820, flip: false },
+  { kind: 'bench', x: 2280, y: 2620, flip: true },
+  { kind: 'bench', x: 3550, y: 2320, flip: false },
+  { kind: 'bench', x: 4150, y: 2320, flip: true },
+  { kind: 'bench', x: 3550, y: 2720, flip: false },
 ];
 
 const stalls: PropDef[] = [
@@ -169,6 +216,15 @@ const flowers: PropDef[] = [
   { kind: 'flowers', x: 3750, y: 880, variant: 0 },
   { kind: 'flowers', x: 2900, y: 1600, variant: 1 },
   { kind: 'flowers', x: 4300, y: 1700, variant: 2 },
+  // South Gardens meadow beds between the lanes, and south-east beds.
+  { kind: 'flowers', x: 950, y: 2500, variant: 0 },
+  { kind: 'flowers', x: 1650, y: 2500, variant: 1 },
+  { kind: 'flowers', x: 950, y: 2150, variant: 2 },
+  { kind: 'flowers', x: 1650, y: 2150, variant: 0 },
+  { kind: 'flowers', x: 2050, y: 2820, variant: 1 },
+  { kind: 'flowers', x: 3000, y: 2300, variant: 2 },
+  { kind: 'flowers', x: 3800, y: 2600, variant: 0 },
+  { kind: 'flowers', x: 4200, y: 2750, variant: 1 },
 ];
 
 const topiary: PropDef[] = [
@@ -181,6 +237,14 @@ const topiary: PropDef[] = [
   { kind: 'topiary', x: 3540, y: 820, variant: 0 },
   { kind: 'topiary', x: 3220, y: 1565, variant: 1 },
   { kind: 'topiary', x: 3580, y: 1565, variant: 1 },
+  // South Gardens: formal topiary pairs along the promenade, and a pair
+  // flanking the south-east spine where the lanes cross.
+  { kind: 'topiary', x: 1080, y: 2250, variant: 1 },
+  { kind: 'topiary', x: 1520, y: 2250, variant: 1 },
+  { kind: 'topiary', x: 1080, y: 2580, variant: 0 },
+  { kind: 'topiary', x: 1520, y: 2580, variant: 0 },
+  { kind: 'topiary', x: 3320, y: 2380, variant: 0 },
+  { kind: 'topiary', x: 3480, y: 2380, variant: 0 },
 ];
 
 const extras: PropDef[] = [
@@ -200,6 +264,16 @@ const extras: PropDef[] = [
   { kind: 'bin', x: 4100, y: 1520 },
   { kind: 'picnic', x: 3050, y: 1750 },
   { kind: 'picnic', x: 4000, y: 1700 },
+  // South Gardens: a bandstand in the east meadow, the south gate arch,
+  // a signpost by the promenade junction, bins and picnic lawns.
+  { kind: 'bandstand', x: 2150, y: 2560 },
+  { kind: 'arch', x: 1300, y: 2940 },
+  { kind: 'signpost', x: 1470, y: 2500 },
+  { kind: 'bin', x: 1150, y: 2450 },
+  { kind: 'bin', x: 4200, y: 2380 },
+  { kind: 'picnic', x: 900, y: 2580 },
+  { kind: 'picnic', x: 1900, y: 2820 },
+  { kind: 'picnic', x: 3950, y: 2650 },
 ];
 
 export const PROPS: PropDef[] = [
@@ -235,6 +309,13 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 960, y: 1648, w: 104, h: 46 },
   { kind: 'rect', x: 3050, y: 1738, w: 104, h: 46 },
   { kind: 'rect', x: 4000, y: 1688, w: 104, h: 46 },
+  { kind: 'rect', x: 900, y: 2568, w: 104, h: 46 },
+  { kind: 'rect', x: 1900, y: 2808, w: 104, h: 46 },
+  { kind: 'rect', x: 3950, y: 2638, w: 104, h: 46 },
+  // South bandstand stage and the south gate's posts.
+  { kind: 'rect', x: 2150, y: 2530, w: 300, h: 110 },
+  { kind: 'rect', x: 1130, y: 2920, w: 60, h: 50 },
+  { kind: 'rect', x: 1470, y: 2920, w: 60, h: 50 },
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
   ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
   ...benches.map((b) => ({ kind: 'rect', x: b.x, y: b.y - 8, w: 86, h: 34 }) as WalkRect),
@@ -299,6 +380,10 @@ export const NPC_WAYPOINTS: [number, number][] = [
   [3400, 850], [3150, 1050], [3300, 1350], [3600, 1520],
   [4000, 1600], [4300, 1200], [4050, 900], [2900, 1000],
   [2950, 1860], [4200, 1750], [2700, 1250],
+  // South Gardens and south-east lawn loop.
+  [1300, 2300], [1300, 2650], [900, 2500], [1750, 2560],
+  [2150, 2680], [700, 2550], [3400, 2200], [3800, 2450],
+  [4200, 2600], [3600, 2850], [3000, 2100],
 ];
 
 export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south';
