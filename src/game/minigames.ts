@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rr, rgba, star, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { splashRingTexture } from './actions';
-import { COW_PEN, EAST_POND, POND, isWalkable, moveWithCollision } from './world';
+import { COW_PEN, EAST_POND, PLAZA, POND, isWalkable, moveWithCollision } from './world';
 import { ITEM_NAMES, type Dir, type EmoteKind, type ItemKind, type Look } from '../shared/protocol';
 import { STAFF } from '../shared/staff';
 import { parkAudio } from './audio';
@@ -554,6 +554,60 @@ const SPLASH_TARGETS: { x: number; y: number }[] = [
 const SPLASH_TIME_LIMIT = 35;
 const SPLASH_WIN_TIME = 20;
 
+// -------------------------------------------------------------- Star Catch --
+
+/** Board on the promenade just south of the fountain plaza. */
+const STAR_BOARD = { x: 1300, y: 1370 } as const;
+const STAR_TIME_LIMIT = 30;
+const STAR_WIN_COUNT = 12;
+const STAR_MAX_ACTIVE = 4;
+const STAR_FALL_MS = 1650;
+const STAR_CATCH_H = 95;
+const STAR_CATCH_R = 50;
+
+/** A glowing five-pointed falling star. */
+export function starTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(72, 72);
+  const glow = ctx.createRadialGradient(36, 36, 4, 36, 36, 34);
+  glow.addColorStop(0, 'rgba(255,240,170,0.85)');
+  glow.addColorStop(0.45, 'rgba(255,214,110,0.35)');
+  glow.addColorStop(1, 'rgba(255,214,110,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 72, 72);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? 24 : 10.5;
+    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+    const x = 36 + Math.cos(a) * r;
+    const y = 36 + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd65e';
+  ctx.fill();
+  ctx.strokeStyle = '#fff3c4';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(31, 31, 6, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fill();
+  return canvas;
+}
+
+/** Soft dusk pool over the plaza: clear in the middle, dusky at the rim. */
+export function duskTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(640, 640);
+  const g = ctx.createRadialGradient(320, 320, 120, 320, 320, 320);
+  g.addColorStop(0, 'rgba(26,22,64,0)');
+  g.addColorStop(0.62, 'rgba(26,22,64,0.16)');
+  g.addColorStop(1, 'rgba(26,22,64,0.42)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 640, 640);
+  return canvas;
+}
+
 // ----------------------------------------------------------------- class ---
 
 export class MiniGames {
@@ -621,6 +675,27 @@ export class MiniGames {
     doneAt: number;
   } | null = null;
   private buoyImgs: Phaser.GameObjects.Image[] = [];
+  // Star Catch state + falling stars
+  private starCatch: {
+    stage: 'run' | 'done';
+    mode: 'paid' | 'free';
+    remain: number;
+    caught: number;
+    streak: number;
+    spawnAt: number;
+    doneAt: number;
+  } | null = null;
+  private stars: {
+    img: Phaser.GameObjects.Image;
+    ring: Phaser.GameObjects.Image;
+    gx: number;
+    gy: number;
+    t: number;
+    phase: 'fall' | 'rest';
+    restAt: number;
+    spin: number;
+  }[] = [];
+  private duskImg?: Phaser.GameObjects.Image;
 
   constructor(host: MiniGameHost) {
     this.host = host;
@@ -671,6 +746,10 @@ export class MiniGames {
       this.scene.add.image(t.x, t.y, 'buoy').setDepth(t.y).setVisible(false),
     );
     this.addBoard('splash', 'Splash Dash', '🏊', 'E · 🎟️ OR FREE', SPLASH_BOARD.x, SPLASH_BOARD.y);
+    // Star Catch: star + dusk textures, falling-star pool (hidden until played).
+    if (!this.scene.textures.exists('game-star')) this.scene.textures.addCanvas('game-star', starTexture());
+    if (!this.scene.textures.exists('game-dusk')) this.scene.textures.addCanvas('game-dusk', duskTexture());
+    this.duskImg = this.scene.add.image(PLAZA.x, PLAZA.y, 'game-dusk').setDepth(PLAZA.y - 40).setVisible(false);
   }
 
   protected ensureRing(): void {
@@ -759,7 +838,7 @@ export class MiniGames {
 
   /** True while a scored mini-game session is running (free swim excluded). */
   isGameActive(): boolean {
-    return this.dash !== null || this.seek !== null || this.milk !== null || this.splash !== null;
+    return this.dash !== null || this.seek !== null || this.milk !== null || this.splash !== null || this.starCatch !== null;
   }
 
   /** True when the session locks the visitor's legs (milking, countdowns). */
@@ -826,6 +905,16 @@ export class MiniGames {
         };
       }
     }
+    if (!this.starCatch && !this.swimPond) {
+      const d = Math.hypot(STAR_BOARD.x - x, STAR_BOARD.y - y);
+      if (d < 132) {
+        return {
+          d: d - 40,
+          priority: false,
+          prompt: { kind: 'play', label: 'Catch falling stars', target: 'game-stars', icon: '⭐' },
+        };
+      }
+    }
     if (!this.dash) {
       const d = Math.hypot(FLAG_DASH_BOARD.x - x, FLAG_DASH_BOARD.y - y);
       if (d < 132) {
@@ -877,6 +966,18 @@ export class MiniGames {
       });
       return true;
     }
+    if (target === 'game-stars' && !this.starCatch) {
+      this.offerGame({
+        title: 'Star Catch',
+        icon: '⭐',
+        body:
+          '<p>As the lanterns come on, stars slip out of the dusk sky over the fountain plaza. Chase their <strong>shadow rings</strong> and be standing right there as each star lands.</p>' +
+          '<p>Catch them low, just before they touch down, to keep your <strong>streak</strong> alive. Let one land and the streak breaks — but the next star is already falling…</p>',
+        prizeLabel: 'catch at least <strong>' + STAR_WIN_COUNT + ' stars</strong> for a star trophy and coins (more stars, more coins).',
+        onStart: (mode) => this.startStars(mode),
+      });
+      return true;
+    }
     if (target === 'game-splash' && !this.splash) {
       this.offerGame({
         title: 'Splash Dash',
@@ -918,6 +1019,11 @@ export class MiniGames {
     if (this.seek) {
       this.endSeekCleanup();
       this.host.toast('Hide & Seek ended — hiders coming out!');
+      return true;
+    }
+    if (this.starCatch) {
+      this.endStarsCleanup();
+      this.host.toast('Star Catch ended — the stars keep theirs. ⭐');
       return true;
     }
     if (this.splash) {
@@ -1737,6 +1843,176 @@ export class MiniGames {
     this.publishSplash();
   }
 
+  // -------------------------------------------------------------- Star Catch --
+
+  private startStars(mode: 'paid' | 'free'): void {
+    this.starCatch = {
+      stage: 'run', mode, remain: STAR_TIME_LIMIT, caught: 0, streak: 0,
+      spawnAt: 0, doneAt: 0,
+    };
+    this.duskImg?.setVisible(true);
+    this.guideTarget = null;
+    this.publishStars();
+    this.host.refreshPrompt();
+  }
+
+  private clearStars(): void {
+    for (const s of this.stars) {
+      s.img.destroy();
+      s.ring.destroy();
+    }
+    this.stars = [];
+  }
+
+  private endStarsCleanup(): void {
+    this.starCatch = null;
+    this.clearStars();
+    this.duskImg?.setVisible(false);
+    this.host.setGame(null);
+    this.host.refreshPrompt();
+  }
+
+  private publishStars(): void {
+    const s = this.starCatch;
+    if (!s || s.stage !== 'run') return;
+    this.host.setGame({
+      title: '⭐ Star Catch',
+      big: Math.max(0, s.remain).toFixed(0) + 's',
+      sub:
+        'Caught ' + s.caught + (s.streak >= 2 ? ' · 🔥 streak ×' + s.streak : '') +
+        ' · need ' + STAR_WIN_COUNT + ' — stand in the ring as it lands!',
+      pct: Math.min(1, s.caught / STAR_WIN_COUNT),
+      canStop: true,
+    });
+  }
+
+  private finishStars(): void {
+    const s = this.starCatch;
+    if (!s || s.stage === 'done') return;
+    s.stage = 'done';
+    s.doneAt = this.scene.time.now;
+    const won = s.caught >= STAR_WIN_COUNT;
+    let big: string;
+    let result: string;
+    if (s.mode === 'paid' && won) {
+      const coins = s.caught >= 18 ? 15 : s.caught >= 15 ? 12 : 10;
+      this.host.awardWin('trophy', coins);
+      this.host.emoteSelf('jump');
+      big = '⭐ ' + s.caught + ' caught!';
+      result = 'You caught ' + s.caught + ' stars! A star trophy and ' + coins + ' coins are yours. 🌠';
+    } else if (s.mode === 'paid' && s.caught >= 8) {
+      this.host.awardCoins(4);
+      parkAudio.sfx('pop');
+      big = '⭐ ' + s.caught + ' caught!';
+      result = 'You caught ' + s.caught + ' stars — ' + (STAR_WIN_COUNT - s.caught) + ' short of a trophy. 4 coins for the chasing!';
+    } else if (s.mode === 'paid') {
+      parkAudio.sfx('oops');
+      big = '⭐ ' + s.caught + ' caught!';
+      result = 'Only ' + s.caught + ' stars caught. The dusk is full of them — chase the rings and stand <em>in</em> them!';
+    } else {
+      parkAudio.sfx(won ? 'win' : 'pop');
+      big = '⭐ ' + s.caught + ' caught!';
+      result = won
+        ? 'You caught ' + s.caught + ' stars! (Free play — no trophy, but the sky noticed.)'
+        : 'You caught ' + s.caught + ' stars. (Free play — try a ticket run for a trophy!)';
+    }
+    const p = this.host.selfPos();
+    this.sparkleBurst(p.x, p.y - 50, 12);
+    this.host.setGame({ title: '⭐ Star Catch', big, sub: result, pct: 1, canStop: false });
+    this.host.toast(result);
+  }
+
+  /** Picks a walkable landing spot in the plaza annulus near the visitor. */
+  private starSpot(): { x: number; y: number } | null {
+    const p = this.host.selfPos();
+    for (let tries = 0; tries < 10; tries += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const r = PLAZA.r * (0.3 + Math.random() * 0.62);
+      const x = PLAZA.x + Math.cos(a) * r;
+      const y = PLAZA.y + Math.sin(a) * r * 0.82;
+      const dSelf = Math.hypot(x - p.x, y - p.y);
+      if (dSelf < 80 || dSelf > 460) continue;
+      const spot = this.host.walkableNear(x, y, Math.cos(a), Math.sin(a));
+      if (Math.hypot(spot.x - x, spot.y - y) < 26) return spot;
+    }
+    return null;
+  }
+
+  private updateStars(dt: number, time: number): void {
+    const s = this.starCatch;
+    if (!s) return;
+    if (s.stage === 'done') {
+      // Let resting stars twinkle out, then tidy up.
+      for (const st of this.stars) st.img.setAlpha(Math.max(0, st.img.alpha - dt * 1.4));
+      if (time - s.doneAt > 2600) this.endStarsCleanup();
+      return;
+    }
+    s.remain -= dt;
+    if (s.remain <= 0) {
+      this.finishStars();
+      return;
+    }
+    // Spawn the next falling star.
+    if (time >= s.spawnAt && this.stars.length < STAR_MAX_ACTIVE) {
+      const spot = this.starSpot();
+      if (spot) {
+        const img = this.scene.add.image(spot.x, spot.y - 260, 'game-star').setDepth(spot.y + 30).setScale(0.8);
+        const ring = this.scene.add
+          .image(spot.x, spot.y + 4, 'pond-ring')
+          .setDepth(spot.y - 2)
+          .setScale(0.55, 0.26)
+          .setAlpha(0.85);
+        this.stars.push({
+          img, ring, gx: spot.x, gy: spot.y, t: 0, phase: 'fall', restAt: 0,
+          spin: (Math.random() - 0.5) * 1.4,
+        });
+      }
+      s.spawnAt = time + 850;
+    }
+    const p = this.host.selfPos();
+    for (let i = this.stars.length - 1; i >= 0; i -= 1) {
+      const st = this.stars[i];
+      if (st.phase === 'fall') {
+        st.t += dt * 1000;
+        const k = Math.min(1, st.t / STAR_FALL_MS);
+        const h = 260 * (1 - k * k * (3 - 2 * k));
+        st.img.setPosition(st.gx, st.gy - h);
+        st.img.setScale(0.8 + k * 0.4 + Math.sin(time * 0.012 + st.gx) * 0.06);
+        st.img.setRotation(st.spin * k);
+        st.ring.setScale(0.55 + k * 0.5, 0.26 + k * 0.22);
+        st.ring.setAlpha(0.5 + k * 0.5);
+        const dist = Math.hypot(st.gx - p.x, st.gy - p.y);
+        if (h <= STAR_CATCH_H && dist <= STAR_CATCH_R) {
+          s.caught += 1;
+          s.streak += 1;
+          this.sparkleBurst(st.gx, st.gy - 30, 10);
+          parkAudio.sfx(s.streak % 3 === 0 ? 'win' : 'coin');
+          st.img.destroy();
+          st.ring.destroy();
+          this.stars.splice(i, 1);
+          continue;
+        }
+        if (k >= 1) {
+          st.phase = 'rest';
+          st.restAt = time;
+          st.img.setPosition(st.gx, st.gy - 8);
+          s.streak = 0;
+          parkAudio.sfx('pop');
+        }
+      } else {
+        const age = time - st.restAt;
+        st.img.setAlpha(Math.max(0, 1 - age / 1100));
+        st.ring.setAlpha(Math.max(0, 0.9 - age / 1100));
+        if (age > 1100) {
+          st.img.destroy();
+          st.ring.destroy();
+          this.stars.splice(i, 1);
+        }
+      }
+    }
+    this.publishStars();
+  }
+
   // ----------------------------------------------------------------- loop ---
 
   update(dt: number, time: number): void {
@@ -1745,6 +2021,7 @@ export class MiniGames {
     this.updateSeek(dt, time);
     this.updateMilk(dt, time);
     this.updateSplash(dt, time);
+    this.updateStars(dt, time);
     this.updateGuide(time);
   }
 
