@@ -7,6 +7,7 @@ import { paintGround } from './ground';
 import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
+import { MiniGames, type MiniGameHost } from './minigames';
 import {
   BALLOON_SPOT,
   CAST_SPOT,
@@ -100,6 +101,8 @@ export interface GameHudState {
   meter?: { marker: number; start: number; width: number };
   /** True while the visitor can press Stop to end the round. */
   canStop: boolean;
+  /** Label for the Stop button (e.g. 'Squeeze!' while milking). */
+  stopLabel?: string;
 }
 
 /** A playable ride: a timing game with a paid prize ride and a free ride. */
@@ -163,8 +166,8 @@ export interface ParkHandle {
   setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
   quitGame: () => void;
-  /** Stops the marker during a ride game. */
-  stopRide: () => void;
+  /** Space/E/button press during a game: stop a ride marker, squeeze, … */
+  pressGameAction: () => void;
   /** Buys a ticket pack (see TICKET_PACKS); false when coins run short. */
   buyTickets: (packIndex: number) => boolean;
   /** Claims the broke-visitor gift of tickets, when eligible. */
@@ -257,7 +260,7 @@ class ParkScene extends Phaser.Scene {
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0 };
   /** Tickets & coins on the visitor pass; persisted on every change. */
   private wallet: Wallet;
   private walletIsFresh: boolean;
@@ -271,6 +274,10 @@ class ParkScene extends Phaser.Scene {
   private itemSeq = 0;
   private petals: { img: Phaser.GameObjects.Image; phase: number; speed: number; drift: number }[] = [];
   private wildlife!: Wildlife;
+  /** The mini-game booths layer (swimming, races, cow, hide & seek…). */
+  private games!: MiniGames;
+  /** This frame's movement input, shared with the mini-game layer. */
+  private frameInput = { vx: 0, vy: 0, len: 0, sprint: false };
   private lastSend = 0;
   private lastX = 0;
   private lastY = 0;
@@ -336,6 +343,8 @@ class ParkScene extends Phaser.Scene {
     this.buildHarvestSpots();
     this.buildAmbient();
     this.wildlife = new Wildlife(this);
+    this.games = new MiniGames(this.gameHost());
+    this.games.build();
     parkAudio.startMusic();
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
@@ -764,6 +773,7 @@ class ParkScene extends Phaser.Scene {
     this.updateSelf(dt, time);
     this.updateRideGame(delta);
     this.updateRideVehicle();
+    this.games?.update(dt, time);
     this.self.view.update(time, delta);
     for (const actor of this.actors.values()) {
       if (actor.self) continue;
@@ -818,6 +828,7 @@ class ParkScene extends Phaser.Scene {
       this.self.moving = this.rideWalk;
       return;
     }
+    this.frameInput = { vx: 0, vy: 0, len: 0, sprint: false };
     if (this.chatting) {
       this.self.moving = false;
       return;
@@ -829,6 +840,15 @@ class ParkScene extends Phaser.Scene {
     let vx = (right ? 1 : 0) - (left ? 1 : 0) + this.stickX;
     let vy = (down ? 1 : 0) - (up ? 1 : 0) + this.stickY;
     const len = Math.hypot(vx, vy);
+    this.frameInput = { vx, vy, len, sprint: this.keys.run.isDown };
+
+    // The mini-game layer may lock the visitor's legs (milking) or own the
+    // movement outright (swimming, the Flag Dash). Either way it wins.
+    if (this.games?.isMovementLocked()) {
+      this.self.moving = false;
+      return;
+    }
+    if (this.games?.handleMovement(dt)) return;
 
     if (len > 0.08 && this.seat) this.toggleSeat({ x: vx, y: vy });
     // Safety net: never try to walk from inside a collider (a seat sits
@@ -881,6 +901,11 @@ class ParkScene extends Phaser.Scene {
     if (this.rideGame) return null;
     if (this.seat) return { kind: 'stand', label: 'Stand up', target: this.seat.spotId };
     if (this.fishUntil !== 0) return null;
+    // Mini-game prompts: priority ones (climbing out of the water) win at
+    // once; during a scored session everything else steps aside.
+    const mini = this.games?.promptFor(x, y) ?? null;
+    if (mini?.priority) return mini.prompt;
+    if (this.games?.isGameActive()) return null;
 
     // Everything nearby competes; the closest thing wins so a bench can't
     // steal the prompt from the fruit tree you're standing under.
@@ -922,6 +947,7 @@ class ParkScene extends Phaser.Scene {
         options.push({ d, prompt: { kind: 'play', label: 'Ride the ' + ride.name, target: ride.id, icon: ride.icon } });
       }
     }
+    if (mini) options.push({ d: mini.d, prompt: mini.prompt });
     if (!options.length) return null;
     options.sort((a, b) => a.d - b.d);
     return options[0].prompt;
@@ -933,7 +959,11 @@ class ParkScene extends Phaser.Scene {
     else if (kind === 'pick') this.pickHarvest();
     else if (kind === 'feed') this.feedDucks();
     else if (kind === 'balloon') this.takeBalloon();
-    else if (kind === 'play') {
+    else if (kind === 'swim') {
+      if (this.prompt?.kind === 'swim') this.games?.handlePlayTarget(this.prompt.target);
+    } else if (kind === 'play') {
+      // Mini-game boards eat the press first; rides fall through.
+      if (this.prompt && this.games?.handlePlayTarget(this.prompt.target)) return;
       const ride = this.nearestRide();
       if (ride) this.openRide(ride);
     }
@@ -1434,6 +1464,94 @@ class ParkScene extends Phaser.Scene {
     return { ...this.wallet };
   }
 
+  /**
+   * The mini-game layer's view of the visitor: position, input, wallet and
+   * the wire. Every method guards on `this.self` so the layer can be built
+   * before the visitor steps in.
+   */
+  private gameHost(): MiniGameHost {
+    const scene = this;
+    return {
+      scene,
+      selfPos: () => ({ x: scene.self?.x ?? SPAWN.x, y: scene.self?.y ?? SPAWN.y }),
+      setSelfPos: (x, y) => {
+        if (!scene.self) return;
+        scene.self.x = x;
+        scene.self.y = y;
+        scene.self.netTarget = { x, y };
+      },
+      selfDir: () => scene.self?.dir ?? 'down',
+      setSelfDir: (dir) => {
+        if (!scene.self) return;
+        scene.self.dir = dir;
+        scene.self.view.setDir(dir);
+      },
+      selfMoving: () => Boolean(scene.self?.moving),
+      setSelfMoving: (moving) => {
+        if (scene.self) scene.self.moving = moving;
+      },
+      setSelfSeated: (seated, facing) => {
+        if (scene.self) scene.setSeated(scene.self, seated, facing);
+      },
+      setSelfSwimming: (swimming) => {
+        if (scene.self) scene.self.swimming = swimming;
+      },
+      hopSelf: () => scene.self?.view.hop(),
+      emoteSelf: (kind) => scene.playerEmote(kind),
+      saySelf: (text) => scene.self?.view.say(text),
+      toast: (text) => scene.hooks.onToast(text),
+      setGame: (state) => scene.hooks.onGame(state),
+      trySpendTicket: () => {
+        const next = spendTicket(scene.wallet, 1);
+        if (!next) {
+          scene.hooks.onToast('No tickets left — the ticket booth by the gates trades coins for them.');
+          parkAudio.sfx('oops');
+          return false;
+        }
+        scene.setWallet(next);
+        return true;
+      },
+      awardWin: (kind, coins) => {
+        const item: Item = { id: 'item-' + ++scene.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant: 'prize' };
+        scene.myItems.push(item);
+        scene.setWallet(recordWin(scene.wallet));
+        scene.earnCoins(coins);
+        scene.bumpTally('play', 1);
+        parkAudio.sfx('win');
+      },
+      awardCoins: (coins) => scene.earnCoins(coins),
+      bumpPlayTally: () => scene.bumpTally('play', 1),
+      broadcastPlay: (target) => scene.net?.sendAction('play', target),
+      broadcastStand: (target) => scene.net?.sendAction('stand', target),
+      broadcastSwim: (active, pondId) => {
+        if (active) scene.net?.sendAction('swim', pondId);
+      },
+      scatterDucks: (x, y) => scene.scatterDucks(x, y),
+      walkableNear: (x, y, prefX, prefY) => scene.nearestWalkable(x, y, prefX, prefY),
+      refreshPrompt: () => scene.refreshPrompt(),
+      input: () => ({ ...scene.frameInput }),
+    };
+  }
+
+  /** The west pond's ducks paddle away from a splashing swimmer. */
+  private scatterDucks(x: number, y: number): void {
+    for (const duck of this.ducks) {
+      const dx = duck.img.x - x;
+      const dy = duck.img.y - y;
+      const d = Math.hypot(dx, dy);
+      if (d < 130 && d > 0.01) {
+        duck.cx = Math.max(POND.x - POND.rx + 70, Math.min(POND.x + POND.rx - 70, duck.img.x + (dx / d) * 110));
+        duck.cy = Math.max(POND.y - POND.ry + 48, Math.min(POND.y + POND.ry - 48, duck.img.y + (dy / d) * 60));
+      }
+    }
+  }
+
+  /** Space/E/button during a game: stop the ride marker or squeeze the cow. */
+  pressGameAction(): void {
+    if (this.rideGame) this.stopRideRound();
+    else this.games?.pressAction();
+  }
+
   private startFishing(): void {
     if (this.fishUntil !== 0) return;
     this.fishUntil = -1;
@@ -1761,6 +1879,13 @@ class ParkScene extends Phaser.Scene {
     if (id === this.net?.selfId) return;
     parkAudio.sfx(action === 'sit' || action === 'stand' ? 'sit' : action === 'fish' ? 'catch' : 'pluck');
     const actor = this.actors.get(id);
+    if (action === 'swim') {
+      if (actor) {
+        actor.swimming = true;
+        this.setSeated(actor, false);
+      }
+      return;
+    }
     if (action === 'sit' || action === 'stand') {
       if (action === 'stand') {
         // A stand-up must unseat the remote visitor (previously the early
@@ -1768,6 +1893,7 @@ class ParkScene extends Phaser.Scene {
         // a rider stepping off also clears their aboard pose.
         if (actor) {
           actor.riding = false;
+          actor.swimming = false;
           actor.rideDepth = undefined;
           actor.rideAngle = undefined;
           actor.rideScale = 1;
@@ -1901,6 +2027,7 @@ class ParkScene extends Phaser.Scene {
 
   /** Leaves any running park game and hands control back. */
   quitGame(): void {
+    if (this.games?.quitGame()) return;
     const g = this.rideGame;
     if (!g) return;
     if (g.phase === 'leaving') return; // already hopping out — let it land
@@ -1981,7 +2108,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     setStick: (x, y) => scene.setStick(x, y),
     setChatting: (open) => scene.setChatting(open),
     quitGame: () => scene.quitGame(),
-    stopRide: () => scene.stopRideRound(),
+    pressGameAction: () => scene.pressGameAction(),
     buyTickets: (i) => scene.buyTickets(i),
     claimWelcomeGift: () => scene.claimWelcomeGift(),
     getWallet: () => scene.getWallet(),

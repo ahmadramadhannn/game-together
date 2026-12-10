@@ -32,6 +32,7 @@ const ACTION_ICONS: Record<string, string> = {
   feed: '🦆',
   balloon: '🎈',
   play: '🎮',
+  swim: '🏊',
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -466,6 +467,7 @@ export class ParkHud {
     if (state.wallet.plays) bits.push('games ' + state.wallet.plays + '×');
     else if (state.tally.play) bits.push('games ' + state.tally.play + '×');
     if (state.wallet.wins) bits.push('won ' + state.wallet.wins + '×');
+    if (state.tally.swim) bits.push('swam ' + state.tally.swim + '×');
     this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — go play';
     const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
     this.pack.hidden = empty;
@@ -483,6 +485,7 @@ export class ParkHud {
     const meter = state.meter ?? null;
     this.gameMeter.hidden = meter === null;
     this.gameStop.hidden = !state.canStop;
+    this.gameStop.textContent = state.stopLabel ?? 'Stop';
     if (meter) {
       this.gameZone.style.left = (meter.start * 100).toFixed(2) + '%';
       this.gameZone.style.width = (meter.width * 100).toFixed(2) + '%';

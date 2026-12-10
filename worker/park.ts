@@ -76,7 +76,7 @@ export class Park extends DurableObject<ParkEnv> {
 
   /** The park keeps a shared tally of what everyone has been up to today. */
   private readonly tally: Record<ActionKind, number> = {
-    sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0,
+    sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0,
   };
 
   /**
@@ -308,7 +308,7 @@ export class Park extends DurableObject<ParkEnv> {
   private handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
     const now = Date.now();
     if (g.lastActionAt && now - g.lastActionAt < 800) return;
-    const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play'];
+    const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim'];
     if (!allowed.includes(msg.action)) return;
     if (typeof msg.target !== 'string' || msg.target.length > 24) return;
     g.lastActionAt = now;
@@ -320,6 +320,8 @@ export class Park extends DurableObject<ParkEnv> {
       this.tally[msg.action] += 1;
     } else if (msg.action === 'play') {
       this.tally.play += 1;
+    } else if (msg.action === 'swim') {
+      this.tally.swim += 1;
     } else if (msg.action === 'pick') {
       // The spot decides the crop (the seasonal tree follows the calendar);
       // sometimes it just drops a leaf on you.
@@ -332,7 +334,7 @@ export class Park extends DurableObject<ParkEnv> {
       }
     }
     this.broadcast({ t: 'action', id: g.id, action: msg.action, target: msg.target, item });
-    if (item || msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'play') {
+    if (item || msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'play' || msg.action === 'swim') {
       this.broadcast({ t: 'state', tally: this.tally });
     }
   }

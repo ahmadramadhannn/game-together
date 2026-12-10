@@ -32,6 +32,8 @@ export interface Actor {
   rideDepth?: number;
   /** Vehicle sway applied to the sprite while riding, in radians. */
   rideAngle?: number;
+  /** Set while the visitor is in the water: sunken, squashed, tinted wet. */
+  swimming?: boolean;
   view: CharacterView;
 }
 
@@ -172,6 +174,7 @@ export class CharacterView {
   private hopStart = 0;
   private focusX = 0;
   private focusY = 0;
+  private wasSwimming = false;
 
   constructor(scene: Phaser.Scene, actor: Actor) {
     this.scene = scene;
@@ -298,11 +301,17 @@ export class CharacterView {
     // Sitting drops the body onto the seat instead of leaving it hovering.
     // A rider's feet are already placed on the vehicle floor by the park.
     const seatDrop = a.seated && !a.riding ? 10 : 0;
-    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop);
+    const swimSink = a.swimming ? 16 : 0;
+    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop + swimSink);
     this.sprite.setDepth(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y);
     this.shadow.setPosition(a.x, a.y + 3);
     this.shadow.setDepth(a.y - 1);
-    this.shadow.setVisible(!a.riding);
+    this.shadow.setVisible(!a.riding && !a.swimming);
+    if (a.swimming !== this.wasSwimming) {
+      this.wasSwimming = Boolean(a.swimming);
+      if (a.swimming) this.sprite.setTint(0x8fcbe8);
+      else this.sprite.clearTint();
+    }
     this.shadow.setScale(1 + hopT * 0.1, 1);
     this.shadow.setAlpha(0.28 - hopT * 0.12);
 
@@ -327,10 +336,11 @@ export class CharacterView {
       // the vehicle's front panel / car body finishes the illusion.
       const s = a.rideScale ?? 1;
       this.sprite.setScale(s * 1.02, s * (0.74 - hopT * 0.04));
-    } else if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
+    } else if (a.swimming) this.sprite.setScale(1.04 + hopT * 0.03, 0.74 - hopT * 0.05);
+    else if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
     else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
-    this.tag.setPosition(a.x, a.y - 128 + hopY);
+    this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY);
     if (!a.self && a.npc) {
       const away = Math.hypot(a.x - this.focusX, a.y - this.focusY);
       const alpha = away < 210 ? 1 : away > 360 ? 0 : 1 - (away - 210) / 150;

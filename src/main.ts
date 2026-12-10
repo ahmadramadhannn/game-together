@@ -279,7 +279,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
       onGameQuit: () => active.quitGame(),
-      onGameStop: () => active.stopRide(),
+      onGameStop: () => active.pressGameAction(),
       onChatOpen: (open) => active.setChatting(open),
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
