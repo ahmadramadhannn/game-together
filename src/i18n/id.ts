@@ -203,6 +203,8 @@ export const ID: Record<string, string> = {
   'The Gates': 'Gerbang',
   'East Gardens': 'Taman Timur',
   'South Gardens': 'Taman Selatan',
+  'Far East Gardens': 'Taman Timur Jauh',
+  'Deep South Gardens': 'Taman Selatan Jauh',
   'the tall hedge': 'semak tinggi',
   'the garden well': 'sumur taman',
   'the stone statue': 'patung batu',

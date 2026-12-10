@@ -1,5 +1,5 @@
 import { paintAvatar } from '../game/painter';
-import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
+import { EAST_POND, LAKE, PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
 import { t } from '../i18n';
@@ -101,14 +101,16 @@ function buildMapBase(): HTMLCanvasElement {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Water.
-  ctx.fillStyle = '#7ec7e8';
-  ctx.beginPath();
-  ctx.ellipse(mapX(POND.x), mapY(POND.y), POND.rx * MAP_S, POND.ry * MAP_S, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#a9ddf0';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  // Water: every pond and lake in the park.
+  for (const water of [POND, EAST_POND, LAKE]) {
+    ctx.fillStyle = '#7ec7e8';
+    ctx.beginPath();
+    ctx.ellipse(mapX(water.x), mapY(water.y), water.rx * MAP_S, water.ry * MAP_S, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#a9ddf0';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
 
   // Ride footprints.
   ctx.fillStyle = 'rgba(255, 107, 107, 0.55)';
@@ -122,9 +124,9 @@ function buildMapBase(): HTMLCanvasElement {
   ctx.fillStyle = '#ffb3a7';
   ctx.fillRect(mapX(1300) - 4, mapY(1930) - 10, 8, 12);
 
-  // Little trees along the north fence.
+  // Little trees along the north fence, the full width of the park.
   ctx.fillStyle = 'rgba(71, 140, 96, 0.5)';
-  for (let x = 180; x < 2500; x += 220) {
+  for (let x = 180; x < WORLD.w - 180; x += 220) {
     ctx.beginPath();
     ctx.arc(mapX(x), mapY(620), 3.5, 0, Math.PI * 2);
     ctx.fill();

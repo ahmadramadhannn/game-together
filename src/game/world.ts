@@ -16,6 +16,8 @@ export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;
 export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
 /** The East Gardens' pond — ducklings circle it while cats patrol its banks. */
 export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
+/** The Far East Gardens' lake, ringed by shore lanes in the south-east. */
+export const LAKE = { x: 7600, y: 3800, rx: 340, ry: 210 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
 /** Milly the cow's pen in the South Gardens east meadow (fenced, gated south). */
 
@@ -26,17 +28,18 @@ export interface PathDef {
 }
 
 export const PATHS: PathDef[] = [
-  // Main promenade: fountain plaza south through the gates and on into the
-  // South Gardens.
-  { points: [[1300, 2985], [1300, 1210]], width: 230, style: 'main' },
+  // Main promenade: fountain plaza south through the gates, the South
+  // Gardens and on through the south arch into the Deep South Gardens.
+  { points: [[1300, 5985], [1300, 1210]], width: 230, style: 'main' },
   { points: [[1050, 1030], [830, 1040], [650, 1130]], width: 150, style: 'lane' },
   { points: [[1540, 950], [1790, 910], [1960, 1030]], width: 150, style: 'lane' },
-  // Snack lane continues east as the East Gardens' high street.
-  { points: [[1470, 1470], [2380, 1470], [3400, 1470], [4450, 1470]], width: 170, style: 'stone' },
+  // Snack lane continues east as the East Gardens' high street, all the
+  // way into the Far East Gardens.
+  { points: [[1470, 1470], [2380, 1470], [3400, 1470], [4450, 1470], [6050, 1470], [7600, 1470], [9050, 1470]], width: 170, style: 'stone' },
   { points: [[1590, 1230], [1700, 1370], [1750, 1470]], width: 130, style: 'lane' },
   { points: [[1010, 1420], [780, 1480], [590, 1390], [620, 1378]], width: 130, style: 'lane' },
-  // The north lane runs the full width of the enlarged park.
-  { points: [[900, 750], [1700, 750], [2800, 750], [4450, 750]], width: 140, style: 'lane' },
+  // The north lane runs the full width of the doubled park.
+  { points: [[900, 750], [1700, 750], [2800, 750], [4450, 750], [6050, 750], [7600, 750], [9050, 750]], width: 140, style: 'lane' },
   { points: [[2060, 1250], [2060, 1480]], width: 120, style: 'lane' },
   { points: [[2110, 1050], [2260, 1210], [2260, 1470]], width: 130, style: 'lane' },
   { points: [[1300, 1460], [1300, 1560]], width: 150, style: 'lane' },
@@ -47,14 +50,37 @@ export const PATHS: PathDef[] = [
   // South Gardens lanes, joined to the East Gardens by a diagonal ride.
   { points: [[650, 2400], [1300, 2380], [1950, 2400]], width: 130, style: 'lane' },
   { points: [[650, 2720], [1300, 2700], [2100, 2720]], width: 130, style: 'lane' },
-  { points: [[650, 2400], [650, 2720]], width: 120, style: 'lane' },
+  { points: [[650, 2400], [650, 2720], [650, 3800], [650, 4700], [650, 5600]], width: 120, style: 'lane' },
   { points: [[1950, 2400], [2700, 2200], [3400, 1900]], width: 130, style: 'lane' },
   // A spur from the diagonal ride down to Milly's gate and the milk-bar kiosk.
   { points: [[2700, 2200], [2580, 2390], [2555, 2580], [2570, 2700]], width: 100, style: 'lane' },
   // South-east lawn lanes continue the East Gardens' spine southward.
-  { points: [[3400, 1900], [3400, 2450], [3400, 2850]], width: 130, style: 'lane' },
+  { points: [[3400, 1900], [3400, 2450], [3400, 2850], [3400, 3800], [3400, 4700], [3400, 5600]], width: 130, style: 'lane' },
   { points: [[3400, 2450], [4250, 2450]], width: 120, style: 'lane' },
   { points: [[3400, 2850], [4300, 2850]], width: 120, style: 'lane' },
+  // Far East Gardens: a west spine and an east spine joined by the high
+  // street, the north lane and three cross lanes, with a loop of shore
+  // lanes around the lake.
+  { points: [[6050, 750], [5900, 1100], [6050, 1470], [5900, 1900], [6050, 2450], [6200, 3400], [6050, 4700], [6200, 5850]], width: 130, style: 'lane' },
+  { points: [[9050, 750], [8900, 1470], [9050, 2450], [8900, 3400], [9050, 4700], [8900, 5850]], width: 130, style: 'lane' },
+  { points: [[6050, 2450], [7600, 2400], [9050, 2450]], width: 130, style: 'lane' },
+  { points: [[6200, 3400], [6900, 3450], [7600, 3400], [8300, 3450], [8900, 3400]], width: 120, style: 'lane' },
+  { points: [[6200, 4200], [6900, 4150], [7600, 4200], [8300, 4150], [8900, 4200]], width: 120, style: 'lane' },
+  { points: [[6200, 3400], [6150, 3800], [6200, 4200]], width: 110, style: 'lane' },
+  { points: [[8900, 3400], [8950, 3800], [8900, 4200]], width: 110, style: 'lane' },
+  { points: [[6050, 4700], [7600, 4750], [9050, 4700]], width: 130, style: 'lane' },
+  { points: [[7600, 2450], [7600, 3000], [7600, 3400]], width: 120, style: 'lane' },
+  { points: [[7600, 4200], [7600, 4700]], width: 120, style: 'lane' },
+  // Diagonal from the old south-east lawn down to the lake's west shore.
+  { points: [[3400, 2850], [4700, 3100], [6050, 3400]], width: 130, style: 'lane' },
+  // Deep South Gardens lanes: three cross lanes under the old south edge,
+  // joined by the promenade, the west lane, a mid lane and the x=3400 spine.
+  { points: [[650, 3800], [1300, 3800], [2400, 3800], [3400, 3800]], width: 130, style: 'lane' },
+  { points: [[650, 4700], [1300, 4700], [2400, 4750], [3400, 4700]], width: 130, style: 'lane' },
+  { points: [[650, 5600], [1300, 5600], [2400, 5600], [3400, 5600]], width: 120, style: 'lane' },
+  { points: [[2400, 3800], [2400, 4700], [2400, 5600]], width: 120, style: 'lane' },
+  // The Deep South's east edge reaches the Far East lake's west shore.
+  { points: [[3400, 3800], [4700, 3700], [6170, 3620]], width: 120, style: 'lane' },
 ];
 
 export interface PropDef {
@@ -129,6 +155,40 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 4400, y: 2750, variant: 2 },
   { kind: 'tree', x: 3100, y: 2600, variant: 0 },
   { kind: 'tree', x: 2850, y: 2800, variant: 2 },
+  // Far East Gardens: the north boundary and the far corners.
+  { kind: 'tree', x: 4750, y: 650, variant: 1 },
+  { kind: 'tree', x: 5150, y: 645, variant: 0 },
+  { kind: 'tree', x: 5550, y: 650, variant: 2 },
+  { kind: 'tree', x: 6400, y: 650, variant: 0 },
+  { kind: 'tree', x: 6800, y: 645, variant: 1 },
+  { kind: 'tree', x: 7200, y: 650, variant: 2 },
+  { kind: 'tree', x: 8000, y: 650, variant: 0 },
+  { kind: 'tree', x: 8400, y: 645, variant: 1 },
+  { kind: 'tree', x: 8800, y: 650, variant: 2 },
+  { kind: 'tree', x: 8850, y: 1150, variant: 0 },
+  { kind: 'tree', x: 8850, y: 2050, variant: 1 },
+  { kind: 'tree', x: 8850, y: 2950, variant: 2 },
+  { kind: 'tree', x: 4900, y: 2050, variant: 0 },
+  { kind: 'tree', x: 4900, y: 2850, variant: 1 },
+  { kind: 'tree', x: 6600, y: 5850, variant: 2 },
+  { kind: 'tree', x: 7300, y: 5850, variant: 0 },
+  { kind: 'tree', x: 8100, y: 5850, variant: 1 },
+  { kind: 'tree', x: 8800, y: 5850, variant: 2 },
+  // Deep South Gardens: the south boundary and promenade pairs.
+  { kind: 'tree', x: 300, y: 5850, variant: 0 },
+  { kind: 'tree', x: 1050, y: 5850, variant: 1 },
+  { kind: 'tree', x: 1550, y: 5850, variant: 2 },
+  { kind: 'tree', x: 2000, y: 5850, variant: 0 },
+  { kind: 'tree', x: 2700, y: 5850, variant: 1 },
+  { kind: 'tree', x: 3200, y: 5850, variant: 2 },
+  { kind: 'tree', x: 3900, y: 5850, variant: 0 },
+  { kind: 'tree', x: 4300, y: 5850, variant: 1 },
+  { kind: 'tree', x: 1050, y: 3400, variant: 2 },
+  { kind: 'tree', x: 1550, y: 3400, variant: 0 },
+  { kind: 'tree', x: 1050, y: 4300, variant: 1 },
+  { kind: 'tree', x: 1550, y: 4300, variant: 2 },
+  { kind: 'tree', x: 1050, y: 5200, variant: 0 },
+  { kind: 'tree', x: 1550, y: 5200, variant: 1 },
 ];
 
 const lamps: PropDef[] = [
@@ -168,6 +228,40 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 3600, y: 2380 },
   { kind: 'lamp', x: 4100, y: 2380 },
   { kind: 'lamp', x: 3650, y: 2780 },
+  // Far East Gardens lamps: high street, north lane, cross lane, lake banks.
+  { kind: 'lamp', x: 4800, y: 1620 },
+  { kind: 'lamp', x: 5400, y: 1620 },
+  { kind: 'lamp', x: 6600, y: 1620 },
+  { kind: 'lamp', x: 7200, y: 1620 },
+  { kind: 'lamp', x: 7800, y: 1620 },
+  { kind: 'lamp', x: 8400, y: 1620 },
+  { kind: 'lamp', x: 5200, y: 860 },
+  { kind: 'lamp', x: 6800, y: 860 },
+  { kind: 'lamp', x: 8400, y: 860 },
+  { kind: 'lamp', x: 6600, y: 2320 },
+  { kind: 'lamp', x: 8200, y: 2320 },
+  { kind: 'lamp', x: 7300, y: 3520 },
+  { kind: 'lamp', x: 7900, y: 3520 },
+  { kind: 'lamp', x: 7300, y: 4020 },
+  { kind: 'lamp', x: 7900, y: 4020 },
+  { kind: 'lamp', x: 6800, y: 4580 },
+  { kind: 'lamp', x: 8400, y: 4580 },
+  // Deep South Gardens lamps: promenade pairs and the cross lanes.
+  { kind: 'lamp', x: 1160, y: 3400 },
+  { kind: 'lamp', x: 1440, y: 3400 },
+  { kind: 'lamp', x: 1160, y: 4300 },
+  { kind: 'lamp', x: 1440, y: 4300 },
+  { kind: 'lamp', x: 1160, y: 5200 },
+  { kind: 'lamp', x: 1440, y: 5200 },
+  { kind: 'lamp', x: 900, y: 3920 },
+  { kind: 'lamp', x: 2000, y: 3920 },
+  { kind: 'lamp', x: 2900, y: 3920 },
+  { kind: 'lamp', x: 900, y: 4820 },
+  { kind: 'lamp', x: 2000, y: 4820 },
+  { kind: 'lamp', x: 2900, y: 4820 },
+  { kind: 'lamp', x: 900, y: 5480 },
+  { kind: 'lamp', x: 2000, y: 5480 },
+  { kind: 'lamp', x: 2900, y: 5480 },
 ];
 
 const benches: PropDef[] = [
@@ -194,6 +288,25 @@ const benches: PropDef[] = [
   { kind: 'bench', x: 3550, y: 2320, flip: false },
   { kind: 'bench', x: 4150, y: 2320, flip: true },
   { kind: 'bench', x: 3550, y: 2720, flip: false },
+  // Far East Gardens benches: cross lane, high street and the lake banks.
+  { kind: 'bench', x: 6250, y: 2320, flip: false },
+  { kind: 'bench', x: 7450, y: 2320, flip: true },
+  { kind: 'bench', x: 7900, y: 2320, flip: false },
+  { kind: 'bench', x: 8800, y: 2320, flip: true },
+  { kind: 'bench', x: 7000, y: 1620, flip: true },
+  { kind: 'bench', x: 8300, y: 1620, flip: false },
+  { kind: 'bench', x: 7100, y: 3550, flip: false },
+  { kind: 'bench', x: 8200, y: 3550, flip: true },
+  { kind: 'bench', x: 7100, y: 4050, flip: true },
+  { kind: 'bench', x: 8200, y: 4050, flip: false },
+  // Deep South Gardens benches: promenade seats and lane corners.
+  { kind: 'bench', x: 1080, y: 4100, flip: true },
+  { kind: 'bench', x: 1520, y: 4100, flip: false },
+  { kind: 'bench', x: 1080, y: 5000, flip: true },
+  { kind: 'bench', x: 1520, y: 5000, flip: false },
+  { kind: 'bench', x: 900, y: 3920, flip: false },
+  { kind: 'bench', x: 2150, y: 4820, flip: true },
+  { kind: 'bench', x: 2900, y: 3920, flip: false },
 ];
 
 const stalls: PropDef[] = [
@@ -204,6 +317,16 @@ const stalls: PropDef[] = [
   // East Gardens stalls continue the snack lane (variants cycle the schemes).
   { kind: 'stall', x: 3620, y: 1390, variant: 4, label: 'Candy floss' },
   { kind: 'stall', x: 3930, y: 1390, variant: 5, label: 'Toffee apples' },
+  // Far East Gardens stalls keep the high street's snack run going.
+  { kind: 'stall', x: 4850, y: 1390, variant: 4, label: 'Pretzels' },
+  { kind: 'stall', x: 5450, y: 1390, variant: 5, label: 'Balloons' },
+  { kind: 'stall', x: 6400, y: 1390, variant: 6, label: 'Popcorn' },
+  { kind: 'stall', x: 7000, y: 1390, variant: 7, label: 'Lemonade' },
+  { kind: 'stall', x: 7900, y: 1390, variant: 8, label: 'Ice cream' },
+  { kind: 'stall', x: 8500, y: 1390, variant: 9, label: 'Candy floss' },
+  // Deep South Gardens stalls along the first cross lane.
+  { kind: 'stall', x: 1750, y: 3710, variant: 10, label: 'Popcorn' },
+  { kind: 'stall', x: 2900, y: 3710, variant: 11, label: 'Ice cream' },
 ];
 
 const flowers: PropDef[] = [
@@ -232,6 +355,20 @@ const flowers: PropDef[] = [
   { kind: 'flowers', x: 3000, y: 2300, variant: 2 },
   { kind: 'flowers', x: 3800, y: 2600, variant: 0 },
   { kind: 'flowers', x: 4200, y: 2750, variant: 1 },
+  // Far East Gardens beds, including the lake banks.
+  { kind: 'flowers', x: 7250, y: 3540, variant: 0 },
+  { kind: 'flowers', x: 7950, y: 3540, variant: 1 },
+  { kind: 'flowers', x: 7250, y: 4060, variant: 2 },
+  { kind: 'flowers', x: 7950, y: 4060, variant: 0 },
+  { kind: 'flowers', x: 6250, y: 1950, variant: 1 },
+  { kind: 'flowers', x: 8750, y: 1950, variant: 2 },
+  // Deep South Gardens beds between the promenade and the lanes.
+  { kind: 'flowers', x: 1000, y: 4450, variant: 1 },
+  { kind: 'flowers', x: 1600, y: 4450, variant: 2 },
+  { kind: 'flowers', x: 1000, y: 5350, variant: 0 },
+  { kind: 'flowers', x: 1600, y: 5350, variant: 1 },
+  { kind: 'flowers', x: 2700, y: 5150, variant: 2 },
+  { kind: 'flowers', x: 2700, y: 4250, variant: 0 },
 ];
 
 const topiary: PropDef[] = [
@@ -252,6 +389,20 @@ const topiary: PropDef[] = [
   { kind: 'topiary', x: 1520, y: 2580, variant: 0 },
   { kind: 'topiary', x: 3320, y: 2380, variant: 0 },
   { kind: 'topiary', x: 3480, y: 2380, variant: 0 },
+  // Far East Gardens: topiary pairs flanking the spines and the lake path.
+  { kind: 'topiary', x: 5920, y: 1680, variant: 0 },
+  { kind: 'topiary', x: 6180, y: 1680, variant: 0 },
+  { kind: 'topiary', x: 7470, y: 2620, variant: 1 },
+  { kind: 'topiary', x: 7730, y: 2620, variant: 1 },
+  { kind: 'topiary', x: 5920, y: 4850, variant: 0 },
+  { kind: 'topiary', x: 6180, y: 4850, variant: 0 },
+  // Deep South Gardens: formal pairs along the promenade.
+  { kind: 'topiary', x: 1080, y: 3550, variant: 1 },
+  { kind: 'topiary', x: 1520, y: 3550, variant: 1 },
+  { kind: 'topiary', x: 1080, y: 4550, variant: 0 },
+  { kind: 'topiary', x: 1520, y: 4550, variant: 0 },
+  { kind: 'topiary', x: 1080, y: 5750, variant: 1 },
+  { kind: 'topiary', x: 1520, y: 5750, variant: 1 },
 ];
 
 const extras: PropDef[] = [
@@ -281,7 +432,164 @@ const extras: PropDef[] = [
   { kind: 'picnic', x: 900, y: 2580 },
   { kind: 'picnic', x: 1900, y: 2820 },
   { kind: 'picnic', x: 3950, y: 2650 },
+  // Far East Gardens: a gateway arch on the old east edge, a second
+  // bandstand above the cross lane, and picnic lawns by the lake.
+  { kind: 'arch', x: 4720, y: 1560 },
+  { kind: 'bandstand', x: 7600, y: 2250 },
+  { kind: 'signpost', x: 6200, y: 1580 },
+  { kind: 'signpost', x: 7750, y: 2520 },
+  { kind: 'bin', x: 6180, y: 1580 },
+  { kind: 'bin', x: 7520, y: 1580 },
+  { kind: 'bin', x: 8800, y: 1580 },
+  { kind: 'picnic', x: 7000, y: 3650 },
+  { kind: 'picnic', x: 8300, y: 3650 },
+  { kind: 'picnic', x: 7000, y: 3950 },
+  { kind: 'picnic', x: 8300, y: 3950 },
+  // Deep South Gardens: signposts at the lane crossings, bins and lawns.
+  { kind: 'signpost', x: 1470, y: 3850 },
+  { kind: 'signpost', x: 1470, y: 4750 },
+  { kind: 'signpost', x: 3550, y: 3850 },
+  { kind: 'bin', x: 1150, y: 3950 },
+  { kind: 'bin', x: 1450, y: 4850 },
+  { kind: 'bin', x: 4200, y: 4780 },
+  { kind: 'picnic', x: 950, y: 4350 },
+  { kind: 'picnic', x: 1900, y: 5200 },
+  { kind: 'picnic', x: 2900, y: 4350 },
 ];
+
+// ------------------------------------------------- generated planting --
+// The hand-placed lists above mark the landmarks; the sheer acreage of the
+// Far East and Deep South Gardens is planted by this seeded scatter so the
+// new lawns match the old park's density. A candidate must clear every
+// path, the lake, the bandstand and arch footprints, and its neighbours.
+function mulberry32(seed: number): () => number {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+
+/** Signed distance from the nearest path edge: negative means on the path. */
+function pathClearance(x: number, y: number): number {
+  let best = Infinity;
+  for (const path of PATHS) {
+    for (let i = 0; i + 1 < path.points.length; i += 1) {
+      const [x1, y1] = path.points[i];
+      const [x2, y2] = path.points[i + 1];
+      best = Math.min(best, distToSegment(x, y, x1, y1, x2, y2) - path.width / 2);
+    }
+  }
+  return best;
+}
+
+function inNewGround(x: number, y: number): boolean {
+  return (x >= 4650 && x <= 9100 && y >= 620 && y <= 5920) || (x >= 120 && x < 4650 && y >= 3050 && y <= 5920);
+}
+
+function inLake(x: number, y: number, padX: number, padY: number): boolean {
+  const nx = (x - LAKE.x) / (LAKE.rx + padX);
+  const ny = (y - LAKE.y) / (LAKE.ry + padY);
+  return nx * nx + ny * ny < 1;
+}
+
+const BLOCKED_RECTS: [number, number, number, number][] = [
+  // Far East bandstand stage and gateway arch footprints.
+  [7380, 2020, 7820, 2420],
+  [4490, 1460, 4950, 1600],
+];
+
+const scatterSpots: [number, number][] = [
+  ...trees, ...lamps, ...benches, ...stalls, ...flowers, ...topiary, ...extras,
+].map((p) => [p.x, p.y]);
+
+function tooCloseToProps(x: number, y: number, minDist: number): boolean {
+  for (const [px, py] of scatterSpots) {
+    const dx = x - px;
+    const dy = y - py;
+    if (dx * dx + dy * dy < minDist * minDist) return true;
+  }
+  return false;
+}
+
+function scatterBlocked(x: number, y: number): boolean {
+  return BLOCKED_RECTS.some(([x1, y1, x2, y2]) => x > x1 && x < x2 && y > y1 && y < y2);
+}
+
+{
+  const rng = mulberry32(20260215);
+  const regions = [
+    { minX: 4750, maxX: 9050, minY: 680, maxY: 5850, trees: 85, flowers: 22 },
+    { minX: 180, maxX: 4450, minY: 3150, maxY: 5850, trees: 50, flowers: 14 },
+  ];
+  for (const region of regions) {
+    let placedTrees = 0;
+    for (let tries = 0; tries < region.trees * 40 && placedTrees < region.trees; tries += 1) {
+      const x = region.minX + rng() * (region.maxX - region.minX);
+      const y = region.minY + rng() * (region.maxY - region.minY);
+      if (inLake(x, y, 120, 90) || scatterBlocked(x, y)) continue;
+      if (pathClearance(x, y) < 58 || tooCloseToProps(x, y, 150)) continue;
+      const spot: [number, number] = [Math.round(x), Math.round(y)];
+      trees.push({ kind: 'tree', x: spot[0], y: spot[1], variant: Math.floor(rng() * 3) });
+      scatterSpots.push(spot);
+      placedTrees += 1;
+    }
+    let placedFlowers = 0;
+    for (let tries = 0; tries < region.flowers * 40 && placedFlowers < region.flowers; tries += 1) {
+      const x = region.minX + rng() * (region.maxX - region.minX);
+      const y = region.minY + rng() * (region.maxY - region.minY);
+      if (inLake(x, y, 60, 45) || scatterBlocked(x, y)) continue;
+      if (pathClearance(x, y) < 34 || tooCloseToProps(x, y, 110)) continue;
+      const spot: [number, number] = [Math.round(x), Math.round(y)];
+      flowers.push({ kind: 'flowers', x: spot[0], y: spot[1], variant: Math.floor(rng() * 3) });
+      scatterSpots.push(spot);
+      placedFlowers += 1;
+    }
+  }
+  // Lamps line the new paths: sample a point along a random path segment
+  // (weighted by length) and step sideways off the path's edge.
+  interface Seg { x1: number; y1: number; x2: number; y2: number; width: number; len: number }
+  const segs: Seg[] = [];
+  for (const path of PATHS) {
+    for (let i = 0; i + 1 < path.points.length; i += 1) {
+      const [x1, y1] = path.points[i];
+      const [x2, y2] = path.points[i + 1];
+      segs.push({ x1, y1, x2, y2, width: path.width, len: Math.hypot(x2 - x1, y2 - y1) });
+    }
+  }
+  const totalLen = segs.reduce((sum, s) => sum + s.len, 0);
+  let placedLamps = 0;
+  for (let tries = 0; tries < 3000 && placedLamps < 26; tries += 1) {
+    let pick = rng() * totalLen;
+    const seg = segs.find((s) => (pick -= s.len) <= 0) ?? segs[segs.length - 1];
+    const t = rng();
+    const x = seg.x1 + (seg.x2 - seg.x1) * t;
+    const y = seg.y1 + (seg.y2 - seg.y1) * t;
+    const dx = seg.x2 - seg.x1;
+    const dy = seg.y2 - seg.y1;
+    const segLen = Math.max(1, Math.hypot(dx, dy));
+    const side = rng() > 0.5 ? 1 : -1;
+    const off = seg.width / 2 + 30 + rng() * 25;
+    const lx = x + (-dy / segLen) * off * side;
+    const ly = y + (dx / segLen) * off * side;
+    if (!inNewGround(lx, ly) || inLake(lx, ly, 50, 40) || scatterBlocked(lx, ly)) continue;
+    if (tooCloseToProps(lx, ly, 170)) continue;
+    const spot: [number, number] = [Math.round(lx), Math.round(ly)];
+    lamps.push({ kind: 'lamp', x: spot[0], y: spot[1] });
+    scatterSpots.push(spot);
+    placedLamps += 1;
+  }
+}
 
 export const PROPS: PropDef[] = [
   ...trees,
@@ -306,6 +614,7 @@ export const COLLIDERS: Collider[] = [
   { kind: 'circle', x: 2060, y: 1290, r: 118 },
   { kind: 'ellipse', x: POND.x, y: POND.y, rx: POND.rx + 10, ry: POND.ry + 8 },
   { kind: 'ellipse', x: EAST_POND.x, y: EAST_POND.y, rx: EAST_POND.rx + 10, ry: EAST_POND.ry + 8 },
+  { kind: 'ellipse', x: LAKE.x, y: LAKE.y, rx: LAKE.rx + 10, ry: LAKE.ry + 8 },
   // The fishing jetty ends over the water, so its rail keeps you on the bank.
   { kind: 'rect', x: POND.x - 62, y: POND.y + POND.ry + 6, w: 136, h: 10 },
   { kind: 'rect', x: 1118, y: 1905, w: 66, h: 90 },
@@ -319,6 +628,15 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 900, y: 2568, w: 104, h: 46 },
   { kind: 'rect', x: 1900, y: 2808, w: 104, h: 46 },
   { kind: 'rect', x: 3950, y: 2638, w: 104, h: 46 },
+  // Far East lake picnic blankets, the second bandstand and Deep South lawns.
+  { kind: 'rect', x: 7000, y: 3638, w: 104, h: 46 },
+  { kind: 'rect', x: 8300, y: 3638, w: 104, h: 46 },
+  { kind: 'rect', x: 7000, y: 3938, w: 104, h: 46 },
+  { kind: 'rect', x: 8300, y: 3938, w: 104, h: 46 },
+  { kind: 'rect', x: 7600, y: 2220, w: 300, h: 110 },
+  { kind: 'rect', x: 950, y: 4338, w: 104, h: 46 },
+  { kind: 'rect', x: 1900, y: 5188, w: 104, h: 46 },
+  { kind: 'rect', x: 2900, y: 4338, w: 104, h: 46 },
   // South bandstand stage and the south gate's posts.
   { kind: 'rect', x: 2150, y: 2530, w: 300, h: 110 },
   // Milly's pen fence (gate gap in the south side) and Milly herself.
@@ -394,13 +712,25 @@ export const NPC_WAYPOINTS: [number, number][] = [
   [1300, 2300], [1300, 2650], [900, 2500], [1750, 2560],
   [2150, 2680], [700, 2550], [3400, 2200], [3800, 2450],
   [4200, 2600], [3600, 2850], [3000, 2100],
+  // Far East Gardens wander-loop: spines, high street and the lake shores.
+  [6050, 900], [6050, 1470], [6400, 2450], [7600, 2450],
+  [9050, 1470], [9050, 2450], [7600, 3400], [7600, 4200],
+  [6200, 3800], [6050, 4700], [7600, 4700], [9050, 4700], [6200, 5800],
+  // Deep South Gardens loop: promenade, cross lanes and the east spine.
+  [1300, 3400], [1300, 4300], [1300, 5200], [1300, 5800],
+  [900, 3800], [2400, 3800], [3400, 4300], [900, 4700],
+  [2400, 5200], [900, 5600], [2400, 5600], [3400, 5600],
 ];
 
-export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south';
+export type Zone = 'plaza' | 'ferris' | 'carousel' | 'snacks' | 'pond' | 'bandstand' | 'gardens' | 'entrance' | 'east' | 'south' | 'fareast' | 'deepsouth';
 
 export function zoneAt(x: number, y: number): Zone {
   if (Math.hypot(x - POND.x, y - POND.y) < 420) return 'pond';
-  // The grown park: everything past the old east edge or the old south edge.
+  // The doubled park: everything past the old east edge is the Far East,
+  // everything past the old south edge (west of it) is the Deep South.
+  if (x > 4600) return 'fareast';
+  if (y > 3000) return 'deepsouth';
+  // The grown park: everything past the original east or south edges.
   if (x > 2550) return 'east';
   if (y > 2050) return 'south';
   if (y > 1380 && x > 1420) return 'snacks';
@@ -423,4 +753,6 @@ export const ZONE_NAMES: Record<Zone, string> = {
   entrance: 'The Gates',
   east: 'East Gardens',
   south: 'South Gardens',
+  fareast: 'Far East Gardens',
+  deepsouth: 'Deep South Gardens',
 };

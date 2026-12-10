@@ -1,5 +1,5 @@
 import { canvasOf, ellipse, fillAt, mulberry32, rgba, rr, shade, strokeAt, type Ctx } from './art';
-import { EAST_POND, ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
+import { EAST_POND, ENTRANCE, LAKE, PATHS, PLAZA, POND, WORLD } from './world';
 
 const GRASS_TOP = '#b9e8b1';
 const GRASS_BOTTOM = '#8fd3a1';
@@ -50,7 +50,8 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
     const y = 560 + rng() * (WORLD.h - 620);
     const nearWater =
       Math.hypot((x - POND.x) / 1.2, y - POND.y) < 380 ||
-      Math.hypot((x - EAST_POND.x) / 1.2, y - EAST_POND.y) < 380;
+      Math.hypot((x - EAST_POND.x) / 1.2, y - EAST_POND.y) < 380 ||
+      Math.hypot((x - LAKE.x) / 1.2, y - LAKE.y) < 430;
     if (!nearWater && rng() > 0.3) continue;
     ctx.fillStyle = '#fffdf2';
     for (let p = 0; p < 5; p += 1) {
@@ -147,8 +148,9 @@ function paintPaths(ctx: Ctx, rng: () => number): void {
   });
   ctx.restore();
 
-  // Cobbles on the snack lane, all the way east along the high street.
-  for (let x = 1500; x < 4450; x += 26) {
+  // Cobbles on the snack lane, all the way east along the high street
+  // into the Far East Gardens.
+  for (let x = 1500; x < WORLD.w - 150; x += 26) {
     for (let row = 0; row < 3; row += 1) {
       const y = 1406 + row * 44 + (x % 52 === 0 ? 10 : 0);
       ctx.fillStyle = rng() > 0.5 ? 'rgba(196, 165, 118, 0.22)' : 'rgba(255, 255, 255, 0.2)';
@@ -281,6 +283,7 @@ export function paintGround(scale = 1): HTMLCanvasElement {
   paintPaths(ctx, rng);
   paintPond(ctx, rng, POND);
   paintPond(ctx, rng, EAST_POND);
+  paintPond(ctx, rng, LAKE);
   paintJetty(ctx);
 
   // A wash of warm afternoon light from the top-left.
