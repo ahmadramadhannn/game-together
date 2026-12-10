@@ -23,6 +23,8 @@ export interface Look {
   shoes: string;
   shoeColor: number;
   accessory: string;
+  /** Ride chosen in the dressing room ('none' = on foot). See VEHICLES. */
+  vehicle: string;
 }
 
 export interface Visitor {

@@ -141,6 +141,42 @@ export const SHOES = [
   { id: 'hightops', label: 'High tops' },
 ];
 
+export interface VehicleDef {
+  id: string;
+  label: string;
+  icon: string;
+  /** Park speed in px/s while cruising (the doubled park is a long way across). */
+  cruise: number;
+  /** Park speed in px/s while hurrying (hold Shift). */
+  hurry: number;
+  blurb: string;
+}
+
+/**
+ * The rides a visitor can pick in the dressing room. 'none' is walking:
+ * its speeds are the plain walk/run speeds, so the park can always ask
+ * `vehicleSpeed()` without special-casing feet.
+ */
+export const VEHICLES: VehicleDef[] = [
+  { id: 'none', label: 'On foot', icon: '🚶', cruise: 224, hurry: 330, blurb: 'Your own two feet — the classic stroll.' },
+  { id: 'bicycle', label: 'Bicycle', icon: '🚲', cruise: 365, hurry: 465, blurb: 'Pedal power for the long lanes.' },
+  { id: 'scooter', label: 'Kick scooter', icon: '🛴', cruise: 325, hurry: 410, blurb: 'Kick, glide, kick, glide.' },
+  { id: 'wheelchair', label: 'Wheelchair', icon: '♿', cruise: 295, hurry: 365, blurb: 'Big wheels, smooth rolling, zero pedalling.' },
+  { id: 'skateboard', label: 'Skateboard', icon: '🛹', cruise: 335, hurry: 435, blurb: 'Hop on and roll — mind the fountain plaza.' },
+  { id: 'tricycle', label: 'Tricycle', icon: '🚴', cruise: 305, hurry: 380, blurb: 'Three wheels, a basket, and all the time in the world.' },
+  { id: 'moped', label: 'Moped', icon: '🛵', cruise: 515, hurry: 625, blurb: 'For Far East trips and very important detours.' },
+  { id: 'parkcart', label: 'Park cart', icon: '🛺', cruise: 400, hurry: 490, blurb: 'A leisurely four-wheeled bench on wheels.' },
+];
+
+export function vehicleDef(id: string | undefined): VehicleDef {
+  return VEHICLES.find((v) => v.id === id) ?? VEHICLES[0]!;
+}
+
+export function vehicleSpeed(id: string | undefined, hurry: boolean): number {
+  const def = vehicleDef(id);
+  return hurry ? def.hurry : def.cruise;
+}
+
 export const ACCESSORIES = [
   { id: 'none', label: 'None' },
   { id: 'glasses', label: 'Glasses' },
@@ -162,6 +198,7 @@ export const DEFAULT_LOOK: Look = {
   shoes: 'sneakers',
   shoeColor: 0,
   accessory: 'none',
+  vehicle: 'none',
 };
 
 const FIRST_NAMES = [
@@ -193,6 +230,7 @@ export function randomLook(rng: () => number = Math.random): Look {
     shoes: pick(SHOES, rng).id,
     shoeColor: Math.floor(rng() * SHOE_COLORS.length),
     accessory: rng() < 0.55 ? 'none' : pick(ACCESSORIES.slice(1), rng).id,
+    vehicle: rng() < 0.45 ? 'none' : pick(VEHICLES.slice(1), rng).id,
   };
 }
 
@@ -218,6 +256,7 @@ export function normalizeLook(raw: unknown): Look {
     shoes: pickId(input.shoes, SHOES, DEFAULT_LOOK.shoes),
     shoeColor: clampIndex(input.shoeColor, SHOE_COLORS.length, DEFAULT_LOOK.shoeColor),
     accessory: pickId(input.accessory, ACCESSORIES, DEFAULT_LOOK.accessory),
+    vehicle: pickId(input.vehicle, VEHICLES, DEFAULT_LOOK.vehicle),
   };
 }
 
