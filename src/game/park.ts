@@ -183,6 +183,9 @@ export interface ParkHandle {
 
 import { STAFF } from '../shared/staff';
 
+// Touch-first devices (phones/tablets) get lighter rendering settings.
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 /** A little boarding board that marks where a ride game starts. */
 function rideGateTexture(name: string, icon: string): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(240, 96);
@@ -405,8 +408,8 @@ class ParkScene extends Phaser.Scene {
 
   private buildGround(): void {
     if (this.textures.exists('park-ground')) this.textures.remove('park-ground');
-    this.textures.addCanvas('park-ground', paintGround());
-    this.add.image(0, 0, 'park-ground').setOrigin(0, 0).setDepth(-2000);
+    this.textures.addCanvas('park-ground', paintGround(TOUCH ? 0.67 : 1));
+    this.add.image(0, 0, 'park-ground').setOrigin(0, 0).setDisplaySize(WORLD.w, WORLD.h).setDepth(-2000);
   }
 
   private buildProps(): void {
@@ -2107,7 +2110,8 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     parent: 'game-root',
     backgroundColor: '#8fcfa1',
     scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
-    render: { antialias: true, powerPreference: 'high-performance' },
+    // Phones: MSAA is expensive on mobile GPUs and the HUD already draws crisp edges.
+    render: { antialias: !TOUCH, powerPreference: 'high-performance' },
     banner: false,
     scene: [scene, new RoomScene()],
   });

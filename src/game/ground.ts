@@ -270,8 +270,11 @@ function paintJetty(ctx: Ctx): void {
   fillAt(ctx, 'rgba(255,255,255,0.14)', () => rr(ctx, x - 74, y - 7, 148, 3, 1.5));
 }
 
-export function paintGround(): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(WORLD.w, WORLD.h);
+// `scale` paints the whole park smaller (e.g. 0.67 on phones) so the single
+// ground texture stays well under the GPU texture limit and memory budget.
+export function paintGround(scale = 1): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(WORLD.w * scale, WORLD.h * scale);
+  ctx.scale(scale, scale);
   const rng = mulberry32(20260214);
   paintGrass(ctx, rng);
   paintPaths(ctx, rng);
