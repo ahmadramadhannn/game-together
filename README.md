@@ -32,7 +32,31 @@ Open the printed Vite URL (usually <http://localhost:5173>). The park server sta
 
 To play with someone else, open the same URL in another browser or send it to a friend on your network — both visitors appear in the same park. The lobby badge shows how many people are in the park right now.
 
-### Production
+### Production — Cloudflare Workers (live)
+
+The park is deployed at <https://togetherland.ahmadramadannesia.workers.dev>:
+
+```bash
+npm run deploy   # npm run build, then wrangler deploy
+```
+
+`wrangler.toml` wires it up: the Vite build in `dist/` is served as Workers
+static assets, and the Worker (`worker/index.ts`) forwards `/ws` and
+`/api/status` to a single `Park` Durable Object (`worker/park.ts`) that owns
+the shared multiplayer state — the same logic and messages as the Node
+server. Park state is in memory in that one object, so when the last visitor
+leaves the DO can go idle; the next visit simply re-seeds the NPCs and
+re-claims names from visitor passes (the same as restarting the Node server).
+For local Cloudflare-flavoured development use `npm run dev:cf` (Wrangler +
+Miniflare on <http://localhost:8788>).
+
+> **Maintenance mode:** while `MAINTENANCE = "true"` in `wrangler.toml`
+> `[vars]`, the Worker serves the maintenance page (`worker/maintenance.ts`)
+> for every route and the park stays parked. Flip it to `"false"` and
+> redeploy to reopen the gates. Local Vite/Node dev (`npm run dev`) is
+> unaffected.
+
+### Production — Node
 
 ```bash
 npm run build
@@ -50,6 +74,8 @@ npm start
 | `npm run dev:server` | WebSocket park server only |
 | `npm run build` | Type-check and build the production bundle |
 | `npm start` | Serve `dist/` and the park server on port `8787` |
+| `npm run dev:cf` | Run the Worker locally (Wrangler/Miniflare) |
+| `npm run deploy` | Build and deploy to Cloudflare Workers |
 | `npm run preview` | Preview the built frontend with Vite |
 
 ## Controls
@@ -86,6 +112,10 @@ npm start
 ```
 server/
   index.ts          Park server: HTTP status + WebSocket rooms, NPC simulation
+worker/
+  index.ts          Cloudflare Worker: static assets + /ws & /api routing
+  park.ts           The park as a Durable Object (same logic as server/)
+wrangler.toml       Cloudflare deployment: assets + Durable Object bindings
 src/
   data/
     customization.ts  Palettes, hair/hat/outfit catalogues, look validation

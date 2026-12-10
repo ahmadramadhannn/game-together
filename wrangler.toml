@@ -1,0 +1,32 @@
+name = "togetherland"
+main = "worker/index.ts"
+compatibility_date = "2026-05-03"
+
+# `npm run build` (tsc + Vite) runs before dev/deploy so dist/ is fresh.
+[build]
+command = "npm run build"
+
+# The Vite build in dist/ is served as static assets; the Worker runs first
+# for every request so /ws and /api/* reach the Durable Object, and falls
+# through to ASSETS for everything else.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+# One Durable Object instance is the park: all visitors share its memory
+# (guests, NPC wanderers, chat, tally) over WebSockets.
+[durable_objects]
+bindings = [
+  { name = "PARK", class_name = "Park" },
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Park"]
+
+# Maintenance mode: "true" serves the maintenance page for every route
+# (see worker/maintenance.ts) and parks the Durable Object. Flip to "false"
+# and redeploy (`npm run deploy`) to reopen the gates.
+[vars]
+MAINTENANCE = "true"
