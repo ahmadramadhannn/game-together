@@ -7,11 +7,21 @@ import { paintBoothPreview, PREVIEW_H, PREVIEW_W } from './previews';
 
 export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars';
 
+/** What the guide card tells a visitor before they step into a game. */
+export interface BoothGuide {
+  summary: string;
+  looks: string;
+  howToPlay: string[];
+  controls: string[];
+  goal: string;
+}
+
 export interface GameBoothDef {
   id: GameId;
   name: string;
   short: string;
   icon: string;
+  guide: BoothGuide;
   accent: string;
   accentDeep: string;
   /** Base of the kiosk, where it meets the ground. */
@@ -37,6 +47,17 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     id: 'game-flag-dash',
     name: 'Flag Dash',
     short: 'FLAG DASH',
+    guide: {
+      summary: 'A sprint around the South Gardens loop. Touch the flags in order, then cross the chequered finish before the clock runs out.',
+      looks: 'A packed-dirt running lane with a chalked centre line, bunting and a grandstand. Five coloured flags stand on poles, the last one a chequered finish banner, and a glowing ring marks the next flag.',
+      howToPlay: [
+        'Wait for the countdown, then run.',
+        'Touch the flags in order: 1, 2, 3, 4, 5, then the finish.',
+        'Keep an eye on the distance to the next flag on the HUD.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move', '<kbd>Shift</kbd> to sprint', '<kbd>Esc</kbd> to leave the room'],
+      goal: 'Finish within 45 seconds. Finish in 30 seconds or less for a medal and 30 coins; any finish earns 8 coins.',
+    },
     icon: '🚩',
     accent: '#ff7a6f',
     accentDeep: '#d94f4a',
@@ -50,6 +71,17 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     id: 'game-hide-seek',
     name: 'Hide & Seek',
     short: 'HIDE & SEEK',
+    guide: {
+      summary: 'Three friends are hiding somewhere in the garden. Find all of them before the time runs out.',
+      looks: 'A walled garden full of hedges, a stone well, barrel stacks and packing crates. Each friend tucks in behind one of the props, and their giggles give them away.',
+      howToPlay: [
+        'Listen for giggles and follow the warmth hint, from 🥶 Chilly to 🔥 Burning hot.',
+        'Walk right up to a prop to see if someone is hiding behind it.',
+        'Find all three to win; each one you find earns 3 coins.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move', '<kbd>Shift</kbd> to hurry', '<kbd>Esc</kbd> to leave the room'],
+      goal: 'Find all three within 90 seconds for a trophy and 18 bonus coins.',
+    },
     icon: '🙈',
     accent: '#a78bfa',
     accentDeep: '#7c5cd6',
@@ -63,6 +95,17 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     id: 'game-cow',
     name: "Milly's Milk Bar",
     short: 'MILK BAR',
+    guide: {
+      summary: 'Milly the cow is ready to be milked. Fill the bucket to 75% before the 30 seconds run out.',
+      looks: 'Milly stands in her pen beside a wooden bucket. A needle swings back and forth across a squeeze gauge with a gold band in the middle.',
+      howToPlay: [
+        'Walk up beside Milly’s bucket and wait for the squeeze to be ready.',
+        'Press a squeeze when the needle crosses the gold band.',
+        'Land in the middle of the band for a perfect squeeze; land them in a row to build a combo.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move', '<kbd>Space</kbd> or <kbd>E</kbd> to squeeze', '<kbd>Esc</kbd> to leave the room'],
+      goal: 'Fill to 75% within 30 seconds to win a plush cow and 30 coins; a try earns 6 coins.',
+    },
     icon: '🐄',
     accent: '#ffc857',
     accentDeep: '#e09a2d',
@@ -76,6 +119,17 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     id: 'game-splash',
     name: 'Splash Dash',
     short: 'SPLASH DASH',
+    guide: {
+      summary: 'A splash race across the pool. Swim to the five buoys in order, then swim back to the float.',
+      looks: 'A bright blue pool with ringed buoys bobbing on the water and a float to start from. The next buoy is always marked, and finished buoys turn green.',
+      howToPlay: [
+        'Start on the float and swim to the first marked buoy.',
+        'Touch the buoys in order, 1 to 5.',
+        'Swim back to the float once the fifth buoy is done.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to swim', '<kbd>Shift</kbd> to sprint', '<kbd>Esc</kbd> to leave the room'],
+      goal: 'Reach the float after all five buoys within 45 seconds. Finish in 30 seconds or less for a medal and 30 coins.',
+    },
     icon: '💦',
     accent: '#58c7e8',
     accentDeep: '#2f9ec2',
@@ -89,6 +143,17 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     id: 'game-stars',
     name: 'Star Catch',
     short: 'STAR CATCH',
+    guide: {
+      summary: 'Stars fall across the plaza. Catch them before they reach the ground, and catch 12 within 30 seconds.',
+      looks: 'A moonlit plaza beside the fountain. Stars drop from the night sky, each one landing on a glowing ring on the ground, and its shadow grows as it falls.',
+      howToPlay: [
+        'Watch the glowing ring a star is falling towards.',
+        'Stand on or near the ring when the star lands to catch it.',
+        'Catch stars in a row to build a streak.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move', '<kbd>Esc</kbd> to leave the room'],
+      goal: 'Catch 12 stars within 30 seconds to win a kite and 30 coins. Every catch adds coins too.',
+    },
     icon: '⭐',
     accent: '#ffd65e',
     accentDeep: '#d9a91f',

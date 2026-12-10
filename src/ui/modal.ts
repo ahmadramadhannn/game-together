@@ -1,12 +1,15 @@
 export interface ModalAction {
   label: string;
   primary?: boolean;
+  secondary?: boolean;
   onClick?: () => void;
 }
 
 export interface ModalOptions {
   title: string;
   body: string;
+  /** A picture shown above the body text. */
+  visual?: HTMLCanvasElement;
   actions?: ModalAction[];
 }
 
@@ -26,6 +29,10 @@ export function openModal(options: ModalOptions): void {
   lastFocus = document.activeElement as HTMLElement | null;
   title.textContent = options.title;
   body.innerHTML = options.body;
+  if (options.visual) {
+    options.visual.classList.add('modal-visual');
+    body.prepend(options.visual);
+  }
   actions.textContent = '';
 
   (options.actions ?? [{ label: 'Got it', primary: true }]).forEach((action) => {
@@ -33,6 +40,7 @@ export function openModal(options: ModalOptions): void {
     btn.type = 'button';
     btn.textContent = action.label;
     if (action.primary) btn.className = 'primary-btn';
+    if (action.secondary) btn.className = 'secondary';
     btn.addEventListener('click', () => {
       action.onClick?.();
       closeModal();

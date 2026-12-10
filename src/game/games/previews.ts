@@ -2,7 +2,7 @@
 // into a PREVIEW_W x PREVIEW_H box, so a booth shows the game itself instead of
 // describing it in words. A new game only needs one entry in PREVIEWS.
 
-import { ellipse, fillAt, rr, star, strokeAt, type Ctx } from '../art';
+import { canvasOf, ellipse, fillAt, rr, star, strokeAt, type Ctx } from '../art';
 import type { GameId } from './booths';
 
 export const PREVIEW_W = 156;
@@ -204,4 +204,12 @@ function bush(ctx: Ctx, x: number, y: number, r: number): void {
 /** Paints the game's window; the caller clips to the window's rounded frame. */
 export function paintBoothPreview(ctx: Ctx, id: GameId, accent: string): void {
   PREVIEWS[id](ctx, accent);
+}
+
+/** A larger, crisp copy of a booth's window for the guide card. */
+export function boothPreviewCanvas(id: GameId, accent: string, scale = 3): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(PREVIEW_W * scale, PREVIEW_H * scale);
+  ctx.scale(scale, scale);
+  paintBoothPreview(ctx, id, accent);
+  return canvas;
 }
