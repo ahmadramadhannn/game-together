@@ -68,7 +68,7 @@ npm start
 ## How the park works
 
 - The browser paints the whole park and all characters at runtime, then renders them as a depth-sorted 2.5D scene: props sort by their base line, characters by their feet, so you can walk behind trees and in front of benches.
-- The server is authoritative for the park's NPC residents and for visitor movement. It broadcasts batched movement at ~9 Hz, validates names, looks and chat, and applies gentle rate limits.
+- The server is authoritative for the park's NPC residents and for visitor movement. It broadcasts batched movement at ~9 Hz, validates names, looks and chat, binds each visitor pass to the name it first claimed (so a claimed name tag can't be swapped), and applies gentle rate limits.
 - The client sends input-only movement at ~11 Hz, interpolates everyone else, and falls back to a local cast of staff if the socket cannot connect. It also polls `/api/status` for the lobby visitor count.
 - Chat and emotes travel as small JSON messages. Chat is plain text and rendered with `textContent`, never HTML.
 

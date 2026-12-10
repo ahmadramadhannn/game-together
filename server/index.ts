@@ -8,6 +8,7 @@ import {
   EMOTES,
   sanitizeChat,
   sanitizeName,
+  sanitizePass,
   type ActionKind,
   type ClientMessage,
   type Dir,
@@ -218,10 +219,28 @@ function handleEmote(g: Guest, msg: Extract<ClientMessage, { t: 'emote' }>): voi
   broadcast({ t: 'emote', id: g.id, emote: msg.emote });
 }
 
+/**
+ * Names claimed by each visitor pass this session. A pass keeps the name it
+ * first stepped in with — later joins presenting a different name are
+ * quietly heard under the claimed one, so nobody can swap identities
+ * mid-park. (Claims live in memory; the client always sends its locked
+ * name anyway, so a restart simply re-claims the same name.)
+ */
+const claimedNames = new Map<string, string>();
+
 function joinPark(socket: WebSocket, raw: Extract<ClientMessage, { t: 'join' }>): Guest | null {
   const visitor = raw.visitor as Visitor | undefined;
   if (!visitor || typeof visitor !== 'object') return null;
-  const name = sanitizeName(visitor.name);
+  let name = sanitizeName(visitor.name);
+  const pass = sanitizePass(visitor.pass);
+  if (pass) {
+    const claimed = claimedNames.get(pass);
+    if (claimed) {
+      name = claimed;
+    } else {
+      claimedNames.set(pass, name);
+    }
+  }
   const look = normalizeLook(visitor.look);
   const id = 'visitor-' + (++joinSeq) + '-' + randomUUID().slice(0, 6);
   const spot = spawnPoint();

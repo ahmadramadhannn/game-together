@@ -28,6 +28,8 @@ export interface Look {
 export interface Visitor {
   name: string;
   look: Look;
+  /** Visitor-pass token; a claimed pass always arrives under its claimed name. */
+  pass?: string;
 }
 
 export type Dir = 'down' | 'up' | 'left' | 'right';
@@ -107,4 +109,9 @@ export function sanitizeChat(raw: unknown): string {
   const text = typeof raw === 'string' ? raw : '';
   const clean = text.replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return clean.slice(0, 140);
+}
+
+/** A pass token is an opaque id minted when a name tag was claimed. */
+export function sanitizePass(raw: unknown): string {
+  return typeof raw === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(raw) ? raw : '';
 }

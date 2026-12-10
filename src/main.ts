@@ -236,7 +236,7 @@ function finishBoot(): void {
   document.body.classList.add('game-ready');
 }
 
-async function enterPark(payload: { name: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
+async function enterPark(payload: { name: string; pass?: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
   if (booting || handle) return;
   booting = true;
   parkAudio.unlock();
@@ -249,7 +249,7 @@ async function enterPark(payload: { name: string; look: Parameters<typeof create
   await waitForFonts();
 
   try {
-    handle = createPark({ name: payload.name, look: payload.look }, payload.mode, {
+    handle = createPark({ name: payload.name, look: payload.look, pass: payload.pass }, payload.mode, {
       onReady: () => {
         if (!handle) return;
         finishBoot();

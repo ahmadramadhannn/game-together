@@ -20,7 +20,7 @@ import { animatePortrait, paintThumbnail, type PortraitHandle } from '../game/pa
 import { loadProfile, profileNameLocked, saveProfile } from '../data/profile';
 
 export interface CreatorEvents {
-  onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo' }) => void;
+  onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo'; pass?: string }) => void;
 }
 
 type ThumbKind = 'hair' | 'hat' | 'outfit' | 'shoes' | 'accessory';
@@ -289,9 +289,17 @@ export class Creator {
         this.refreshName();
         this.nameLocked = profileNameLocked(claimed);
         this.applyNameLock();
+      } else {
+        // Heal/mint the pass token (older claimed profiles may not have one).
+        saveProfile(this.name, this.look);
       }
       this.nameInput.blur();
-      this.events.onEnter?.({ name: this.name.trim(), look: { ...this.look }, mode });
+      this.events.onEnter?.({
+        name: this.name.trim(),
+        look: { ...this.look },
+        mode,
+        pass: loadProfile()?.passId,
+      });
     };
     online?.addEventListener('click', () => submit('online'));
     solo?.addEventListener('click', () => submit('solo'));
