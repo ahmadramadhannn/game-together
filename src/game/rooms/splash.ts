@@ -55,6 +55,7 @@ export class SplashRoom extends RoomGame {
   readonly title = '💦 Splash Dash';
   readonly width = W;
   readonly height = H;
+  override readonly fitCamera = true;
   override readonly start = { ...START };
 
   private readonly buoys: Phaser.GameObjects.Image[] = [];

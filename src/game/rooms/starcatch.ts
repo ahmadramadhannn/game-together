@@ -55,6 +55,7 @@ export class StarCatchRoom extends RoomGame {
   readonly title = '⭐ Star Catch';
   readonly width = W;
   readonly height = H;
+  override readonly fitCamera = true;
   override readonly start = { x: W / 2, y: 780 };
 
   private readonly stars: Falling[] = [];

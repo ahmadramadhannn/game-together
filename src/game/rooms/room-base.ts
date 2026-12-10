@@ -63,6 +63,10 @@ export abstract class RoomGame {
   abstract readonly height: number;
   /** Where the visitor steps in. */
   readonly start = { x: 200, y: 200 };
+  /** Fit the whole room on screen instead of following the visitor. */
+  readonly fitCamera: boolean = false;
+  /** Fills the letterbox around a fitted room. */
+  readonly bgColor: string = '#241d36';
   protected shell!: RoomShellView;
   /** The visitor is being walked by the room (intro, reward dance). */
   protected locked = false;

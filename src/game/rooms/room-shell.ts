@@ -54,8 +54,8 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
 
   create(): void {
     this.startedAt = this.time.now;
-    this.cameras.main.setBackgroundColor('#241d36');
     this.room = this.buildRoom(this.launch.id);
+    this.cameras.main.setBackgroundColor(this.room.bgColor);
     this.room.attach(this);
     this.room.create();
 
@@ -80,7 +80,13 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.room.width, this.room.height);
-    cam.startFollow(actor, true, 0.14, 0.14);
+    if (this.room.fitCamera) {
+      const zoom = Math.min(cam.width / this.room.width, cam.height / this.room.height, 1.05);
+      cam.setZoom(zoom);
+      cam.centerOn(this.room.width / 2, this.room.height / 2);
+    } else {
+      cam.startFollow(actor, true, 0.14, 0.14);
+    }
     cam.fadeIn(260, 20, 16, 32);
 
     const kb = this.input.keyboard;

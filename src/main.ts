@@ -388,3 +388,8 @@ window.addEventListener('keydown', (event) => {
     document.getElementById('enter-online')?.click();
   }
 });
+
+// TEMP-DEV: ?room=<id> walks straight past the lobby while building rooms.
+if (new URLSearchParams(location.search).has('room')) {
+  window.setTimeout(() => document.getElementById('enter-online')?.click(), 3400);
+}

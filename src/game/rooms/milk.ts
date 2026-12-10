@@ -9,91 +9,103 @@ const W = 1040;
 const H = 780;
 const TIME = 30;
 const TARGET = 75;
-const MILK_SPOT = { x: 596, y: 540 };
-const BUCKET = { x: 680, y: 566 };
-const UDDER = { x: 682, y: 436 };
+const MILK_SPOT = { x: 626, y: 500 };
+const BUCKET = { x: 700, y: 512 };
+const UDDER = { x: 746, y: 390 };
 
 function cowTexture(bliss: boolean): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(340, 240);
-  const base = 234;
-  fillAt(ctx, 'rgba(40, 30, 20, 0.2)', () => ellipse(ctx, 185, base, 126, 12));
-  fillAt(ctx, '#e3d5bf', () => {
-    rr(ctx, 112, 150, 17, 80, 7);
-    rr(ctx, 226, 150, 17, 80, 7);
+  const { canvas, ctx } = canvasOf(380, 272);
+  const base = 264;
+  fillAt(ctx, 'rgba(40, 30, 20, 0.22)', () => ellipse(ctx, 196, base - 2, 122, 12));
+
+  // Tail, swishing behind her.
+  strokeAt(ctx, '#e6d7c0', 8, () => {
+    ctx.moveTo(298, 102);
+    ctx.quadraticCurveTo(332, 132, 326, 176);
   });
-  fillAt(ctx, '#fff8ea', () => {
-    rr(ctx, 96, 152, 18, 78, 7);
-    rr(ctx, 244, 152, 18, 78, 7);
-  });
-  fillAt(ctx, '#7c593d', () => {
-    rr(ctx, 94, 220, 21, 12, 4);
-    rr(ctx, 114, 220, 19, 12, 4);
-    rr(ctx, 228, 220, 19, 12, 4);
-    rr(ctx, 246, 220, 21, 12, 4);
-  });
+  fillAt(ctx, '#8a5a32', () => ellipse(ctx, 325, 186, 9, 14));
+
+  // Legs and hooves.
+  for (const x of [118, 142, 252, 276]) {
+    fillAt(ctx, '#f7ecd9', () => rr(ctx, x - 9, 158, 18, 76, 8));
+    fillAt(ctx, '#8a5a32', () => rr(ctx, x - 10, base - 22, 20, 12, 4));
+  }
+
+  // Body.
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(192, 118, 108, 64, 0, 0, Math.PI * 2);
+  ctx.ellipse(200, 130, 104, 62, 0, 0, Math.PI * 2);
   ctx.clip();
-  fillAt(ctx, '#fff8ea', () => ctx.fillRect(70, 40, 240, 160));
-  fillAt(ctx, '#a96f45', () => {
-    ellipse(ctx, 150, 96, 44, 30, 0.4);
-    ellipse(ctx, 232, 132, 38, 26, -0.3);
-    ellipse(ctx, 196, 72, 30, 20, 0.2);
-    ellipse(ctx, 120, 140, 26, 18, -0.4);
+  fillAt(ctx, '#fff8ea', () => ctx.fillRect(90, 60, 220, 150));
+  fillAt(ctx, '#b0713f', () => {
+    ellipse(ctx, 156, 112, 46, 34, 0.5);
+    ellipse(ctx, 250, 148, 42, 28, -0.35);
+    ellipse(ctx, 214, 80, 30, 20, 0.15);
+    ellipse(ctx, 110, 150, 24, 18, -0.4);
   });
-  fillAt(ctx, 'rgba(169,111,69,0.55)', () => ellipse(ctx, 264, 96, 26, 20, 0.3));
-  fillAt(ctx, 'rgba(255,255,255,0.55)', () => ellipse(ctx, 150, 74, 62, 22, -0.15));
+  fillAt(ctx, 'rgba(255, 255, 255, 0.45)', () => ellipse(ctx, 190, 96, 78, 22, -0.2));
   ctx.restore();
-  strokeAt(ctx, 'rgba(52,38,63,0.16)', 3, () => ellipse(ctx, 192, 118, 108, 64));
-  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 252, 172, 27, 21));
+  strokeAt(ctx, 'rgba(80, 56, 38, 0.22)', 3, () => ellipse(ctx, 200, 130, 104, 62));
+
+  // Udder, tucked low and forward.
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 172, 183, 27, 19));
   fillAt(ctx, '#e88aa0', () => {
-    ellipse(ctx, 238, 190, 7, 10, 0.2);
-    ellipse(ctx, 252, 194, 7, 11, 0);
-    ellipse(ctx, 266, 190, 7, 10, -0.2);
+    ellipse(ctx, 160, 196, 6, 10, 0.25);
+    ellipse(ctx, 174, 200, 6, 11, 0);
+    ellipse(ctx, 188, 195, 6, 10, -0.25);
   });
-  fillAt(ctx, '#fff8ea', () => ellipse(ctx, 98, 108, 34, 40, 0.3));
-  fillAt(ctx, '#f5e8d0', () => {
-    ctx.moveTo(44, 58);
-    ctx.quadraticCurveTo(30, 74, 38, 92);
-    ctx.lineTo(58, 108);
-    ctx.lineTo(66, 84);
-    ctx.closePath();
+
+  // Rose collar with a brass bell.
+  strokeAt(ctx, '#e0574f', 10, () => {
+    ctx.moveTo(126, 104);
+    ctx.quadraticCurveTo(118, 134, 132, 154);
   });
-  fillAt(ctx, '#fdf5e5', () => ellipse(ctx, 62, 96, 40, 32, -0.18));
-  fillAt(ctx, '#fff8ea', () => ellipse(ctx, 56, 84, 34, 24, -0.15));
-  fillAt(ctx, '#f5e8d0', () => ellipse(ctx, 96, 78, 17, 9, -0.5));
-  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 97, 79, 10, 5, -0.5));
-  fillAt(ctx, '#fff8ea', () => ellipse(ctx, 30, 84, 14, 8, 0.5));
-  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 31, 85, 8, 4, 0.5));
-  fillAt(ctx, '#f6b8c6', () => ellipse(ctx, 34, 108, 24, 17, -0.1));
-  fillAt(ctx, '#d97e96', () => {
-    ellipse(ctx, 26, 106, 3.4, 4.6, 0.3);
-    ellipse(ctx, 42, 108, 3.4, 4.6, -0.3);
+  fillAt(ctx, '#ffc93c', () => ellipse(ctx, 120, 160, 10, 11));
+  fillAt(ctx, '#e0aa2e', () => ellipse(ctx, 120, 164, 6, 3));
+
+  // Head, muzzle and ears.
+  fillAt(ctx, '#fff8ea', () => ellipse(ctx, 92, 108, 48, 40));
+  fillAt(ctx, '#b0713f', () => ellipse(ctx, 74, 92, 24, 17, -0.35));
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 52, 136, 32, 23));
+  fillAt(ctx, '#e88aa0', () => {
+    ellipse(ctx, 34, 130, 3.6, 5, 0.3);
+    ellipse(ctx, 58, 132, 3.6, 5, -0.3);
   });
-  strokeAt(ctx, '#b85c74', 2.4, () => {
-    ctx.moveTo(26, 116);
-    ctx.quadraticCurveTo(34, 121, 42, 116);
+  strokeAt(ctx, '#b85c74', 2.6, () => {
+    ctx.moveTo(34, 146);
+    ctx.quadraticCurveTo(47, 152, 60, 146);
   });
-  if (bliss) {
-    strokeAt(ctx, '#34263f', 3.2, () => {
-      ctx.moveTo(48, 86);
-      ctx.quadraticCurveTo(56, 93, 64, 86);
-    });
-  } else {
-    fillAt(ctx, '#34263f', () => ellipse(ctx, 56, 86, 4.4, 5.6));
-    fillAt(ctx, '#ffffff', () => ellipse(ctx, 57.6, 84, 1.5, 1.8));
-  }
-  fillAt(ctx, '#a96f45', () => {
-    ellipse(ctx, 52, 66, 12, 9, -0.4);
-    ellipse(ctx, 64, 62, 10, 8, 0.2);
+  fillAt(ctx, '#fff8ea', () => ellipse(ctx, 52, 112, 34, 26));
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 50, 113, 26, 19));
+  fillAt(ctx, '#e88aa0', () => {
+    ellipse(ctx, 34, 110, 3.4, 4.6, 0.3);
+    ellipse(ctx, 52, 112, 3.4, 4.6, -0.2);
   });
-  strokeAt(ctx, '#e05a4e', 9, () => {
-    ctx.moveTo(84, 118);
-    ctx.quadraticCurveTo(94, 140, 110, 148);
+  fillAt(ctx, '#34263f', () => {
+    if (bliss) {
+      strokeAt(ctx, '#34263f', 3.4, () => {
+        ctx.moveTo(80, 86);
+        ctx.quadraticCurveTo(92, 96, 104, 86);
+      });
+    } else {
+      ellipse(ctx, 92, 88, 5, 6.4);
+    }
   });
-  fillAt(ctx, '#ffc93c', () => ellipse(ctx, 102, 152, 10, 11));
-  fillAt(ctx, '#e0aa2e', () => ellipse(ctx, 102, 156, 6, 3));
+  if (!bliss) fillAt(ctx, '#ffffff', () => ellipse(ctx, 93.6, 86, 1.7, 2));
+  strokeAt(ctx, '#c9a06a', 3, () => {
+    ctx.moveTo(70, 74);
+    ctx.quadraticCurveTo(58, 63, 44, 70);
+  });
+  strokeAt(ctx, '#c9a06a', 3, () => {
+    ctx.moveTo(112, 72);
+    ctx.quadraticCurveTo(124, 62, 136, 72);
+  });
+  fillAt(ctx, '#b0713f', () => {
+    ellipse(ctx, 60, 74, 13, 9, -0.4);
+    ellipse(ctx, 76, 66, 10, 8, 0.2);
+  });
+  fillAt(ctx, '#34263f', () => ellipse(ctx, 84, 100, 4, 5));
+
   return canvas;
 }
 
@@ -134,6 +146,8 @@ export class MilkRoom extends RoomGame {
   readonly title = "🐄 Milly's Milk Bar";
   readonly width = W;
   readonly height = H;
+  override readonly fitCamera = true;
+  override readonly bgColor = '#2b1d14';
   override readonly start = { x: 330, y: 640 };
 
   private cow!: Phaser.GameObjects.Image;
@@ -173,21 +187,28 @@ export class MilkRoom extends RoomGame {
         ctx.fillRect(x, 0, 3, 430);
       }
       // Window with daylight.
-      fillAt(ctx, '#5a3e2c', () => rr(ctx, 120, 90, 190, 150, 12));
-      const win = ctx.createLinearGradient(130, 100, 300, 240);
-      win.addColorStop(0, '#bfe6f5');
-      win.addColorStop(1, '#8fcfae');
-      fillAt(ctx, win, () => rr(ctx, 132, 102, 166, 126, 8));
-      fillAt(ctx, 'rgba(120, 84, 52, 0.85)', () => {
-        ctx.fillRect(210, 102, 8, 126);
-        ctx.fillRect(132, 160, 166, 8);
+      fillAt(ctx, '#5a3e2c', () => rr(ctx, 158, 214, 196, 154, 12));
+      const win = ctx.createLinearGradient(168, 224, 344, 360);
+      win.addColorStop(0, '#cdeaf7');
+      win.addColorStop(1, '#9ed6b4');
+      fillAt(ctx, win, () => rr(ctx, 170, 226, 172, 130, 8));
+      // A peep of meadow outside.
+      fillAt(ctx, '#a9dca8', () => ctx.fillRect(170, 314, 172, 42));
+      fillAt(ctx, '#7ec4e8', () => ctx.fillRect(170, 226, 172, 88));
+      fillAt(ctx, '#fffdf2', () => {
+        ellipse(ctx, 236, 262, 26, 13);
+        ellipse(ctx, 268, 256, 20, 11);
       });
-      fillAt(ctx, 'rgba(255, 246, 200, 0.35)', () => {
+      fillAt(ctx, 'rgba(120, 84, 52, 0.9)', () => {
+        ctx.fillRect(252, 226, 9, 130);
+        ctx.fillRect(170, 286, 172, 9);
+      });
+      fillAt(ctx, 'rgba(255, 246, 200, 0.3)', () => {
         ctx.beginPath();
-        ctx.moveTo(132, 228);
-        ctx.lineTo(298, 228);
-        ctx.lineTo(360, 430);
-        ctx.lineTo(70, 430);
+        ctx.moveTo(170, 368);
+        ctx.lineTo(342, 368);
+        ctx.lineTo(400, 430);
+        ctx.lineTo(120, 430);
         ctx.closePath();
         ctx.fill();
       });
@@ -237,16 +258,111 @@ export class MilkRoom extends RoomGame {
           ctx.lineTo(x + 52, y - 20);
         });
       };
-      hay(140, 560);
-      hay(220, 520);
-      // A painted "MILK" sign.
-      fillAt(ctx, '#fff6e2', () => rr(ctx, 560, 60, 220, 58, 12));
-      strokeAt(ctx, '#8a6748', 4, () => rr(ctx, 560, 60, 220, 58, 12));
+      hay(150, 566);
+      hay(232, 524);
+      // A barn door with daylight under it.
+      fillAt(ctx, '#6b4a37', () => rr(ctx, 34, 236, 108, 194, 8));
+      fillAt(ctx, '#8a5a32', () => rr(ctx, 44, 246, 88, 184, 5));
+      fillAt(ctx, '#b0713f', () => {
+        ctx.fillRect(52, 258, 72, 8);
+        ctx.fillRect(52, 300, 72, 8);
+        ctx.fillRect(52, 342, 72, 8);
+        ctx.fillRect(52, 384, 72, 8);
+      });
+      fillAt(ctx, '#f6e6b8', () => ctx.fillRect(44, 424, 88, 6));
+      strokeAt(ctx, '#c9a06a', 4, () => {
+        ctx.moveTo(122, 250);
+        ctx.lineTo(122, 416);
+      });
+      fillAt(ctx, '#ffc93c', () => ellipse(ctx, 126, 330, 5, 5));
+      // Milk churns by the wall.
+      for (const [cx, cy, sc] of [[906, 424, 1], [952, 432, 0.86]] as const) {
+        fillAt(ctx, 'rgba(40,30,20,0.16)', () => ellipse(ctx, cx, cy + 4, 30 * sc, 7 * sc));
+        fillAt(ctx, '#b9c9d4', () => rr(ctx, cx - 22 * sc, cy - 62 * sc, 44 * sc, 62 * sc, 10 * sc));
+        fillAt(ctx, '#cfdde6', () => rr(ctx, cx - 22 * sc, cy - 62 * sc, 18 * sc, 62 * sc, 8 * sc));
+        fillAt(ctx, '#9fb2bd', () => rr(ctx, cx - 12 * sc, cy - 74 * sc, 24 * sc, 14 * sc, 5 * sc));
+        fillAt(ctx, '#f0d9a0', () => ellipse(ctx, cx, cy - 46 * sc, 17 * sc, 5 * sc));
+        strokeAt(ctx, 'rgba(120, 140, 150, 0.6)', 2.5 * sc, () => {
+          ctx.moveTo(cx - 18 * sc, cy - 34 * sc);
+          ctx.lineTo(cx + 18 * sc, cy - 34 * sc);
+        });
+      }
+      // A snoozing barn cat on the hay.
+      fillAt(ctx, '#6f5744', () => ellipse(ctx, 236, 506, 24, 13));
+      fillAt(ctx, '#7d6350', () => ellipse(ctx, 214, 500, 11, 10));
+      fillAt(ctx, '#6f5744', () => {
+        ctx.moveTo(206, 492);
+        ctx.lineTo(208, 480);
+        ctx.lineTo(216, 488);
+        ctx.closePath();
+        ctx.fill();
+        ctx.moveTo(218, 488);
+        ctx.lineTo(226, 480);
+        ctx.lineTo(226, 492);
+        ctx.closePath();
+        ctx.fill();
+      });
+      strokeAt(ctx, '#5c4739', 3, () => {
+        ctx.moveTo(258, 506);
+        ctx.quadraticCurveTo(272, 498, 276, 510);
+      });
+      ctx.strokeStyle = 'rgba(92, 71, 57, 0.8)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(210, 500);
+      ctx.lineTo(206, 504);
+      ctx.moveTo(222, 498);
+      ctx.lineTo(226, 502);
+      ctx.stroke();
+      // Pitchfork against the wall.
+      strokeAt(ctx, '#8a6748', 5, () => {
+        ctx.moveTo(404, 214);
+        ctx.lineTo(392, 424);
+      });
+      strokeAt(ctx, '#a7b6bd', 4, () => {
+        ctx.moveTo(396, 236);
+        ctx.lineTo(378, 226);
+        ctx.moveTo(396, 236);
+        ctx.lineTo(394, 214);
+        ctx.moveTo(396, 236);
+        ctx.lineTo(412, 224);
+      });
+      // Loose straw piles on the floor.
+      for (const [sx, sy] of [[380, 620], [520, 700], [840, 640], [300, 700]] as const) {
+        for (let i = 0; i < 9; i += 1) {
+          ctx.strokeStyle = i % 2 ? 'rgba(232, 201, 106, 0.85)' : 'rgba(201, 164, 78, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx + i * 4, sy);
+          ctx.lineTo(sx + 10 + i * 4, sy - 5 - (i % 3) * 3);
+          ctx.stroke();
+        }
+      }
+      // Feed trough at the right wall.
+      fillAt(ctx, '#8a6748', () => rr(ctx, 690, 402, 300, 26, 6));
+      fillAt(ctx, '#a97c51', () => rr(ctx, 698, 400, 284, 12, 5));
+      fillAt(ctx, '#d9b874', () => {
+        ellipse(ctx, 760, 400, 26, 6);
+        ellipse(ctx, 900, 400, 24, 5);
+      });
+      // A painted "MILK" sign on the far wall.
+      strokeAt(ctx, '#6b4a37', 2, () => {
+        ctx.moveTo(830, 96);
+        ctx.lineTo(830, 122);
+        ctx.moveTo(1004, 96);
+        ctx.lineTo(1004, 122);
+      });
+      fillAt(ctx, '#fff6e2', () => rr(ctx, 806, 120, 222, 62, 12));
+      strokeAt(ctx, '#8a6748', 4, () => rr(ctx, 806, 120, 222, 62, 12));
+      fillAt(ctx, '#e8b45a', () => ellipse(ctx, 838, 151, 14, 16));
       ctx.fillStyle = '#5a3e2c';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '800 30px "Baloo 2", "Nunito", system-ui, sans-serif';
-      ctx.fillText('MILK BAR', 670, 90);
+      ctx.font = '800 26px "Baloo 2", "Nunito", system-ui, sans-serif';
+      ctx.fillText('MILK BAR', 926, 149);
+      ctx.font = '700 12px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#96715a';
+      ctx.fillText('FRESH · WARM · MOO', 926, 169);
       vignette(ctx, W, H, 0.34);
     });
 
@@ -273,13 +389,13 @@ export class MilkRoom extends RoomGame {
       scene.textures.addCanvas('room-stool', canvas);
     }
 
-    this.cow = scene.add.image(760, 500, 'room-cow').setOrigin(0.5, 1).setDepth(500).setScale(0.95).setFlipX(true);
+    this.cow = scene.add.image(770, 470, 'room-cow').setOrigin(0.5, 1).setDepth(470);
     this.bucket = scene.add.image(BUCKET.x, BUCKET.y, 'room-bucket').setOrigin(0.5, 1).setDepth(BUCKET.y + 6);
-    this.milk = scene.add.image(BUCKET.x, BUCKET.y - 54, 'room-milk-top').setOrigin(0.5, 0.5).setDepth(BUCKET.y + 8).setScale(0.14, 0.4).setAlpha(0.95);
-    this.stool = scene.add.image(MILK_SPOT.x + 46, MILK_SPOT.y + 16, 'room-stool').setOrigin(0.5, 1).setDepth(MILK_SPOT.y + 16);
+    this.milk = scene.add.image(BUCKET.x, BUCKET.y - 58, 'room-milk-top').setOrigin(0.5, 0.5).setDepth(BUCKET.y + 8).setScale(0.14, 0.4).setAlpha(0.95);
+    this.stool = scene.add.image(MILK_SPOT.x - 6, MILK_SPOT.y + 40, 'room-stool').setOrigin(0.5, 1).setDepth(MILK_SPOT.y + 40).setScale(0.9);
     this.stream = scene.add.graphics().setDepth(BUCKET.y + 10);
 
-    scene.tweens.add({ targets: this.cow, y: 502, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: this.cow, y: 472, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     scene.cameras.main.fadeIn(320, 24, 18, 12);
     this.hud();
     this.shell.toast('Walk up beside Milly, then squeeze when the needle crosses the gold band.');
@@ -289,9 +405,9 @@ export class MilkRoom extends RoomGame {
 
   blockers(): RoomBlock[] {
     return [
-      { kind: 'rect', x: 760, y: 430, w: 250, h: 110 },
+      { kind: 'rect', x: 770, y: 425, w: 220, h: 90 },
       { kind: 'rect', x: 180, y: 520, w: 220, h: 90 },
-      { kind: 'rect', x: BUCKET.x, y: BUCKET.y - 18, w: 62, h: 32 },
+      { kind: 'rect', x: BUCKET.x, y: BUCKET.y - 18, w: 54, h: 28 },
     ];
   }
 
