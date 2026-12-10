@@ -17,7 +17,7 @@ import {
   type Palette,
 } from '../data/customization';
 import { animatePortrait, paintThumbnail, type PortraitHandle } from '../game/painter';
-import { loadProfile, saveProfile } from '../data/profile';
+import { loadProfile, profileNameLocked, saveProfile } from '../data/profile';
 
 export interface CreatorEvents {
   onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo' }) => void;
@@ -28,6 +28,8 @@ type ThumbKind = 'hair' | 'hat' | 'outfit' | 'shoes' | 'accessory';
 export class Creator {
   private look: Look;
   private name: string;
+  /** A pass that already entered the park keeps its name tag for good. */
+  private nameLocked = false;
   private portrait: PortraitHandle | null = null;
   private readonly root: HTMLElement;
   private readonly previewName: HTMLElement;
@@ -41,7 +43,8 @@ export class Creator {
     this.events = events;
     const saved = loadProfile();
     this.look = saved?.look ?? { ...DEFAULT_LOOK };
-    this.name = saved?.name ?? '';
+    this.nameLocked = profileNameLocked(saved);
+    this.name = this.nameLocked ? saved!.name : (saved?.name ?? '');
     this.root = document.querySelector('.creator') ?? document.body;
     this.previewName = document.getElementById('preview-name')!;
     this.nameInput = document.getElementById('name-input') as HTMLInputElement;
@@ -63,12 +66,21 @@ export class Creator {
     this.buildThumbs('accessories', ACCESSORIES, 'accessory', 'accessory');
 
     this.nameInput.value = this.name;
+    this.applyNameLock();
     this.nameInput.addEventListener('input', () => {
+      if (this.nameLocked) {
+        this.nameInput.value = this.name;
+        return;
+      }
       this.name = this.nameInput.value;
       this.refreshName();
       this.save();
     });
     this.nameInput.addEventListener('blur', () => {
+      if (this.nameLocked) {
+        this.nameInput.value = this.name;
+        return;
+      }
       this.name = this.nameInput.value.trim();
       this.nameInput.value = this.name;
       this.refreshName();
@@ -94,6 +106,19 @@ export class Creator {
 
   private save(): void {
     saveProfile(this.name, this.look);
+  }
+
+  /** Grey out the name tag for a claimed pass and explain why it is locked. */
+  private applyNameLock(): void {
+    if (!this.nameLocked) return;
+    this.nameInput.readOnly = true;
+    this.nameInput.setAttribute('aria-readonly', 'true');
+    this.nameInput.title = 'Name tag locked to this visitor pass';
+    document.getElementById('name-field')?.classList.add('is-locked');
+    const badge = document.getElementById('name-lock-badge');
+    if (badge) badge.hidden = false;
+    const note = document.getElementById('name-lock-note');
+    if (note) note.hidden = false;
   }
 
   private refreshName(): void {
@@ -250,11 +275,20 @@ export class Creator {
     const online = document.getElementById('enter-online');
     const solo = document.getElementById('enter-solo');
     const submit = (mode: 'online' | 'solo') => {
-      if (!this.name.trim()) {
-        this.name = randomName();
+      if (!this.nameLocked) {
+        if (!this.name.trim()) {
+          this.name = randomName();
+          this.nameInput.value = this.name;
+          this.refreshName();
+        }
+        // Stepping into the park is what claims the name tag: after this,
+        // the pass keeps this name for good.
+        const claimed = saveProfile(this.name.trim(), this.look, { claim: true });
+        this.name = claimed.name;
         this.nameInput.value = this.name;
         this.refreshName();
-        this.save();
+        this.nameLocked = profileNameLocked(claimed);
+        this.applyNameLock();
       }
       this.nameInput.blur();
       this.events.onEnter?.({ name: this.name.trim(), look: { ...this.look }, mode });
@@ -282,6 +316,7 @@ export class Creator {
   }
 
   focusName(): void {
+    if (this.nameLocked) return;
     this.nameInput.focus();
     this.nameInput.select();
   }

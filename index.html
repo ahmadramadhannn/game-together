@@ -110,9 +110,10 @@
                 </div>
                 <button class="mini-btn" id="randomize" type="button" title="Randomize character">🎲 Surprise me</button>
               </div>
-              <label class="name-field">
-                <span>Name tag</span>
+              <label class="name-field" id="name-field">
+                <span>Name tag <em class="name-lock-badge" id="name-lock-badge" hidden>🔒 locked</em></span>
                 <input id="name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="e.g. Juniper" />
+                <small class="name-lock-note" id="name-lock-note" hidden>🔒 Set for this visitor pass — fellow visitors know you by this name, so it stays put. Your look can still change anytime.</small>
               </label>
               <div class="creator-tabs" role="tablist" aria-label="Customize your visitor">
                 <button class="creator-tab is-active" data-tab="face" role="tab" aria-selected="true" type="button">Face</button>

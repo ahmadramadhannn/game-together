@@ -5,6 +5,14 @@ export interface SavedProfile {
   name: string;
   look: Look;
   at: number;
+  /**
+   * When this pass first entered the park under `name`; 0 while `name` is
+   * still a first-visit draft. Once claimed, the name tag is locked to this
+   * pass — other visitors recognize you by it, so it can't be swapped.
+   */
+  claimedAt: number;
+  /** Token presented on join so the server can bind the claimed name. */
+  passId?: string;
 }
 
 const STORAGE_KEY = 'togetherland.profile';
@@ -23,12 +31,24 @@ function readStorage(key: string): string | null {
 
 function fromRaw(raw: unknown): SavedProfile | null {
   if (!raw || typeof raw !== 'object') return null;
-  const data = raw as { name?: unknown; look?: unknown; at?: unknown };
-  return {
-    name: typeof data.name === 'string' ? data.name.slice(0, 16) : '',
-    look: normalizeLook(data.look),
-    at: typeof data.at === 'number' && Number.isFinite(data.at) ? data.at : 0,
-  };
+  const data = raw as { name?: unknown; look?: unknown; at?: unknown; claimedAt?: unknown; passId?: unknown };
+  const name = typeof data.name === 'string' ? data.name.slice(0, 16) : '';
+  const at = typeof data.at === 'number' && Number.isFinite(data.at) ? data.at : 0;
+  // Profiles saved before claiming existed were already walking around the
+  // park under their saved name, so that name counts as claimed. New code
+  // always writes claimedAt explicitly (0 for a first-visit draft), which is
+  // how the two are told apart.
+  const claimedAt =
+    typeof data.claimedAt === 'number' && data.claimedAt > 0
+      ? data.claimedAt
+      : 'claimedAt' in data || !name
+        ? 0
+        : at > 0
+          ? at
+          : 1;
+  const passId =
+    typeof data.passId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(data.passId) ? data.passId : undefined;
+  return { name, look: normalizeLook(data.look), at, claimedAt, passId };
 }
 
 function readLocal(): SavedProfile | null {
@@ -47,7 +67,7 @@ function readLegacy(): SavedProfile | null {
   try {
     const look = normalizeLook(JSON.parse(lookRaw));
     const name = readStorage(LEGACY_NAME) ?? '';
-    return { name: name.slice(0, 16), look, at: 1 };
+    return { name: name.slice(0, 16), look, at: 1, claimedAt: name.trim() ? 1 : 0 };
   } catch {
     return null;
   }
@@ -105,8 +125,39 @@ export function loadProfile(): SavedProfile | null {
   return profile;
 }
 
-export function saveProfile(name: string, look: Look): SavedProfile {
-  const profile: SavedProfile = { name: name.slice(0, 16), look: normalizeLook(look), at: Date.now() };
+function newPassId(): string {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return uuid;
+  return 'pass-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14);
+}
+
+/** True once a pass has entered the park: its name tag no longer changes. */
+export function profileNameLocked(profile: SavedProfile | null): boolean {
+  return Boolean(profile && profile.claimedAt > 0 && profile.name.trim());
+}
+
+export function saveProfile(
+  name: string,
+  look: Look,
+  opts: { claim?: boolean } = {},
+): SavedProfile {
+  const existing = loadProfile();
+  const claimed = profileNameLocked(existing) ? existing! : null;
+  // A claimed name is never overwritten, whatever the caller passes in:
+  // the look may change freely, the name tag may not.
+  const nextName = claimed ? claimed.name : name.slice(0, 16);
+  const claimedAt = claimed
+    ? claimed.claimedAt
+    : opts.claim && nextName.trim()
+      ? Date.now()
+      : 0;
+  const profile: SavedProfile = {
+    name: nextName,
+    look: normalizeLook(look),
+    at: Date.now(),
+    claimedAt,
+    passId: claimed?.passId ?? (claimedAt ? newPassId() : existing?.passId),
+  };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
   } catch {
