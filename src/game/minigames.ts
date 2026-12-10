@@ -3,7 +3,8 @@ import { canvasOf, ellipse, fillAt, rr, rgba, star, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { splashRingTexture } from './actions';
 import { EAST_POND, POND, isWalkable, moveWithCollision } from './world';
-import { ITEM_NAMES, type Dir, type EmoteKind, type ItemKind } from '../shared/protocol';
+import { ITEM_NAMES, type Dir, type EmoteKind, type ItemKind, type Look } from '../shared/protocol';
+import { STAFF } from '../shared/staff';
 import { parkAudio } from './audio';
 import { closeModal, openModal } from '../ui/modal';
 import type { ActionPrompt, GameHudState } from './park';
@@ -254,6 +255,44 @@ const FLAG_DASH_MUD: { x: number; y: number; rx: number; ry: number }[] = [
   { x: 560, y: 2590, rx: 85, ry: 40 },
 ];
 
+// ------------------------------------------------------------ Hide & Seek --
+
+/** Where the seeker starts: a board at the plaza's south-east edge. */
+const SEEK_BOARD = { x: 1650, y: 1280 } as const;
+const SEEK_TIME = 90;
+const SEEK_FOUND_DIST = 74;
+/** Hiding spots tucked behind (or beside) chunky park props, park-wide. */
+const SEEK_SPOTS: { x: number; y: number }[] = [
+  { x: 170, y: 1172 },
+  { x: 1100, y: 1422 },
+  { x: 2290, y: 1328 },
+  { x: 1608, y: 1872 },
+  { x: 3880, y: 932 },
+  { x: 2150, y: 2465 },
+  { x: 900, y: 2202 },
+  { x: 3620, y: 1328 },
+];
+
+interface HiderDef {
+  name: string;
+  look: Look;
+}
+
+interface Hider {
+  actor: Actor;
+  baseX: number;
+  baseY: number;
+  phase: number;
+  found: boolean;
+  giggleAt: number;
+}
+
+/** The children who hide (park-staff looks, smaller names). */
+const HIDER_DEFS: HiderDef[] = ['Pip', 'Nora', 'Theo', 'Ada', 'Juno', 'Remy'].map((name, i) => ({
+  name,
+  look: { ...STAFF[i % STAFF.length].look },
+}));
+
 // ----------------------------------------------------------------- class ---
 
 export class MiniGames {
@@ -281,6 +320,15 @@ export class MiniGames {
   private dashFlagImgs: Phaser.GameObjects.Image[] = [];
   private dashRings: Phaser.GameObjects.Image[] = [];
   private dashFlagKeys: string[] = [];
+  // Hide & Seek state
+  private seek: {
+    stage: 'run' | 'done';
+    mode: 'paid' | 'free';
+    hiders: Hider[];
+    remain: number;
+    doneAt: number;
+  } | null = null;
+  private hiderSeq = 0;
 
   constructor(host: MiniGameHost) {
     this.host = host;
@@ -321,6 +369,7 @@ export class MiniGames {
     for (const m of FLAG_DASH_MUD) {
       this.scene.add.image(m.x, m.y, 'game-mud').setDepth(m.y - 3).setAlpha(0.92);
     }
+    this.addBoard('hide-seek', 'Hide & Seek', '🙈', 'E · 🎟️ OR FREE', SEEK_BOARD.x, SEEK_BOARD.y);
   }
 
   protected ensureRing(): void {
@@ -409,7 +458,7 @@ export class MiniGames {
 
   /** True while a scored mini-game session is running (free swim excluded). */
   isGameActive(): boolean {
-    return this.dash !== null;
+    return this.dash !== null || this.seek !== null;
   }
 
   /** True when the session locks the visitor's legs (milking, countdowns). */
@@ -446,6 +495,16 @@ export class MiniGames {
 
   /** Board prompts for the booths (Flag Dash for now; more join below). */
   protected boardPrompt(x: number, y: number): MiniPrompt | null {
+    if (!this.seek) {
+      const d = Math.hypot(SEEK_BOARD.x - x, SEEK_BOARD.y - y);
+      if (d < 132) {
+        return {
+          d: d - 40,
+          priority: false,
+          prompt: { kind: 'play', label: 'Play Hide & Seek', target: 'game-hide-seek', icon: '🙈' },
+        };
+      }
+    }
     if (!this.dash) {
       const d = Math.hypot(FLAG_DASH_BOARD.x - x, FLAG_DASH_BOARD.y - y);
       if (d < 132) {
@@ -461,6 +520,18 @@ export class MiniGames {
 
   /** Handles an E/tap whose target belongs to a mini-game. True when eaten. */
   handlePlayTarget(target: string): boolean {
+    if (target === 'game-hide-seek' && !this.seek) {
+      this.offerGame({
+        title: 'Hide & Seek',
+        icon: '🙈',
+        body:
+          '<p>Three friends are hiding behind the park\'s chunky props — trees, topiary, stalls, even the bandstand stage.</p>' +
+          '<p>Walk right up to a hiding spot to find whoever\'s tucked behind it. Listen for giggles, and follow the HUD\'s <strong>freezing → burning</strong> hints.</p>',
+        prizeLabel: 'find all three hiders before time runs out for a kite and 10 coins.',
+        onStart: (mode) => this.startSeek(mode),
+      });
+      return true;
+    }
     if (target === 'game-flag-dash' && !this.dash) {
       this.offerGame({
         title: 'Flag Dash',
@@ -492,6 +563,11 @@ export class MiniGames {
 
   /** Esc/✕ on the game panel. True when a session was ended. */
   quitGame(): boolean {
+    if (this.seek) {
+      this.endSeekCleanup();
+      this.host.toast('Hide & Seek ended — hiders coming out!');
+      return true;
+    }
     if (this.dash) {
       this.endDashCleanup();
       this.host.toast('Flag Dash ended — the flags are having a lie-down.');
@@ -694,6 +770,160 @@ export class MiniGames {
     this.publishDash();
   }
 
+  // ------------------------------------------------------------ Hide & Seek --
+
+  private startSeek(mode: 'paid' | 'free'): void {
+    const spots = shuffle(SEEK_SPOTS).slice(0, 3);
+    const defs = shuffle(HIDER_DEFS).slice(0, 3);
+    const hiders: Hider[] = spots.map((spot, i) => {
+      const def = defs[i];
+      const actor: Actor = {
+        id: 'hider-' + ++this.hiderSeq,
+        name: def.name,
+        look: def.look,
+        npc: true,
+        self: false,
+        x: spot.x,
+        y: spot.y,
+        dir: 'down',
+        moving: false,
+        speed: 0,
+        waitUntil: 0,
+        view: null as unknown as CharacterView,
+      };
+      actor.view = new CharacterView(this.scene, actor);
+      actor.view.setTagVisible(false);
+      return { actor, baseX: spot.x, baseY: spot.y, phase: Math.random() * Math.PI * 2, found: false, giggleAt: 0 };
+    });
+    this.seek = { stage: 'run', mode, hiders, remain: SEEK_TIME, doneAt: 0 };
+    this.publishSeek();
+    this.host.toast('Three friends are hiding somewhere in the park… ready or not, seek! 🙈');
+    parkAudio.sfx('beep');
+    this.host.refreshPrompt();
+  }
+
+  private endSeekCleanup(): void {
+    if (this.seek) {
+      for (const h of this.seek.hiders) h.actor.view.destroy();
+    }
+    this.seek = null;
+    this.host.setGame(null);
+    this.host.refreshPrompt();
+  }
+
+  private seekHint(dist: number): string {
+    if (dist < 160) return '🔥 Burning hot — really close!';
+    if (dist < 350) return '🌞 Warmer…';
+    if (dist < 700) return '🌤️ A little chilly…';
+    if (dist < 1300) return '🥶 Freezing…';
+    return '🧊 Ice cold — very far away!';
+  }
+
+  private publishSeek(): void {
+    const s = this.seek;
+    if (!s || s.stage !== 'run') return;
+    const p = this.host.selfPos();
+    const open = s.hiders.filter((h) => !h.found);
+    const nearestD = open.length ? Math.min(...open.map((h) => Math.hypot(h.baseX - p.x, h.baseY - p.y))) : 0;
+    const foundN = s.hiders.length - open.length;
+    this.host.setGame({
+      title: '🙈 Hide & Seek',
+      big: Math.ceil(s.remain) + 's',
+      sub: 'Found ' + foundN + '/3 · ' + this.seekHint(nearestD),
+      pct: foundN / 3,
+      canStop: false,
+    });
+  }
+
+  /** Pops a hider out from behind their prop, tag and all. */
+  private revealHider(h: Hider, foundBySeeker: boolean): void {
+    h.found = true;
+    h.actor.view.setTagVisible(true);
+    h.actor.view.emote('heart');
+    h.actor.view.say(foundBySeeker ? 'You found me!' : 'Here I am!');
+    this.scene.tweens.add({
+      targets: h.actor,
+      x: h.baseX,
+      y: h.baseY + 58,
+      duration: 850,
+      ease: 'Quad.out',
+    });
+  }
+
+  private finishSeek(won: boolean): void {
+    const s = this.seek;
+    if (!s || s.stage === 'done') return;
+    s.stage = 'done';
+    s.doneAt = this.scene.time.now;
+    const foundN = s.hiders.filter((h) => h.found).length;
+    for (const h of s.hiders) if (!h.found) this.revealHider(h, false);
+    let big: string;
+    let result: string;
+    if (won && s.mode === 'paid') {
+      this.host.awardWin('kite', 10);
+      this.host.emoteSelf('jump');
+      big = '🪁 Found them all!';
+      result = 'All three hiders found! You won a kite and 10 coins!';
+    } else if (won) {
+      parkAudio.sfx('win');
+      big = '🪁 Found them all!';
+      result = 'All three hiders found! (Free game — no prize, just glory.)';
+    } else {
+      parkAudio.sfx('oops');
+      big = '⏰ Time\'s up!';
+      result = 'You found ' + foundN + ' of 3 hiders. They have giggled their way out.';
+    }
+    this.host.setGame({ title: '🙈 Hide & Seek', big, sub: result, pct: 1, canStop: false });
+    this.host.toast(result);
+  }
+
+  private updateSeek(dt: number, time: number): void {
+    const s = this.seek;
+    if (!s) return;
+    const p = this.host.selfPos();
+    if (s.stage === 'done') {
+      for (const h of s.hiders) {
+        h.actor.view.setFocus(p.x, p.y);
+        h.actor.view.update(time, dt * 1000);
+      }
+      if (time - s.doneAt > 3200) this.endSeekCleanup();
+      return;
+    }
+    s.remain -= dt;
+    if (s.remain <= 0) {
+      this.finishSeek(false);
+      return;
+    }
+    let allFound = true;
+    for (const h of s.hiders) {
+      // Peek side to side from behind the prop.
+      if (!h.found) {
+        h.actor.x = h.baseX + Math.sin(time * 0.0011 + h.phase) * 11;
+        h.actor.y = h.baseY + Math.sin(time * 0.0017 + h.phase) * 3;
+      }
+      h.actor.view.setFocus(p.x, p.y);
+      h.actor.view.update(time, dt * 1000);
+      if (h.found) continue;
+      allFound = false;
+      const dist = Math.hypot(h.baseX - p.x, h.baseY - p.y);
+      if (dist < SEEK_FOUND_DIST) {
+        this.revealHider(h, true);
+        this.sparkleBurst(h.baseX, h.baseY - 70, 9);
+        parkAudio.sfx('coin');
+        this.host.emoteSelf('jump');
+        const foundN = s.hiders.filter((x) => x.found).length;
+        this.host.toast('Found ' + h.actor.name + '! 🎉 (' + foundN + '/3)');
+        if (foundN >= 3) this.finishSeek(true);
+      } else if (dist < 330 && time > h.giggleAt) {
+        h.giggleAt = time + 3800 + Math.random() * 2600;
+        h.actor.view.say('hehe…');
+        parkAudio.sfx('pluck');
+      }
+    }
+    void allFound;
+    this.publishSeek();
+  }
+
   // -------------------------------------------------------------- swimming ---
 
   /** Steps off the bank into a pond: sunken pose, tint, splash, broadcast. */
@@ -775,6 +1005,7 @@ export class MiniGames {
   update(dt: number, time: number): void {
     this.updateSwim(dt, time);
     this.updateDash(dt, time);
+    this.updateSeek(dt, time);
     this.updateGuide(time);
   }
 

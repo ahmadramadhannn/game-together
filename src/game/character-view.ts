@@ -175,6 +175,7 @@ export class CharacterView {
   private focusX = 0;
   private focusY = 0;
   private wasSwimming = false;
+  private tagHidden = false;
 
   constructor(scene: Phaser.Scene, actor: Actor) {
     this.scene = scene;
@@ -287,6 +288,12 @@ export class CharacterView {
     });
   }
 
+  /** Hides the name tag (hide-and-seek hiders reveal it when found). */
+  setTagVisible(visible: boolean): void {
+    this.tagHidden = !visible;
+    this.tag.setVisible(visible);
+  }
+
   setFocus(x: number, y: number): void {
     this.focusX = x;
     this.focusY = y;
@@ -341,7 +348,8 @@ export class CharacterView {
     else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
     this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY);
-    if (!a.self && a.npc) {
+    if (this.tagHidden) this.tag.setAlpha(0);
+    else if (!a.self && a.npc) {
       const away = Math.hypot(a.x - this.focusX, a.y - this.focusY);
       const alpha = away < 210 ? 1 : away > 360 ? 0 : 1 - (away - 210) / 150;
       this.tag.setAlpha(alpha);
