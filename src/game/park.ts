@@ -392,6 +392,7 @@ class ParkScene extends Phaser.Scene {
     });
     this.selfMounted = this.visitor.look.vehicle !== 'none';
     this.self.mounted = this.selfMounted;
+    this.hooks.onVehicle?.(this.vehicleState());
 
     this.setupCamera();
     this.setupInput();
@@ -2085,6 +2086,8 @@ class ParkScene extends Phaser.Scene {
   // --------------------------------------------------- mount / dismount --
 
   vehicleState(): ParkVehicleState {
+    // The scene may not have spawned the visitor yet when this is asked.
+    if (!this.self) return { vehicle: this.visitor.look.vehicle, mounted: true };
     return { vehicle: this.self.look.vehicle, mounted: this.selfMounted };
   }
 
