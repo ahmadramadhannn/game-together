@@ -9,7 +9,7 @@
  *
  * State is intentionally in memory only, exactly like the Node server:
  * when the last visitor leaves the tick loops stop and the DO may be
- * evicted, so the next visit re-seeds the eight NPCs from `STAFF` and
+ * evicted, so the next visit re-seeds the ten NPCs from `STAFF` and
  * re-claims visitor names from the passes clients present. A restart of
  * the Node server behaves the same way.
  */

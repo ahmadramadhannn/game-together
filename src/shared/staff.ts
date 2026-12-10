@@ -49,4 +49,14 @@ export const STAFF: StaffMember[] = [
     spot: [1740, 900],
     look: { ...DEFAULT_LOOK, skin: 0, hairStyle: 'short', hairColor: 10, hat: 'headphones', hatColor: 8, outfit: 'vest', outfitColor: 6, shoes: 'slippers', shoeColor: 4, accessory: 'shades' },
   },
+  {
+    name: 'Sasa',
+    spot: [7400, 3520],
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'ponytail', hairColor: 3, hat: 'sunhat', hatColor: 1, outfit: 'dress', outfitColor: 5, shoes: 'sandals', shoeColor: 3, accessory: 'scarf' },
+  },
+  {
+    name: 'Dimas',
+    spot: [1520, 4950],
+    look: { ...DEFAULT_LOOK, skin: 5, hairStyle: 'short', hairColor: 0, hat: 'cap', hatColor: 6, outfit: 'hoodie', outfitColor: 2, shoes: 'sneakers', shoeColor: 1, accessory: 'backpack' },
+  },
 ];

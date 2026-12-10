@@ -30,12 +30,39 @@ const BENCHES: { x: number; y: number; flip: boolean }[] = [
   { x: 1660, y: 1560, flip: false },
   { x: 1860, y: 1560, flip: true },
   { x: 2230, y: 1560, flip: false },
+  // Far East Gardens benches: cross lane, high street and the lake banks.
+  { x: 6250, y: 2320, flip: false },
+  { x: 7450, y: 2320, flip: true },
+  { x: 7900, y: 2320, flip: false },
+  { x: 8800, y: 2320, flip: true },
+  { x: 7000, y: 1620, flip: true },
+  { x: 8300, y: 1620, flip: false },
+  { x: 7100, y: 3550, flip: false },
+  { x: 8200, y: 3550, flip: true },
+  { x: 7100, y: 4050, flip: true },
+  { x: 8200, y: 4050, flip: false },
+  // Deep South Gardens benches: promenade seats and lane corners.
+  { x: 1080, y: 4100, flip: true },
+  { x: 1520, y: 4100, flip: false },
+  { x: 1080, y: 5000, flip: true },
+  { x: 1520, y: 5000, flip: false },
+  { x: 900, y: 3920, flip: false },
+  { x: 2150, y: 4820, flip: true },
+  { x: 2900, y: 3920, flip: false },
 ];
 
 const PICNICS: { x: number; y: number; flip: boolean }[] = [
   { x: 880, y: 1330, flip: false },
   { x: 2160, y: 1710, flip: false },
   { x: 960, y: 1660, flip: false },
+  // Far East lake banks and Deep South lawns.
+  { x: 7000, y: 3650, flip: false },
+  { x: 8300, y: 3650, flip: false },
+  { x: 7000, y: 3950, flip: false },
+  { x: 8300, y: 3950, flip: false },
+  { x: 950, y: 4350, flip: false },
+  { x: 1900, y: 5200, flip: false },
+  { x: 2900, y: 4350, flip: false },
 ];
 
 export const BENCH_SPOTS: Spot[] = BENCHES.map((b, i) => ({

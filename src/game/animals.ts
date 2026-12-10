@@ -266,6 +266,8 @@ const CATS: (RoamerDef & { stripes?: boolean })[] = [
   { home: [950, 2520], radius: 300, speed: 42, coat: '#453f4f' },
   { home: [1900, 2320], radius: 240, speed: 38, coat: '#c97b4a', stripes: true },
   { home: [1580, 900], radius: 300, speed: 44, coat: '#93aebf' },
+  { home: [7000, 4700], radius: 300, speed: 42, coat: '#8a6f4d', stripes: true },
+  { home: [1300, 4700], radius: 320, speed: 40, coat: '#d9c9a8' },
 ];
 
 const DOGS: (RoamerDef & { ear: string; spots?: boolean })[] = [
@@ -274,6 +276,8 @@ const DOGS: (RoamerDef & { ear: string; spots?: boolean })[] = [
   { home: [4050, 1850], radius: 360, speed: 88, coat: '#6b4a35', ear: '#3f2d20' },
   { home: [1250, 2780], radius: 340, speed: 80, coat: '#dedbd4', ear: '#8f8f8f' },
   { home: [760, 880], radius: 300, speed: 84, coat: '#a56a42', ear: '#6e4526' },
+  { home: [7600, 1700], radius: 340, speed: 80, coat: '#c9a06a', ear: '#7c5233', spots: true },
+  { home: [1300, 5400], radius: 340, speed: 78, coat: '#9b8b7a', ear: '#5f5245' },
 ];
 
 const BIRD_LOOPS: { c: [number, number]; r: number; speed: number; body: string; belly: string }[] = [
@@ -283,6 +287,9 @@ const BIRD_LOOPS: { c: [number, number]; r: number; speed: number; body: string;
   { c: [1300, 2500], r: 560, speed: 0.1, body: '#7fb069', belly: '#eef7dc' },
   { c: [2000, 900], r: 400, speed: 0.13, body: '#9b8bd4', belly: '#e9e4ff' },
   { c: [3900, 2400], r: 460, speed: 0.11, body: '#6db3e8', belly: '#ffe3c2' },
+  { c: [7600, 1200], r: 480, speed: 0.12, body: '#e88bb1', belly: '#ffe3ef' },
+  { c: [7600, 3800], r: 540, speed: 0.1, body: '#58b7c9', belly: '#dcf6ff' },
+  { c: [1300, 4500], r: 560, speed: 0.11, body: '#f2c14e', belly: '#fff3cf' },
 ];
 
 const BUTTERFLY_COLORS = ['#ff9b8b', '#a9d6ff', '#ffd166', '#e3c6ff', '#ffb3d9'];
@@ -292,7 +299,10 @@ const SQUIRREL_GROVES: ((t: PropDef) => boolean)[] = [
   (t) => t.x < 520, // west grove
   (t) => t.y > 1700 && t.y < 2000 && t.x < 2600, // the old south-gate trees
   (t) => t.x > 2600 && t.y < 1600, // East Gardens grove
-  (t) => t.y > 2100, // South Gardens trees
+  (t) => t.y > 2100 && t.y <= 3000, // South Gardens trees
+  (t) => t.x > 4600 && t.y < 3000, // Far East Gardens trees
+  (t) => t.x > 4600 && t.y >= 3000, // Far East lake grove
+  (t) => t.y > 3000 && t.x <= 4600, // Deep South Gardens trees
 ];
 
 interface Roamer {

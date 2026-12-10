@@ -138,6 +138,19 @@ export const HARVEST_SPOTS: HarvestSpot[] = [
   { id: 'blueberry-0', x: 1890, y: 1230, lean: 0, shape: 'bush', kind: 'blueberry' },
   { id: 'flower-0', x: 1120, y: 1500, lean: 0, shape: 'patch', kind: 'flower' },
   { id: 'flower-1', x: 2050, y: 1680, lean: 0, shape: 'patch', kind: 'flower' },
+  // The doubled park's orchards and patches: Far East Gardens groves,
+  // the lake banks, and Deep South meadows.
+  { id: 'apple-3', x: 5250, y: 980, lean: -1, shape: 'tree', kind: 'apple' },
+  { id: 'orange-1', x: 7000, y: 1000, lean: 1, shape: 'tree', kind: 'orange' },
+  { id: 'cherry-1', x: 8450, y: 1050, lean: 1, shape: 'tree', kind: 'cherry' },
+  { id: 'lemon-1', x: 6650, y: 3250, lean: -1, shape: 'tree', kind: 'lemon' },
+  { id: 'seasonal-1', x: 4950, y: 3350, lean: 1, shape: 'tree', kind: 'seasonal' },
+  { id: 'peach-1', x: 700, y: 4200, lean: -1, shape: 'tree', kind: 'peach' },
+  { id: 'pear-1', x: 2050, y: 4300, lean: 1, shape: 'tree', kind: 'pear' },
+  { id: 'strawberry-1', x: 7520, y: 4500, lean: 0, shape: 'bush', kind: 'strawberry' },
+  { id: 'blueberry-1', x: 2980, y: 5220, lean: 0, shape: 'bush', kind: 'blueberry' },
+  { id: 'flower-2', x: 7350, y: 2050, lean: 0, shape: 'patch', kind: 'flower' },
+  { id: 'flower-3', x: 1720, y: 5120, lean: 0, shape: 'patch', kind: 'flower' },
 ];
 
 /** Reach point + radius for standing next to a spot (trees lean over paths). */
