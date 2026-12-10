@@ -1,0 +1,257 @@
+import Phaser from 'phaser';
+import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from '../art';
+import type { GameHudState } from '../park';
+import type { GameId } from '../games/booths';
+import { RoomGame, type RoomBlock } from './room-base';
+import { addBackdrop, stoneTile, treeBlob, vignette } from './paint';
+
+const W = 1440;
+const H = 920;
+const POOL = { x0: 120, y0: 130, x1: 1320, y1: 810 };
+const TIME = 45;
+const WIN_TIME = 30;
+const START = { x: 720, y: 720 };
+const BUOYS = [
+  { x: 1040, y: 640 },
+  { x: 1120, y: 360 },
+  { x: 720, y: 250 },
+  { x: 320, y: 360 },
+  { x: 400, y: 640 },
+];
+
+function buoyTexture(done: boolean): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(110, 96);
+  const ring = done ? '#3fbf8f' : '#ff6b6b';
+  fillAt(ctx, 'rgba(30, 80, 100, 0.22)', () => ellipse(ctx, 55, 82, 40, 9));
+  for (let i = 0; i < 12; i += 1) {
+    const a0 = (i / 12) * Math.PI * 2;
+    const a1 = ((i + 1) / 12) * Math.PI * 2;
+    strokeAt(ctx, i % 2 === 0 ? ring : '#fff8e8', 15, () => {
+      ctx.beginPath();
+      ctx.arc(55, 46, 32, a0, a1);
+      ctx.stroke();
+    });
+  }
+  strokeAt(ctx, 'rgba(30, 80, 100, 0.35)', 2.5, () => ellipse(ctx, 55, 46, 40, 40));
+  fillAt(ctx, 'rgba(255,255,255,0.3)', () => ellipse(ctx, 55, 47, 21, 21));
+  if (done) {
+    fillAt(ctx, '#fff8e8', () => {
+      ctx.beginPath();
+      ctx.moveTo(45, 48);
+      ctx.lineTo(53, 56);
+      ctx.lineTo(68, 38);
+      ctx.lineTo(73, 43);
+      ctx.lineTo(53, 65);
+      ctx.lineTo(40, 53);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+  return canvas;
+}
+
+export class SplashRoom extends RoomGame {
+  readonly id: GameId = 'game-splash';
+  readonly title = '💦 Splash Dash';
+  readonly width = W;
+  readonly height = H;
+  override readonly start = { ...START };
+
+  private readonly buoys: Phaser.GameObjects.Image[] = [];
+  private target?: Phaser.GameObjects.Image;
+  private startFloat?: Phaser.GameObjects.Image;
+  private stage: 'countdown' | 'run' | 'done' = 'countdown';
+  private countdownEnds = 0;
+  private startedAt = 0;
+  private next = 0;
+  private remain = TIME;
+  private success = false;
+  private coins = 0;
+  private lastHud = -1;
+
+  create(): void {
+    const scene = this.shell.gameScene;
+    addBackdrop(scene, 'splash', W, H, (ctx) => {
+      stoneTile(ctx, W, H, 84, '#f0dfc2');
+      // Pool shell and water.
+      fillAt(ctx, '#c8b48f', () => rr(ctx, POOL.x0 - 24, POOL.y0 - 24, POOL.x1 - POOL.x0 + 48, POOL.y1 - POOL.y0 + 48, 58));
+      const water = ctx.createLinearGradient(0, POOL.y0, 0, POOL.y1);
+      water.addColorStop(0, '#7fd4ef');
+      water.addColorStop(1, '#3aa9d6');
+      fillAt(ctx, water, () => rr(ctx, POOL.x0, POOL.y0, POOL.x1 - POOL.x0, POOL.y1 - POOL.y0, 48));
+      // Caustics.
+      for (let i = 0; i < 46; i += 1) {
+        const x = POOL.x0 + 40 + ((i * 173) % (POOL.x1 - POOL.x0 - 80));
+        const y = POOL.y0 + 30 + ((i * 97) % (POOL.y1 - POOL.y0 - 60));
+        strokeAt(ctx, 'rgba(255, 255, 255, 0.22)', 3, () => {
+          ctx.beginPath();
+          ctx.arc(x, y, 14 + (i % 5) * 6, 0.4, 2.5);
+          ctx.stroke();
+        });
+      }
+      // Lane ropes.
+      for (const y of [330, 620]) {
+        for (let x = POOL.x0 + 30; x < POOL.x1 - 20; x += 34) {
+          fillAt(ctx, (x / 34) % 2 < 1 ? '#ff8f8a' : '#fff6e6', () => ellipse(ctx, x, y, 12, 9));
+        }
+        strokeAt(ctx, 'rgba(255,255,255,0.6)', 2, () => {
+          ctx.moveTo(POOL.x0 + 20, y);
+          ctx.lineTo(POOL.x1 - 20, y);
+        });
+      }
+      // Pool edge highlight.
+      strokeAt(ctx, 'rgba(255,255,255,0.75)', 5, () => rr(ctx, POOL.x0, POOL.y0, POOL.x1 - POOL.x0, POOL.y1 - POOL.y0, 48));
+      treeBlob(ctx, 60, 70, 42, 3);
+      treeBlob(ctx, 1380, 70, 44, 8);
+      treeBlob(ctx, 60, 880, 40, 5);
+      treeBlob(ctx, 1380, 880, 44, 6);
+      vignette(ctx, W, H, 0.28);
+    });
+
+    if (!scene.textures.exists('splash-buoy')) scene.textures.addCanvas('splash-buoy', buoyTexture(false));
+    if (!scene.textures.exists('splash-buoy-done')) scene.textures.addCanvas('splash-buoy-done', buoyTexture(true));
+    if (!scene.textures.exists('splash-float')) {
+      const { canvas, ctx } = canvasOf(190, 120);
+      fillAt(ctx, '#ffd166', () => rr(ctx, 12, 20, 166, 70, 34));
+      fillAt(ctx, '#fff6e6', () => rr(ctx, 12, 20, 166, 24, 16));
+      strokeAt(ctx, 'rgba(80, 60, 30, 0.3)', 3, () => rr(ctx, 12, 20, 166, 70, 34));
+      fillAt(ctx, '#3aa9d6', () => ellipse(ctx, 95, 60, 40, 14));
+      ctx.fillStyle = '#8a5a32';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 20px "Baloo 2", "Nunito", system-ui, sans-serif';
+      ctx.fillText('START', 95, 92);
+      scene.textures.addCanvas('splash-float', canvas);
+    }
+    if (!scene.textures.exists('splash-ring')) {
+      const { canvas, ctx } = canvasOf(130, 78);
+      fillAt(ctx, 'rgba(255, 214, 94, 0.22)', () => ellipse(ctx, 65, 40, 54, 22));
+      strokeAt(ctx, '#ffd166', 5, () => ellipse(ctx, 65, 40, 44, 17));
+      scene.textures.addCanvas('splash-ring', canvas);
+    }
+
+    this.startFloat = scene.add.image(START.x, START.y + 6, 'splash-float').setOrigin(0.5, 0.5).setDepth(START.y - 4).setAlpha(0.95);
+    for (const [i, b] of BUOYS.entries()) {
+      const img = scene.add.image(b.x, b.y, 'splash-buoy').setOrigin(0.5, 0.5).setDepth(b.y);
+      this.buoys.push(img);
+      scene.tweens.add({ targets: img, y: b.y - 6, duration: 900 + i * 80, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.target = scene.add.image(BUOYS[0].x, BUOYS[0].y, 'splash-ring').setOrigin(0.5).setDepth(BUOYS[0].y - 2);
+    scene.tweens.add({ targets: this.target, scaleX: 1.15, scaleY: 1.15, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+    // Poolside deck chairs and a lifeguard post, painted as simple props.
+    const chair = scene.add.graphics().setDepth(120);
+    chair.fillStyle(0xff8f8a, 1);
+    chair.fillRoundedRect(560, 64, 120, 36, 12);
+    chair.fillStyle(0xffb4a2, 1);
+    chair.fillRoundedRect(570, 60, 100, 14, 8);
+    const post = scene.add.graphics().setDepth(820);
+    post.fillStyle(0xffffff, 1);
+    post.fillRect(1260, 700, 10, 90);
+    post.fillStyle(0xff6b6b, 1);
+    post.fillRect(1240, 676, 50, 26);
+
+    this.countdownEnds = scene.time.now + 2200;
+    scene.cameras.main.fadeIn(300, 12, 30, 40);
+    this.hud();
+  }
+
+  blockers(): RoomBlock[] {
+    return [
+      { kind: 'rect', x: POOL.x0 - 30, y: H / 2, w: 60, h: H },
+      { kind: 'rect', x: POOL.x1 + 30, y: H / 2, w: 60, h: H },
+      { kind: 'rect', x: W / 2, y: POOL.y0 - 30, w: W, h: 60 },
+      { kind: 'rect', x: W / 2, y: POOL.y1 + 30, w: W, h: 60 },
+    ];
+  }
+
+  override swimming(): boolean {
+    return true;
+  }
+
+  update(_dt: number, time: number): void {
+    if (this.stage === 'countdown') {
+      if (time >= this.countdownEnds) {
+        this.stage = 'run';
+        this.startedAt = time;
+        this.remain = TIME;
+        this.shell.player.view.hop();
+        this.shell.toast('Swim! Touch the five buoys in order, then come back to the float.');
+      }
+      if (time - this.lastHud > 90) {
+        this.lastHud = time;
+        this.hud();
+      }
+      return;
+    }
+    if (this.stage !== 'run') return;
+    this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
+    const p = this.shell.player;
+    const target = this.next < BUOYS.length ? BUOYS[this.next] : START;
+    if (Math.hypot(p.x - target.x, p.y - target.y) < 66) {
+      if (this.next >= BUOYS.length) {
+        this.finishRun(time);
+        return;
+      }
+      this.buoys[this.next].setTexture('splash-buoy-done');
+      this.next += 1;
+      const nt = this.next < BUOYS.length ? BUOYS[this.next] : START;
+      this.target?.setPosition(nt.x, nt.y).setDepth(nt.y - 2);
+      this.shell.player.view.hop();
+      this.shell.toast(this.next >= BUOYS.length ? 'All five! Back to the float!' : `Buoy ${this.next}/5!`);
+    }
+    if (this.remain <= 0) {
+      this.finishRun(time);
+      return;
+    }
+    if (time - this.lastHud > 110) {
+      this.lastHud = time;
+      this.hud();
+    }
+  }
+
+  private finishRun(time: number): void {
+    this.stage = 'done';
+    const used = (time - this.startedAt) / 1000;
+    this.success = this.remain > 0 && used <= WIN_TIME;
+    this.coins = this.success ? 30 : 8;
+    this.target?.setVisible(false);
+    this.startFloat?.setVisible(true);
+    this.shell.player.view.emote(this.success ? 'jump' : 'laugh');
+    this.shell.finish(
+      {
+        coins: this.coins,
+        prize: this.success ? 'duck' : undefined,
+        message: this.success
+          ? `💦 Splash Dash in ${used.toFixed(1)}s — a rubber duck and 30 coins!`
+          : `💦 Finished in ${used.toFixed(1)}s — ${this.remain <= 0 ? 'the buoys got away. ' : ''}8 coins for the swim.`,
+      },
+      this.success ? 'ASHORE!' : this.remain <= 0 ? 'TIME!' : 'FINISHED',
+      this.success ? `${used.toFixed(1)}s · medal swim!` : `${used.toFixed(1)}s · medal time is ${WIN_TIME}s`,
+    );
+  }
+
+  hud(): void {
+    this.shell.hud(this.hudState());
+  }
+
+  hudState(): GameHudState {
+    if (this.stage === 'countdown') {
+      return { title: this.title, big: 'READY', sub: 'Swim the five buoys in order, then return to the float.', pct: 0, canStop: false };
+    }
+    if (this.stage === 'done') {
+      return { title: this.title, big: this.success ? 'ASHORE!' : 'TIME!', sub: 'Back to the park…', pct: 1, canStop: false };
+    }
+    return {
+      title: this.title,
+      big: this.remain.toFixed(1) + 's',
+      sub: `${this.next}/5 buoys · ${this.next >= BUOYS.length ? 'return to the float' : 'next buoy is ringed'} · Shift to sprint`,
+      pct: this.next / (BUOYS.length + 1),
+      canStop: false,
+    };
+  }
+
+  override speed(): number {
+    return 236;
+  }
+}

@@ -8,6 +8,9 @@ import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import { MiniGames, type MiniGameHost } from './minigames';
+import { GAME_BOOTHS, type GameId } from './games/booths';
+import { RoomScene } from './rooms/room-shell';
+import type { RoomResult } from './rooms/room-base';
 import {
   BALLOON_SPOT,
   CAST_SPOT,
@@ -349,22 +352,21 @@ class ParkScene extends Phaser.Scene {
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
     const spawnY = SPAWN.y + (Math.random() * 30 - 15);
-    // TEMP-TEST warp: ?warp=x,y spawns there (removed before shipping).
-    const warp = new URLSearchParams(location.search).get('warp')?.split(',').map(Number);
-    const useWarp = warp && warp.length === 2 && warp.every(Number.isFinite) && isWalkable(warp[0], warp[1]);
     this.self = this.addActor({
       id: 'self',
       name: this.visitor.name,
       look: this.visitor.look,
       npc: false,
       self: true,
-      x: useWarp ? warp[0] : isWalkable(spawnX, spawnY) ? spawnX : SPAWN.x,
-      y: useWarp ? warp[1] : isWalkable(spawnX, spawnY) ? spawnY : SPAWN.y,
+      x: isWalkable(spawnX, spawnY) ? spawnX : SPAWN.x,
+      y: isWalkable(spawnX, spawnY) ? spawnY : SPAWN.y,
       dir: 'up',
     });
 
     this.setupCamera();
     this.setupInput();
+    // TEMP-DEV debug handle (removed before shipping).
+    (window as unknown as { __park?: unknown }).__park = this;
 
     if (this.mode === 'solo') {
       this.netStatus = 'idle';
@@ -851,7 +853,7 @@ class ParkScene extends Phaser.Scene {
       this.self.moving = false;
       return;
     }
-    if (this.games?.handleMovement(dt)) return;
+    if (this.games?.handleMovement()) return;
 
     if (len > 0.08 && this.seat) this.toggleSeat({ x: vx, y: vy });
     // Safety net: never try to walk from inside a collider (a seat sits
@@ -1476,66 +1478,67 @@ class ParkScene extends Phaser.Scene {
     const scene = this;
     return {
       scene,
-      selfPos: () => ({ x: scene.self?.x ?? SPAWN.x, y: scene.self?.y ?? SPAWN.y }),
-      setSelfPos: (x, y) => {
-        if (!scene.self) return;
-        scene.self.x = x;
-        scene.self.y = y;
-        scene.self.netTarget = { x, y };
-      },
-      selfDir: () => scene.self?.dir ?? 'down',
-      setSelfDir: (dir) => {
-        if (!scene.self) return;
-        scene.self.dir = dir;
-        scene.self.view.setDir(dir);
-      },
-      selfMoving: () => Boolean(scene.self?.moving),
-      setSelfMoving: (moving) => {
-        if (scene.self) scene.self.moving = moving;
-      },
-      setSelfSeated: (seated, facing) => {
-        if (scene.self) scene.setSeated(scene.self, seated, facing);
-      },
-      setSelfSwimming: (swimming) => {
-        if (scene.self) scene.self.swimming = swimming;
-      },
-      hopSelf: () => scene.self?.view.hop(),
-      walkSelfTo: (x, y, ms, onDone) => scene.walkSelfTo({ x, y }, ms, onDone),
-      emoteSelf: (kind) => scene.playerEmote(kind),
-      saySelf: (text) => scene.self?.view.say(text),
       toast: (text) => scene.hooks.onToast(text),
       setGame: (state) => scene.hooks.onGame(state),
-      trySpendTicket: () => {
-        const next = spendTicket(scene.wallet, 1);
-        if (!next) {
-          scene.hooks.onToast('No tickets left — the ticket booth by the gates trades coins for them.');
-          parkAudio.sfx('oops');
-          return false;
-        }
-        scene.setWallet(next);
-        return true;
-      },
-      awardWin: (kind, coins) => {
-        const item: Item = { id: 'item-' + ++scene.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant: 'prize' };
-        scene.myItems.push(item);
-        scene.setWallet(recordWin(scene.wallet));
-        scene.earnCoins(coins);
-        scene.bumpTally('play', 1);
-        parkAudio.sfx('win');
-      },
-      awardCoins: (coins) => scene.earnCoins(coins),
-      bumpPlayTally: () => scene.bumpTally('play', 1),
-      broadcastPlay: (target) => scene.net?.sendAction('play', target),
-      broadcastStand: (target) => scene.net?.sendAction('stand', target),
-      broadcastSwim: (active, pondId) => {
-        if (active) scene.net?.sendAction('swim', pondId);
-      },
-      scatterDucks: (x, y) => scene.scatterDucks(x, y),
-      walkableNear: (x, y, prefX, prefY) => scene.nearestWalkable(x, y, prefX, prefY),
+      enterRoom: (id) => scene.enterRoom(id),
+      quitRoom: () => scene.quitRoom(),
       refreshPrompt: () => scene.refreshPrompt(),
-      input: () => ({ ...scene.frameInput }),
     };
   }
+
+  /** Opens one of the games in its own room and pauses the park behind it. */
+  private enterRoom(id: GameId): void {
+    if (this.roomScene || this.rideGame) return;
+    const def = GAME_BOOTHS[id];
+    this.returnSpot = { x: def.standX, y: def.standY };
+    this.hooks.onPrompt(null);
+    this.hooks.onGame(null);
+    if (this.self) {
+      this.self.moving = false;
+      this.self.swimming = false;
+    }
+    const room = this.scene.get('game-room') as RoomScene;
+    this.roomScene = room;
+    this.scene.launch('game-room', {
+      id,
+      name: this.visitor.name,
+      look: this.visitor.look,
+      hud: (state: GameHudState | null) => this.hooks.onGame(state),
+      done: (result: RoomResult) => this.endRoom(result),
+      toast: (text: string) => this.hooks.onToast(text),
+    });
+    this.scene.pause();
+  }
+
+  private quitRoom(): void {
+    this.roomScene?.quit();
+  }
+
+  private endRoom(result: RoomResult): void {
+    this.roomScene = undefined;
+    this.scene.resume();
+    this.hooks.onGame(null);
+    if (this.returnSpot && this.self) {
+      this.self.x = this.returnSpot.x;
+      this.self.y = this.returnSpot.y;
+      this.self.netTarget = { x: this.returnSpot.x, y: this.returnSpot.y };
+    }
+    if (result.prize) {
+      const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind: result.prize, variant: 'prize' };
+      this.myItems.push(item);
+      this.setWallet(recordWin(this.wallet));
+      this.earnCoins(result.coins);
+      parkAudio.sfx('win');
+    } else if (result.coins > 0) {
+      this.earnCoins(result.coins);
+    }
+    this.bumpTally('play', 1);
+    this.hooks.onToast(result.message);
+    this.refreshPrompt();
+  }
+
+  private roomScene?: RoomScene;
+  private returnSpot: { x: number; y: number } | null = null;
 
   /** The west pond's ducks paddle away from a splashing swimmer. */
   private scatterDucks(x: number, y: number): void {
@@ -2020,6 +2023,7 @@ class ParkScene extends Phaser.Scene {
   setStick(x: number, y: number): void {
     this.stickX = Math.max(-1, Math.min(1, x));
     this.stickY = Math.max(-1, Math.min(1, y));
+    this.roomScene?.setStick(this.stickX, this.stickY);
   }
 
   setChatting(open: boolean): void {
@@ -2102,7 +2106,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
     render: { antialias: true, powerPreference: 'high-performance' },
     banner: false,
-    scene,
+    scene: [scene, new RoomScene()],
   });
 
   return {

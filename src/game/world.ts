@@ -5,6 +5,8 @@
 // park has since grown east into the East Gardens and south beyond the old
 // gates into the South Gardens.
 
+import { GAME_BOOTHS } from './games/booths';
+
 export const WORLD = { w: 4600, h: 3000 } as const;
 
 export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
@@ -14,7 +16,6 @@ export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
 export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
 /** Milly the cow's pen in the South Gardens east meadow (fenced, gated south). */
-export const COW_PEN = { x: 2780, y: 2480, w: 320, h: 200, cowX: 2780, cowY: 2558 } as const;
 
 export interface PathDef {
   points: [number, number][];
@@ -31,7 +32,7 @@ export const PATHS: PathDef[] = [
   // Snack lane continues east as the East Gardens' high street.
   { points: [[1470, 1470], [2380, 1470], [3400, 1470], [4450, 1470]], width: 170, style: 'stone' },
   { points: [[1590, 1230], [1700, 1370], [1750, 1470]], width: 130, style: 'lane' },
-  { points: [[1010, 1420], [780, 1480], [590, 1390]], width: 130, style: 'lane' },
+  { points: [[1010, 1420], [780, 1480], [590, 1390], [620, 1378]], width: 130, style: 'lane' },
   // The north lane runs the full width of the enlarged park.
   { points: [[900, 750], [1700, 750], [2800, 750], [4450, 750]], width: 140, style: 'lane' },
   { points: [[2060, 1250], [2060, 1480]], width: 120, style: 'lane' },
@@ -46,6 +47,8 @@ export const PATHS: PathDef[] = [
   { points: [[650, 2720], [1300, 2700], [2100, 2720]], width: 130, style: 'lane' },
   { points: [[650, 2400], [650, 2720]], width: 120, style: 'lane' },
   { points: [[1950, 2400], [2700, 2200], [3400, 1900]], width: 130, style: 'lane' },
+  // A spur from the diagonal ride down to Milly's gate and the milk-bar kiosk.
+  { points: [[2700, 2200], [2580, 2390], [2555, 2580], [2570, 2700]], width: 100, style: 'lane' },
   // South-east lawn lanes continue the East Gardens' spine southward.
   { points: [[3400, 1900], [3400, 2450], [3400, 2850]], width: 130, style: 'lane' },
   { points: [[3400, 2450], [4250, 2450]], width: 120, style: 'lane' },
@@ -132,7 +135,7 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 1160, y: 1560 },
   { kind: 'lamp', x: 1450, y: 1560 },
   { kind: 'lamp', x: 1020, y: 1180 },
-  { kind: 'lamp', x: 1580, y: 1180 },
+  { kind: 'lamp', x: 1740, y: 1240 },
   { kind: 'lamp', x: 1080, y: 860 },
   { kind: 'lamp', x: 1520, y: 860 },
   { kind: 'lamp', x: 780, y: 1180 },
@@ -156,7 +159,7 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 1160, y: 2620 },
   { kind: 'lamp', x: 1450, y: 2620 },
   { kind: 'lamp', x: 800, y: 2320 },
-  { kind: 'lamp', x: 1800, y: 2320 },
+  { kind: 'lamp', x: 2020, y: 2470 },
   { kind: 'lamp', x: 800, y: 2640 },
   { kind: 'lamp', x: 1850, y: 2640 },
   { kind: 'lamp', x: 3320, y: 2200 },
@@ -203,7 +206,7 @@ const stalls: PropDef[] = [
 
 const flowers: PropDef[] = [
   { kind: 'flowers', x: 980, y: 1110, variant: 0 },
-  { kind: 'flowers', x: 1620, y: 1110, variant: 1 },
+  { kind: 'flowers', x: 1800, y: 1120, variant: 1 },
   { kind: 'flowers', x: 1160, y: 690, variant: 2 },
   { kind: 'flowers', x: 1450, y: 690, variant: 0 },
   { kind: 'flowers', x: 880, y: 1350, variant: 1 },
@@ -317,14 +320,10 @@ export const COLLIDERS: Collider[] = [
   // South bandstand stage and the south gate's posts.
   { kind: 'rect', x: 2150, y: 2530, w: 300, h: 110 },
   // Milly's pen fence (gate gap in the south side) and Milly herself.
-  { kind: 'rect', x: COW_PEN.x, y: COW_PEN.y - COW_PEN.h / 2, w: COW_PEN.w + 16, h: 14 },
-  { kind: 'rect', x: COW_PEN.x - COW_PEN.w / 2, y: COW_PEN.y, w: 14, h: COW_PEN.h },
-  { kind: 'rect', x: COW_PEN.x + COW_PEN.w / 2, y: COW_PEN.y, w: 14, h: COW_PEN.h },
-  { kind: 'rect', x: COW_PEN.x - 92, y: COW_PEN.y + COW_PEN.h / 2, w: 152, h: 14 },
-  { kind: 'rect', x: COW_PEN.x + 92, y: COW_PEN.y + COW_PEN.h / 2, w: 152, h: 14 },
-  { kind: 'ellipse', x: COW_PEN.cowX, y: COW_PEN.cowY - 98, rx: 102, ry: 64 },
   { kind: 'rect', x: 1130, y: 2920, w: 60, h: 50 },
   { kind: 'rect', x: 1470, y: 2920, w: 60, h: 50 },
+  // Solid fairground counters. The patch in front of each booth stays clear.
+  ...Object.values(GAME_BOOTHS).map((b) => ({ kind: 'rect', x: b.x, y: b.y - 70, w: 216, h: 100 }) as WalkRect),
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
   ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
   ...benches.map((b) => ({ kind: 'rect', x: b.x, y: b.y - 8, w: 86, h: 34 }) as WalkRect),
