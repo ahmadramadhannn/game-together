@@ -408,6 +408,42 @@ export function gatePostTexture(): HTMLCanvasElement {
   return canvas;
 }
 
+/** A floating swim ring buoy: red/white segments (green once collected). */
+export function ringBuoyTexture(done: boolean): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(100, 100);
+  const main = done ? '#3fbf8f' : '#ff6b6b';
+  for (let i = 0; i < 12; i += 1) {
+    const a0 = (i / 12) * Math.PI * 2;
+    const a1 = ((i + 1) / 12) * Math.PI * 2;
+    strokeAt(ctx, i % 2 === 0 ? main : '#fff6e6', 15, () => {
+      ctx.beginPath();
+      ctx.arc(50, 50, 33, a0, a1);
+      ctx.stroke();
+    });
+  }
+  strokeAt(ctx, 'rgba(52,38,63,0.18)', 2.5, () => ellipse(ctx, 50, 50, 40, 40));
+  strokeAt(ctx, 'rgba(255,255,255,0.65)', 3.5, () => {
+    ctx.beginPath();
+    ctx.arc(50, 50, 38, -2.4, -1.5);
+    ctx.stroke();
+  });
+  if (done) {
+    ctx.fillStyle = '#fff6e6';
+    ctx.strokeStyle = '#2f8f6a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(50, 50, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    strokeAt(ctx, '#2f8f6a', 5, () => {
+      ctx.moveTo(42, 50);
+      ctx.lineTo(48, 57);
+      ctx.lineTo(59, 43);
+    });
+  }
+  return canvas;
+}
+
 // --------------------------------------------------------------- helpers ---
 
 function shuffle<T>(items: T[]): T[] {
@@ -498,6 +534,26 @@ const UDDER_POS = { x: 2860, y: 2510 } as const;
 const MILK_TIME = 30;
 const MILK_WIN_FILL = 75;
 
+// ------------------------------------------------------------- Splash Dash --
+
+/** Jetty-side board on the west pond's south bank. */
+const SPLASH_BOARD = { x: 620, y: 1760 } as const;
+/** Angle of the jetty from the pond centre (the swim-in point). */
+const SPLASH_ENTRY_ANGLE = 1.44;
+const SPLASH_BUOYS: { angle: number; r: number }[] = [
+  { angle: 0.72, r: 0.78 },
+  { angle: 0.02, r: 0.5 },
+  { angle: -0.85, r: 0.78 },
+  { angle: -1.95, r: 0.5 },
+  { angle: 2.65, r: 0.78 },
+];
+const SPLASH_TARGETS: { x: number; y: number }[] = [
+  ...SPLASH_BUOYS.map((b) => pondPoint(PONDS[0], b.angle, b.r)),
+  pondPoint(PONDS[0], SPLASH_ENTRY_ANGLE, 0.72),
+];
+const SPLASH_TIME_LIMIT = 35;
+const SPLASH_WIN_TIME = 20;
+
 // ----------------------------------------------------------------- class ---
 
 export class MiniGames {
@@ -556,6 +612,15 @@ export class MiniGames {
   private milkSurface?: Phaser.GameObjects.Image;
   private streamGfx?: Phaser.GameObjects.Graphics;
   private cowBlissUntil = 0;
+  // Splash Dash state + buoys
+  private splash: {
+    stage: 'run' | 'done';
+    mode: 'paid' | 'free';
+    step: number;
+    elapsed: number;
+    doneAt: number;
+  } | null = null;
+  private buoyImgs: Phaser.GameObjects.Image[] = [];
 
   constructor(host: MiniGameHost) {
     this.host = host;
@@ -599,6 +664,13 @@ export class MiniGames {
     this.addBoard('hide-seek', 'Hide & Seek', '🙈', 'E · 🎟️ OR FREE', SEEK_BOARD.x, SEEK_BOARD.y);
     this.buildCowPen();
     this.addBoard('cow', "Milly's Milk Bar", '🐄', 'E · 🎟️ OR FREE', COW_BOARD.x, COW_BOARD.y);
+    // Splash Dash buoys (hidden until a race starts).
+    if (!this.scene.textures.exists('buoy')) this.scene.textures.addCanvas('buoy', ringBuoyTexture(false));
+    if (!this.scene.textures.exists('buoy-done')) this.scene.textures.addCanvas('buoy-done', ringBuoyTexture(true));
+    this.buoyImgs = SPLASH_TARGETS.map((t) =>
+      this.scene.add.image(t.x, t.y, 'buoy').setDepth(t.y).setVisible(false),
+    );
+    this.addBoard('splash', 'Splash Dash', '🏊', 'E · 🎟️ OR FREE', SPLASH_BOARD.x, SPLASH_BOARD.y);
   }
 
   protected ensureRing(): void {
@@ -687,7 +759,7 @@ export class MiniGames {
 
   /** True while a scored mini-game session is running (free swim excluded). */
   isGameActive(): boolean {
-    return this.dash !== null || this.seek !== null || this.milk !== null;
+    return this.dash !== null || this.seek !== null || this.milk !== null || this.splash !== null;
   }
 
   /** True when the session locks the visitor's legs (milking, countdowns). */
@@ -744,6 +816,16 @@ export class MiniGames {
         };
       }
     }
+    if (!this.splash && !this.swimPond) {
+      const d = Math.hypot(SPLASH_BOARD.x - x, SPLASH_BOARD.y - y);
+      if (d < 132) {
+        return {
+          d: d - 40,
+          priority: false,
+          prompt: { kind: 'play', label: 'Splash Dash race', target: 'game-splash', icon: '🏊' },
+        };
+      }
+    }
     if (!this.dash) {
       const d = Math.hypot(FLAG_DASH_BOARD.x - x, FLAG_DASH_BOARD.y - y);
       if (d < 132) {
@@ -795,7 +877,20 @@ export class MiniGames {
       });
       return true;
     }
+    if (target === 'game-splash' && !this.splash) {
+      this.offerGame({
+        title: 'Splash Dash',
+        icon: '🏊',
+        body:
+          '<p>Leap into the west pond and swim the buoy circuit: chase the rings in order and splash home to the jetty buoy.</p>' +
+          '<p>Hold <kbd>Shift</kbd> to swim faster. After the race you can just keep paddling — press the swim prompt to climb out.</p>',
+        prizeLabel: 'finish in <strong>' + SPLASH_WIN_TIME + 's</strong> or less for a duck prize and coins (faster finishes earn more).',
+        onStart: (mode) => this.startSplash(mode),
+      });
+      return true;
+    }
     if (this.swimPond && target === this.swimPond.id) {
+      if (this.splash) this.endSplashCleanup();
       this.exitSwim();
       return true;
     }
@@ -823,6 +918,11 @@ export class MiniGames {
     if (this.seek) {
       this.endSeekCleanup();
       this.host.toast('Hide & Seek ended — hiders coming out!');
+      return true;
+    }
+    if (this.splash) {
+      this.endSplashCleanup();
+      this.host.toast('Splash Dash ended — paddle away! 🏊');
       return true;
     }
     if (this.dash) {
@@ -1444,10 +1544,10 @@ export class MiniGames {
   // -------------------------------------------------------------- swimming ---
 
   /** Steps off the bank into a pond: sunken pose, tint, splash, broadcast. */
-  protected enterSwim(pond: PondDef): void {
+  protected enterSwim(pond: PondDef, entry?: { angle: number; r: number }): void {
     const p = this.host.selfPos();
-    const a = pondAngle(pond, p.x, p.y);
-    const spot = pondPoint(pond, a, 0.72);
+    const a = entry?.angle ?? pondAngle(pond, p.x, p.y);
+    const spot = pondPoint(pond, a, entry?.r ?? 0.72);
     this.swimPond = pond;
     this.host.setSelfPos(spot.x, spot.y);
     this.host.setSelfDir(Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) < 0 ? 'left' : 'right') : Math.sin(a) < 0 ? 'up' : 'down');
@@ -1517,6 +1617,126 @@ export class MiniGames {
     return true;
   }
 
+  // ------------------------------------------------------------- Splash Dash --
+
+  private startSplash(mode: 'paid' | 'free'): void {
+    this.enterSwim(PONDS[0], { angle: SPLASH_ENTRY_ANGLE, r: 0.72 });
+    this.splash = { stage: 'run', mode, step: 0, elapsed: 0, doneAt: 0 };
+    this.buoyImgs.forEach((img) => img.setTexture('buoy').setVisible(true));
+    this.guideTarget = SPLASH_TARGETS[0];
+    this.publishSplash();
+    this.host.refreshPrompt();
+  }
+
+  private endSplashCleanup(): void {
+    this.splash = null;
+    this.buoyImgs.forEach((img) => img.setVisible(false));
+    this.guideTarget = null;
+    this.host.setGame(null);
+    this.host.refreshPrompt();
+  }
+
+  private publishSplash(): void {
+    const s = this.splash;
+    if (!s || s.stage !== 'run') return;
+    const p = this.host.selfPos();
+    const t = SPLASH_TARGETS[Math.min(s.step, SPLASH_TARGETS.length - 1)];
+    const distM = Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 10);
+    const remain = Math.max(0, SPLASH_TIME_LIMIT - s.elapsed);
+    this.host.setGame({
+      title: '🏊 Splash Dash',
+      big: remain.toFixed(1) + 's',
+      sub:
+        'Buoy ' + Math.min(s.step + 1, SPLASH_TARGETS.length) + '/' + SPLASH_TARGETS.length +
+        ' · ' + distM + 'm · ' + s.elapsed.toFixed(1) + 's — swim for the gold ring!',
+      pct: s.step / SPLASH_TARGETS.length,
+      canStop: true,
+    });
+  }
+
+  private finishSplash(completed: boolean): void {
+    const s = this.splash;
+    if (!s || s.stage === 'done') return;
+    s.stage = 'done';
+    s.doneAt = this.scene.time.now;
+    this.guideTarget = null;
+    const secs = s.elapsed.toFixed(1);
+    let big: string;
+    let result: string;
+    if (!completed) {
+      parkAudio.sfx('oops');
+      big = '⏰ Out of time!';
+      result =
+        'You reached buoy ' + Math.min(s.step + 1, SPLASH_TARGETS.length) + ' of ' + SPLASH_TARGETS.length +
+        '. Keep paddling — the pond is yours.';
+    } else if (s.mode === 'paid' && s.elapsed <= SPLASH_WIN_TIME) {
+      const coins = s.elapsed <= 12 ? 15 : s.elapsed <= 16 ? 12 : 10;
+      const tier = s.elapsed <= 12 ? 'Gold swim! 🏆' : s.elapsed <= 16 ? 'Silver swim! 🥈' : 'Bronze swim! 🥉';
+      this.host.awardWin('duck', coins);
+      this.host.emoteSelf('jump');
+      big = '🏊 ' + secs + 's';
+      result = tier + ' You won a toy duck and ' + coins + ' coins!';
+    } else if (s.mode === 'paid') {
+      this.host.awardCoins(3);
+      parkAudio.sfx('pop');
+      big = '🏊 ' + secs + 's';
+      result = 'Finished! A duck needs ' + SPLASH_WIN_TIME + 's or less — 3 coins for the swim. Fewer paddle wobbles next time!';
+    } else {
+      parkAudio.sfx(s.elapsed <= SPLASH_WIN_TIME ? 'win' : 'pop');
+      big = '🏊 ' + secs + 's';
+      result =
+        s.elapsed <= SPLASH_WIN_TIME
+          ? 'Lovely swimming! (Free race — no prize, but lovely splashes.)'
+          : 'Finished! Free races never win prizes — try a ticket run!';
+    }
+    if (completed) {
+      const p = this.host.selfPos();
+      this.sparkleBurst(p.x, p.y - 40, 12);
+    }
+    this.host.setGame({ title: '🏊 Splash Dash', big, sub: result, pct: 1, canStop: false });
+    this.host.toast(result);
+  }
+
+  private updateSplash(dt: number, time: number): void {
+    const s = this.splash;
+    if (!s) return;
+    // Buoys bob on the water; the next one pulses invitingly.
+    this.buoyImgs.forEach((img, i) => {
+      const base = SPLASH_TARGETS[i];
+      img.setY(base.y + Math.sin(time * 0.004 + i * 1.7) * 3);
+      img.setRotation(Math.sin(time * 0.003 + i) * 0.08);
+      const active = s.stage === 'run' && i === s.step;
+      img.setScale(active ? 1 + Math.sin(time * 0.01) * 0.12 : 1);
+    });
+    if (s.stage === 'done') {
+      if (time - s.doneAt > 2800) this.endSplashCleanup();
+      return;
+    }
+    s.elapsed += dt;
+    if (s.elapsed >= SPLASH_TIME_LIMIT) {
+      this.finishSplash(false);
+      return;
+    }
+    const p = this.host.selfPos();
+    const t = SPLASH_TARGETS[s.step];
+    if (t && Math.hypot(t.x - p.x, t.y - p.y) < 62) {
+      const last = s.step === SPLASH_TARGETS.length - 1;
+      this.buoyImgs[s.step].setTexture('buoy-done');
+      this.splashAt(t.x, t.y + 6, 1.2);
+      if (!last) {
+        this.sparkleBurst(t.x, t.y - 24, 8);
+        parkAudio.sfx('coin');
+      }
+      s.step += 1;
+      if (s.step >= SPLASH_TARGETS.length) {
+        this.finishSplash(true);
+        return;
+      }
+      this.guideTarget = SPLASH_TARGETS[s.step];
+    }
+    this.publishSplash();
+  }
+
   // ----------------------------------------------------------------- loop ---
 
   update(dt: number, time: number): void {
@@ -1524,6 +1744,7 @@ export class MiniGames {
     this.updateDash(dt, time);
     this.updateSeek(dt, time);
     this.updateMilk(dt, time);
+    this.updateSplash(dt, time);
     this.updateGuide(time);
   }
 
