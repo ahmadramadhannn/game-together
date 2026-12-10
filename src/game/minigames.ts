@@ -56,21 +56,6 @@ export class MiniGames {
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
-
-      // A little hanging sign that names the room behind the door.
-      const label = scene.add
-        .text(def.x, def.y - 214, def.tagline, {
-          fontFamily: '"Nunito", system-ui, sans-serif',
-          fontSize: '16px',
-          fontStyle: '700',
-          color: '#5a4030',
-          backgroundColor: '#fff6e2',
-          padding: { x: 8, y: 3 },
-        })
-        .setOrigin(0.5, 1)
-        .setDepth(def.y - 1)
-        .setAlpha(0.95);
-      label.setShadow(0, 1, 'rgba(90, 64, 48, 0.18)', 0, false, true);
     }
   }
 

@@ -3,6 +3,7 @@
 // the same placements.
 
 import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt } from '../art';
+import { paintBoothPreview, PREVIEW_H, PREVIEW_W } from './previews';
 
 export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars';
 
@@ -13,7 +14,6 @@ export interface GameBoothDef {
   icon: string;
   accent: string;
   accentDeep: string;
-  tagline: string;
   /** Base of the kiosk, where it meets the ground. */
   x: number;
   y: number;
@@ -40,7 +40,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '🚩',
     accent: '#ff7a6f',
     accentDeep: '#d94f4a',
-    tagline: 'Five flags · one fast lap',
     x: 1660,
     y: 2310,
     standX: 1660,
@@ -54,7 +53,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '🙈',
     accent: '#a78bfa',
     accentDeep: '#7c5cd6',
-    tagline: 'Three friends are hiding',
     x: 1960,
     y: 2310,
     standX: 1960,
@@ -68,7 +66,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '🐄',
     accent: '#ffc857',
     accentDeep: '#e09a2d',
-    tagline: 'Fresh milk · gentle hooves',
     x: 2540,
     y: 2690,
     standX: 2600,
@@ -82,7 +79,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '💦',
     accent: '#58c7e8',
     accentDeep: '#2f9ec2',
-    tagline: 'Buoy circuit · west pond',
     x: 620,
     y: 1320,
     standX: 620,
@@ -96,7 +92,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '⭐',
     accent: '#ffd65e',
     accentDeep: '#d9a91f',
-    tagline: 'Catch the falling lanterns',
     x: 1600,
     y: 1150,
     standX: 1620,
@@ -181,24 +176,19 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
     fillAt(ctx, rgba(def.accent, 0.6), () => ellipse(ctx, x, y, 3, 3));
   }
 
-  // Icon badge.
-  fillAt(ctx, '#fffdf5', () => ellipse(ctx, 140, 128, 34, 34));
-  strokeAt(ctx, def.accent, 5, () => ellipse(ctx, 140, 128, 34, 34));
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '30px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  ctx.fillText(def.icon, 140, 130);
+  // The game itself, painted into a window so the booth shows what you
+  // will play instead of describing it.
+  ctx.save();
+  ctx.beginPath();
+  rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10);
+  ctx.clip();
+  ctx.translate(62, 116);
+  paintBoothPreview(ctx, def.id, def.accent);
+  ctx.restore();
+  strokeAt(ctx, '#fff6e2', 5, () => rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10));
+  strokeAt(ctx, def.accentDeep, 2, () => rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10));
 
-  // Name plate.
-  fillAt(ctx, '#5a3e2c', () => {
-    rr(ctx, 60, 168, 160, 26, 8);
-    ctx.fill();
-  });
-  ctx.fillStyle = '#fff6de';
-  ctx.font = '800 17px "Baloo 2", "Nunito", system-ui, sans-serif';
-  ctx.fillText(def.short, 140, 181);
-
-  // Counter, top lip and a row of tiny prize tickets.
+  // Counter with its top lip; the short name sits on the front.
   fillAt(ctx, '#8b5a3c', () => {
     rr(ctx, 34, 198, 212, 40, 10);
     ctx.fill();
@@ -211,22 +201,11 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
     rr(ctx, 36, 196, 208, 6, 3);
     ctx.fill();
   });
-  for (let i = 0; i < 3; i += 1) {
-    fillAt(ctx, '#fff1cf', () => {
-      ctx.save();
-      ctx.translate(86 + i * 54, 207);
-      ctx.rotate(-0.14 + i * 0.13);
-      ctx.fillRect(-18, -8, 36, 16);
-      ctx.restore();
-    });
-    fillAt(ctx, rgba(def.accentDeep, 0.7), () => {
-      ctx.save();
-      ctx.translate(86 + i * 54, 205);
-      ctx.rotate(-0.14 + i * 0.13);
-      ctx.fillRect(-14, -4, 28, 2);
-      ctx.restore();
-    });
-  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff6de';
+  ctx.font = '800 16px "Baloo 2", "Nunito", system-ui, sans-serif';
+  ctx.fillText(def.short, 140, 220);
 
   // Bunting across the front posts.
   strokeAt(ctx, 'rgba(90, 60, 40, 0.55)', 2, () => {
@@ -247,16 +226,6 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
     ctx.closePath();
     ctx.fill();
   }
-
-  // A tiny "PLAY HERE" arrow on the counter edge.
-  fillAt(ctx, def.accentDeep, () => {
-    ctx.beginPath();
-    ctx.moveTo(140, 226);
-    ctx.lineTo(148, 234);
-    ctx.lineTo(132, 234);
-    ctx.closePath();
-    ctx.fill();
-  });
 
   // Ground contact shading.
   fillAt(ctx, 'rgba(63, 42, 27, 0.16)', () => ellipse(ctx, 140, 242, 92, 6));
