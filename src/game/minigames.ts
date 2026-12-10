@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rr, rgba, star, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { splashRingTexture } from './actions';
-import { EAST_POND, POND, isWalkable, moveWithCollision } from './world';
+import { COW_PEN, EAST_POND, POND, isWalkable, moveWithCollision } from './world';
 import { ITEM_NAMES, type Dir, type EmoteKind, type ItemKind, type Look } from '../shared/protocol';
 import { STAFF } from '../shared/staff';
 import { parkAudio } from './audio';
@@ -28,6 +28,8 @@ export interface MiniGameHost {
   setSelfSeated(seated: boolean, facing?: Dir): void;
   setSelfSwimming(swimming: boolean): void;
   hopSelf(): void;
+  /** Tweens the visitor walking to a point (approach paths, exits). */
+  walkSelfTo(x: number, y: number, ms: number, onDone: () => void): void;
   emoteSelf(kind: EmoteKind): void;
   saySelf(text: string): void;
   toast(text: string): void;
@@ -213,6 +215,199 @@ export function mudTexture(): HTMLCanvasElement {
   return canvas;
 }
 
+/** Milly the cow, side-on: patches, pink udder, bell. `bliss` = eyes shut in contentment. */
+export function cowTexture(bliss: boolean): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(340, 240);
+  const base = 234;
+  fillAt(ctx, 'rgba(52,38,63,0.16)', () => ellipse(ctx, 185, base, 128, 12));
+  // Legs (far pair darker).
+  fillAt(ctx, '#e8dcc8', () => {
+    rr(ctx, 112, 150, 17, 80, 7);
+    rr(ctx, 226, 150, 17, 80, 7);
+  });
+  fillAt(ctx, '#fff6e6', () => {
+    rr(ctx, 96, 152, 18, 78, 7);
+    rr(ctx, 244, 152, 18, 78, 7);
+  });
+  fillAt(ctx, '#8a6748', () => {
+    rr(ctx, 94, 220, 21, 12, 4);
+    rr(ctx, 114, 220, 19, 12, 4);
+    rr(ctx, 228, 220, 19, 12, 4);
+    rr(ctx, 246, 220, 21, 12, 4);
+  });
+  // Body with clipped patches.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(192, 118, 108, 64, 0, 0, Math.PI * 2);
+  ctx.clip();
+  fillAt(ctx, '#fff6e6', () => ctx.fillRect(70, 40, 240, 160));
+  fillAt(ctx, '#b07a4f', () => {
+    ellipse(ctx, 150, 96, 44, 30, 0.4);
+    ellipse(ctx, 232, 132, 38, 26, -0.3);
+    ellipse(ctx, 196, 72, 30, 20, 0.2);
+    ellipse(ctx, 120, 140, 26, 18, -0.4);
+  });
+  fillAt(ctx, 'rgba(176,122,79,0.55)', () => ellipse(ctx, 264, 96, 26, 20, 0.3));
+  fillAt(ctx, 'rgba(255,255,255,0.5)', () => ellipse(ctx, 150, 74, 62, 22, -0.15));
+  ctx.restore();
+  strokeAt(ctx, 'rgba(52,38,63,0.14)', 3, () => ellipse(ctx, 192, 118, 108, 64));
+  // Udder with teats, under the rear.
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 252, 172, 27, 21));
+  fillAt(ctx, '#e88aa0', () => {
+    ellipse(ctx, 238, 190, 7, 10, 0.2);
+    ellipse(ctx, 252, 194, 7, 11, 0);
+    ellipse(ctx, 266, 190, 7, 10, -0.2);
+  });
+  // Neck + head (facing left).
+  fillAt(ctx, '#fff6e6', () => ellipse(ctx, 98, 108, 34, 40, 0.3));
+  fillAt(ctx, '#f7ead2', () => {
+    ctx.moveTo(44, 58);
+    ctx.quadraticCurveTo(30, 74, 38, 92);
+    ctx.lineTo(58, 108);
+    ctx.lineTo(66, 84);
+    ctx.closePath();
+  });
+  fillAt(ctx, '#fdf3df', () => ellipse(ctx, 62, 96, 40, 32, -0.18));
+  fillAt(ctx, '#fff6e6', () => ellipse(ctx, 56, 84, 34, 24, -0.15));
+  // Ears.
+  fillAt(ctx, '#f7ead2', () => ellipse(ctx, 96, 78, 17, 9, -0.5));
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 97, 79, 10, 5, -0.5));
+  fillAt(ctx, '#fff6e6', () => ellipse(ctx, 30, 84, 14, 8, 0.5));
+  fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 31, 85, 8, 4, 0.5));
+  // Muzzle + nostrils + smile.
+  fillAt(ctx, '#f6b8c6', () => ellipse(ctx, 34, 108, 24, 17, -0.1));
+  fillAt(ctx, '#d97e96', () => {
+    ellipse(ctx, 26, 106, 3.4, 4.6, 0.3);
+    ellipse(ctx, 42, 108, 3.4, 4.6, -0.3);
+  });
+  strokeAt(ctx, '#b85c74', 2.4, () => {
+    ctx.moveTo(26, 116);
+    ctx.quadraticCurveTo(34, 121, 42, 116);
+  });
+  // Eyes: open dot, or a blissful closed curve.
+  if (bliss) {
+    strokeAt(ctx, '#34263f', 3.2, () => {
+      ctx.moveTo(48, 86);
+      ctx.quadraticCurveTo(56, 93, 64, 86);
+    });
+  } else {
+    fillAt(ctx, '#34263f', () => ellipse(ctx, 56, 86, 4.4, 5.6));
+    fillAt(ctx, '#ffffff', () => ellipse(ctx, 57.6, 84, 1.5, 1.8));
+  }
+  // Forehead tuft in a patch colour.
+  fillAt(ctx, '#b07a4f', () => {
+    ellipse(ctx, 52, 66, 12, 9, -0.4);
+    ellipse(ctx, 64, 62, 10, 8, 0.2);
+  });
+  // Collar + bell.
+  strokeAt(ctx, '#e05a4e', 9, () => {
+    ctx.moveTo(84, 118);
+    ctx.quadraticCurveTo(94, 140, 110, 148);
+  });
+  fillAt(ctx, '#ffc93c', () => ellipse(ctx, 102, 152, 10, 11));
+  fillAt(ctx, '#e0aa2e', () => ellipse(ctx, 102, 156, 6, 3));
+  return canvas;
+}
+
+/** Milly's tail, hung from its top edge so it can sway as one piece. */
+export function cowTailTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(44, 130);
+  strokeAt(ctx, '#f0e2cc', 7, () => {
+    ctx.moveTo(22, 2);
+    ctx.quadraticCurveTo(34, 44, 26, 84);
+  });
+  fillAt(ctx, '#8a6748', () => {
+    ellipse(ctx, 26, 96, 10, 17, 0.25);
+    ellipse(ctx, 21, 108, 7, 12, -0.2);
+  });
+  return canvas;
+}
+
+/** A galvanised milk bucket (the white surface is a separate, rising layer). */
+export function bucketTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(72, 60);
+  fillAt(ctx, '#9fb2bd', () => {
+    ctx.moveTo(8, 14);
+    ctx.lineTo(64, 14);
+    ctx.lineTo(58, 54);
+    ctx.quadraticCurveTo(56, 58, 50, 58);
+    ctx.lineTo(22, 58);
+    ctx.quadraticCurveTo(16, 58, 14, 54);
+    ctx.closePath();
+  });
+  fillAt(ctx, '#b9c9d4', () => {
+    ctx.moveTo(18, 14);
+    ctx.lineTo(34, 14);
+    ctx.lineTo(31, 58);
+    ctx.lineTo(22, 58);
+    ctx.closePath();
+  });
+  fillAt(ctx, '#8496a3', () => {
+    ctx.moveTo(8, 14);
+    ctx.lineTo(15, 14);
+    ctx.lineTo(19, 58);
+    ctx.lineTo(14, 54);
+    ctx.closePath();
+  });
+  strokeAt(ctx, '#8496a3', 3.4, () => {
+    ctx.moveTo(10, 12);
+    ctx.quadraticCurveTo(36, -8, 62, 12);
+  });
+  fillAt(ctx, '#c3d3de', () => ellipse(ctx, 36, 14, 28, 6));
+  fillAt(ctx, '#7d909d', () => ellipse(ctx, 36, 15, 24, 4.4));
+  return canvas;
+}
+
+/** One run of ranch fencing (posts + two rails); rotate for side fences. */
+export function penFenceTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(336, 62);
+  fillAt(ctx, 'rgba(52,38,63,0.14)', () => ellipse(ctx, 168, 56, 160, 7));
+  fillAt(ctx, '#a97c51', () => {
+    rr(ctx, 0, 16, 336, 9, 4);
+    rr(ctx, 0, 38, 336, 9, 4);
+  });
+  fillAt(ctx, '#c79a6a', () => {
+    rr(ctx, 0, 16, 336, 4, 2);
+    rr(ctx, 0, 38, 336, 4, 2);
+  });
+  for (let x = 6; x < 336; x += 56) {
+    fillAt(ctx, '#8a6748', () => rr(ctx, x, 4, 13, 56, 4));
+    fillAt(ctx, '#b0855a', () => rr(ctx, x + 2, 6, 5, 52, 2));
+    fillAt(ctx, '#6d5139', () => rr(ctx, x + 1, 4, 11, 7, 3));
+  }
+  return canvas;
+}
+
+/** A golden hay bale for the pen corner. */
+export function hayTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(120, 92);
+  fillAt(ctx, 'rgba(52,38,63,0.16)', () => ellipse(ctx, 60, 84, 50, 9));
+  fillAt(ctx, '#e8c96a', () => rr(ctx, 14, 26, 92, 56, 16));
+  fillAt(ctx, '#f2da8e', () => rr(ctx, 14, 26, 92, 20, 10));
+  strokeAt(ctx, '#c9a44e', 3, () => {
+    ctx.moveTo(24, 30);
+    ctx.lineTo(96, 30);
+    ctx.moveTo(24, 52);
+    ctx.lineTo(96, 52);
+    ctx.moveTo(24, 74);
+    ctx.lineTo(96, 74);
+  });
+  fillAt(ctx, '#d9b45e', () => rr(ctx, 52, 24, 16, 60, 6));
+  return canvas;
+}
+
+/** One chunky gate post with a ball cap. */
+export function gatePostTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(36, 84);
+  fillAt(ctx, 'rgba(52,38,63,0.16)', () => ellipse(ctx, 18, 78, 14, 4));
+  fillAt(ctx, '#8a6748', () => rr(ctx, 9, 12, 18, 68, 5));
+  fillAt(ctx, '#b0855a', () => rr(ctx, 12, 14, 6, 64, 3));
+  fillAt(ctx, '#6d5139', () => rr(ctx, 7, 20, 22, 6, 3));
+  fillAt(ctx, '#ffc857', () => ellipse(ctx, 18, 11, 10, 9));
+  fillAt(ctx, 'rgba(255,255,255,0.5)', () => ellipse(ctx, 14, 8, 3.4, 2.6, -0.4));
+  return canvas;
+}
+
 // --------------------------------------------------------------- helpers ---
 
 function shuffle<T>(items: T[]): T[] {
@@ -293,6 +488,16 @@ const HIDER_DEFS: HiderDef[] = ['Pip', 'Nora', 'Theo', 'Ada', 'Juno', 'Remy'].ma
   look: { ...STAFF[i % STAFF.length].look },
 }));
 
+// ------------------------------------------------------------ Milk a Cow ---
+
+const COW_BOARD = { x: 2780, y: 2630 } as const;
+const MILK_SPOT = { x: 2780, y: 2560 } as const;
+const MILK_GATE_OUT = { x: 2780, y: 2624 } as const;
+const BUCKET_POS = { x: 2860, y: 2562 } as const;
+const UDDER_POS = { x: 2860, y: 2510 } as const;
+const MILK_TIME = 30;
+const MILK_WIN_FILL = 75;
+
 // ----------------------------------------------------------------- class ---
 
 export class MiniGames {
@@ -329,6 +534,28 @@ export class MiniGames {
     doneAt: number;
   } | null = null;
   private hiderSeq = 0;
+  // Milk-a-Cow state + scenery
+  private milk: {
+    stage: 'approach' | 'squeeze' | 'done';
+    mode: 'paid' | 'free';
+    remain: number;
+    fill: number;
+    combo: number;
+    needle: number;
+    needleT: number;
+    center: number;
+    stunUntil: number;
+    streamUntil: number;
+    blissUntil: number;
+    flash: string;
+    flashUntil: number;
+    doneAt: number;
+  } | null = null;
+  private cowImg?: Phaser.GameObjects.Image;
+  private bucketImg?: Phaser.GameObjects.Image;
+  private milkSurface?: Phaser.GameObjects.Image;
+  private streamGfx?: Phaser.GameObjects.Graphics;
+  private cowBlissUntil = 0;
 
   constructor(host: MiniGameHost) {
     this.host = host;
@@ -370,6 +597,8 @@ export class MiniGames {
       this.scene.add.image(m.x, m.y, 'game-mud').setDepth(m.y - 3).setAlpha(0.92);
     }
     this.addBoard('hide-seek', 'Hide & Seek', '🙈', 'E · 🎟️ OR FREE', SEEK_BOARD.x, SEEK_BOARD.y);
+    this.buildCowPen();
+    this.addBoard('cow', "Milly's Milk Bar", '🐄', 'E · 🎟️ OR FREE', COW_BOARD.x, COW_BOARD.y);
   }
 
   protected ensureRing(): void {
@@ -458,12 +687,12 @@ export class MiniGames {
 
   /** True while a scored mini-game session is running (free swim excluded). */
   isGameActive(): boolean {
-    return this.dash !== null || this.seek !== null;
+    return this.dash !== null || this.seek !== null || this.milk !== null;
   }
 
   /** True when the session locks the visitor's legs (milking, countdowns). */
   isMovementLocked(): boolean {
-    return this.dash?.stage === 'countdown';
+    return this.dash?.stage === 'countdown' || this.milk?.stage === 'approach' || this.milk?.stage === 'squeeze';
   }
 
   isSwimming(): boolean {
@@ -495,6 +724,16 @@ export class MiniGames {
 
   /** Board prompts for the booths (Flag Dash for now; more join below). */
   protected boardPrompt(x: number, y: number): MiniPrompt | null {
+    if (!this.milk && y > 2555) {
+      const d = Math.hypot(COW_BOARD.x - x, COW_BOARD.y - y);
+      if (d < 132) {
+        return {
+          d: d - 40,
+          priority: false,
+          prompt: { kind: 'play', label: 'Milk Milly the cow', target: 'game-cow', icon: '🐄' },
+        };
+      }
+    }
     if (!this.seek) {
       const d = Math.hypot(SEEK_BOARD.x - x, SEEK_BOARD.y - y);
       if (d < 132) {
@@ -520,6 +759,18 @@ export class MiniGames {
 
   /** Handles an E/tap whose target belongs to a mini-game. True when eaten. */
   handlePlayTarget(target: string): boolean {
+    if (target === 'game-cow' && !this.milk) {
+      this.offerGame({
+        title: "Milly's Milk Bar",
+        icon: '🐄',
+        body:
+          '<p>Milly the cow is feeling full and generous. Kneel by her udder and <strong>squeeze</strong> (Space, E or the Squeeze button) when the needle sweeps through the <strong>gold band</strong>.</p>' +
+          '<p>Centre hits build a combo and pour faster. Miss the band entirely and Milly will let you know — boots first. Fill the bucket before time runs out!</p>',
+        prizeLabel: 'fill at least <strong>' + MILK_WIN_FILL + '%</strong> of the bucket for a plush prize and coins.',
+        onStart: (mode) => this.startMilk(mode),
+      });
+      return true;
+    }
     if (target === 'game-hide-seek' && !this.seek) {
       this.offerGame({
         title: 'Hide & Seek',
@@ -558,11 +809,17 @@ export class MiniGames {
 
   /** Space/E/Stopped-button while a game panel is up (milk squeezes). */
   pressAction(): void {
-    /* no free-swim action */
+    if (this.milk) this.squeezeMilk();
   }
 
   /** Esc/✕ on the game panel. True when a session was ended. */
   quitGame(): boolean {
+    if (this.milk) {
+      this.leaveMilkSpot();
+      this.endMilkCleanup();
+      this.host.toast("'Milly' — you have let go of the udder. 🐄");
+      return true;
+    }
     if (this.seek) {
       this.endSeekCleanup();
       this.host.toast('Hide & Seek ended — hiders coming out!');
@@ -924,6 +1181,266 @@ export class MiniGames {
     this.publishSeek();
   }
 
+  // ------------------------------------------------------------ Milk a Cow ---
+
+  private buildCowPen(): void {
+    const fenceKey = 'cow-fence';
+    if (!this.scene.textures.exists(fenceKey)) this.scene.textures.addCanvas(fenceKey, penFenceTexture());
+    const { x: px, y: py, w: pw, h: ph } = COW_PEN;
+    // North fence behind the cow; side fences mid-depth; south pair in front
+    // (with the gate gap between them).
+    this.scene.add.image(px, py - ph / 2 - 4, fenceKey).setOrigin(0.5, 1).setDepth(py - ph / 2);
+    for (const sx of [px - pw / 2, px + pw / 2]) {
+      const side = this.scene.add.image(sx, py, fenceKey).setOrigin(0.5, 0.5).setDepth(py);
+      side.setScale(ph / 336).setRotation(Math.PI / 2);
+    }
+    for (const sx of [px - 92, px + 92]) {
+      const seg = this.scene.add.image(sx, py + ph / 2 + 6, fenceKey).setOrigin(0.5, 1).setDepth(py + ph / 2 + 8);
+      seg.setScale(0.46, 1);
+    }
+    // Gate posts flanking the gap.
+    if (!this.scene.textures.exists('cow-post')) this.scene.textures.addCanvas('cow-post', gatePostTexture());
+    for (const gx of [px - 24, px + 24]) {
+      this.scene.add.image(gx, py + ph / 2 + 10, 'cow-post').setOrigin(0.5, 1).setDepth(py + ph / 2 + 10);
+    }
+    if (!this.scene.textures.exists('cow-hay')) this.scene.textures.addCanvas('cow-hay', hayTexture());
+    this.scene.add.image(px - 104, py - 26, 'cow-hay').setOrigin(0.5, 1).setDepth(py - 30);
+    // Milly herself (plus bliss variant) and her swishing tail.
+    if (!this.scene.textures.exists('cow-body')) this.scene.textures.addCanvas('cow-body', cowTexture(false));
+    if (!this.scene.textures.exists('cow-body-bliss')) this.scene.textures.addCanvas('cow-body-bliss', cowTexture(true));
+    this.cowImg = this.scene.add.image(COW_PEN.cowX, COW_PEN.cowY, 'cow-body').setOrigin(0.5, 1).setDepth(COW_PEN.cowY);
+    if (!this.scene.textures.exists('cow-tail')) this.scene.textures.addCanvas('cow-tail', cowTailTexture());
+    const tail = this.scene.add.image(COW_PEN.cowX + 126, COW_PEN.cowY - 142, 'cow-tail').setOrigin(0.5, 0).setDepth(COW_PEN.cowY - 6);
+    this.scene.tweens.add({ targets: tail, angle: { from: -8, to: 8 }, duration: 1350, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // Bucket + rising milk surface (hidden until a milking session starts).
+    if (!this.scene.textures.exists('cow-bucket')) this.scene.textures.addCanvas('cow-bucket', bucketTexture());
+    this.bucketImg = this.scene.add.image(BUCKET_POS.x, BUCKET_POS.y, 'cow-bucket').setOrigin(0.5, 1).setDepth(BUCKET_POS.y - 14).setVisible(false);
+    if (!this.scene.textures.exists('cow-milk-top')) {
+      const { canvas, ctx } = canvasOf(64, 24);
+      fillAt(ctx, '#ffffff', () => ellipse(ctx, 32, 12, 30, 10));
+      fillAt(ctx, 'rgba(255,255,255,0.7)', () => ellipse(ctx, 24, 9, 14, 4, -0.2));
+      this.scene.textures.addCanvas('cow-milk-top', canvas);
+    }
+    this.milkSurface = this.scene.add.image(BUCKET_POS.x, BUCKET_POS.y - 52, 'cow-milk-top').setOrigin(0.5, 0.5).setDepth(BUCKET_POS.y - 10).setVisible(false).setScale(0.1, 0.4);
+    this.streamGfx = this.scene.add.graphics().setDepth(BUCKET_POS.y + 30);
+  }
+
+  private startMilk(mode: 'paid' | 'free'): void {
+    this.milk = {
+      stage: 'approach', mode, remain: MILK_TIME, fill: 0, combo: 0, needle: 0, needleT: 0,
+      center: 0.5, stunUntil: 0, streamUntil: 0, blissUntil: 0, flash: '', flashUntil: 0, doneAt: 0,
+    };
+    this.cowBlissUntil = 0;
+    this.bucketImg?.setVisible(true);
+    this.milkSurface?.setVisible(true).setScale(0.12, 0.4).setAlpha(0);
+    this.host.setGame({
+      title: '🐄 Milly\'s Milk Bar',
+      big: '🐄',
+      sub: 'Waddling through the gate to Milly…',
+      pct: 0,
+      canStop: false,
+    });
+    parkAudio.sfx('go');
+    this.host.walkSelfTo(MILK_GATE_OUT.x, MILK_GATE_OUT.y, 650, () => {
+      if (!this.milk) return;
+      this.host.walkSelfTo(MILK_SPOT.x, MILK_SPOT.y, 750, () => {
+        if (!this.milk) return;
+        this.milk.stage = 'squeeze';
+        this.host.setSelfDir('up');
+        this.host.setSelfSeated(true, 'up');
+        this.host.broadcastPlay('game-cow');
+        this.publishMilk();
+        this.host.toast('Squeeze when the needle hits the gold! 🥛');
+      });
+    });
+    this.host.refreshPrompt();
+  }
+
+  private leaveMilkSpot(): void {
+    this.host.setSelfSeated(false);
+    this.host.broadcastStand('game-cow');
+    this.host.walkSelfTo(MILK_GATE_OUT.x, MILK_GATE_OUT.y, 700, () => this.host.refreshPrompt());
+  }
+
+  private endMilkCleanup(): void {
+    this.milk = null;
+    this.cowBlissUntil = 0;
+    this.cowImg?.setTexture('cow-body');
+    this.bucketImg?.setVisible(false);
+    this.milkSurface?.setVisible(false);
+    this.streamGfx?.clear();
+    this.host.setGame(null);
+    this.host.refreshPrompt();
+  }
+
+  private drawMilkStream(): void {
+    const g = this.streamGfx;
+    if (!g) return;
+    g.clear();
+    // Stream as a short polyline approximating a gentle pour curve.
+    const curve = (x0: number, y0: number, cx: number, cy: number, x1: number, y1: number): { x: number; y: number }[] => {
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i <= 8; i += 1) {
+        const t = i / 8;
+        const u = 1 - t;
+        pts.push({ x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1 });
+      }
+      return pts;
+    };
+    g.lineStyle(5.5, 0xffffff, 0.95);
+    g.beginPath();
+    curve(UDDER_POS.x, UDDER_POS.y, UDDER_POS.x + 3, UDDER_POS.y + 22, BUCKET_POS.x, BUCKET_POS.y - 18).forEach((p, i) => {
+      if (i === 0) g.moveTo(p.x, p.y);
+      else g.lineTo(p.x, p.y);
+    });
+    g.strokePath();
+    g.lineStyle(2, 0xeaf6ff, 0.9);
+    g.beginPath();
+    curve(UDDER_POS.x - 2, UDDER_POS.y + 2, UDDER_POS.x + 1, UDDER_POS.y + 22, BUCKET_POS.x - 2, BUCKET_POS.y - 18).forEach((p, i) => {
+      if (i === 0) g.moveTo(p.x, p.y);
+      else g.lineTo(p.x, p.y);
+    });
+    g.strokePath();
+  }
+
+  private publishMilk(): void {
+    const m = this.milk;
+    if (!m || m.stage !== 'squeeze') return;
+    const now = this.scene.time.now;
+    const stunned = now < m.stunUntil;
+    this.host.setGame({
+      title: '🐄 Milly\'s Milk Bar',
+      big: Math.ceil(m.remain) + 's',
+      sub:
+        'Bucket ' + Math.round(m.fill) + '% · combo ×' + m.combo +
+        (now < m.flashUntil ? ' · ' + m.flash : stunned ? ' · Milly is cross! 🥾' : ' · squeeze in the gold!'),
+      pct: m.fill / 100,
+      meter: { marker: m.needle, start: m.center - 0.2, width: 0.4 },
+      canStop: !stunned,
+      stopLabel: '🥛 Squeeze!',
+    });
+  }
+
+  private squeezeMilk(): void {
+    const m = this.milk;
+    if (!m || m.stage !== 'squeeze') return;
+    const now = this.scene.time.now;
+    if (now < m.stunUntil) return;
+    const dist = Math.abs(m.needle - m.center);
+    let gain = 0;
+    if (dist <= 0.08) {
+      m.combo += 1;
+      gain = 10 + Math.min(6, m.combo);
+      m.flash = 'Perfect! +' + gain;
+      m.streamUntil = now + 400;
+      m.blissUntil = now + 600;
+      this.cowBlissUntil = m.blissUntil;
+      this.sparkleBurst(BUCKET_POS.x, BUCKET_POS.y - 60, 7);
+      parkAudio.sfx('coin');
+    } else if (dist <= 0.2) {
+      m.combo += 1;
+      gain = 6 + Math.min(4, Math.floor(m.combo * 0.75));
+      m.flash = 'Lovely! +' + gain;
+      m.streamUntil = now + 320;
+      m.blissUntil = now + 450;
+      this.cowBlissUntil = m.blissUntil;
+      parkAudio.sfx('pluck');
+    } else if (dist <= 0.34) {
+      gain = 3;
+      m.combo = 0;
+      m.flash = 'A dribble… +3';
+      m.streamUntil = now + 200;
+      parkAudio.sfx('tick');
+    } else {
+      m.combo = 0;
+      m.fill = Math.max(0, m.fill - 4);
+      m.stunUntil = now + 900;
+      m.flash = 'Milly kicked! 🥾';
+      parkAudio.sfx('oops');
+      this.splashAt(BUCKET_POS.x, BUCKET_POS.y - 20, 0.8);
+      this.host.saySelf('Whoa!');
+      if (this.cowImg) {
+        this.scene.tweens.add({ targets: this.cowImg, angle: { from: -3, to: 3 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => this.cowImg?.setAngle(0) });
+      }
+    }
+    m.flashUntil = now + 1100;
+    if (gain > 0) m.fill = Math.min(100, m.fill + gain);
+    m.center = Math.max(0.28, Math.min(0.72, 0.5 + (Math.random() - 0.5) * 0.44));
+    if (m.fill >= 100) {
+      this.finishMilk(true);
+      return;
+    }
+    this.publishMilk();
+  }
+
+  private finishMilk(full: boolean): void {
+    const m = this.milk;
+    if (!m || m.stage === 'done') return;
+    m.stage = 'done';
+    m.doneAt = this.scene.time.now;
+    this.streamGfx?.clear();
+    this.leaveMilkSpot();
+    const pct = Math.round(m.fill);
+    let big: string;
+    let result: string;
+    if (m.fill >= MILK_WIN_FILL) {
+      big = full ? '🥛 Bucket full!' : '🥛 Bucket brimming!';
+      if (m.mode === 'paid') {
+        const coins = full ? 12 : 10;
+        this.host.awardWin('plush', coins);
+        result = 'You milked ' + pct + '% of a bucket! You won a plush prize and ' + coins + ' coins. Milly is light as a feather.';
+      } else {
+        parkAudio.sfx('win');
+        result = 'You milked ' + pct + '% of a bucket! (Free game — no prize, but lovely milk.)';
+      }
+    } else if (m.fill >= 50) {
+      parkAudio.sfx('pop');
+      this.host.awardCoins(4);
+      big = '🥛 Half a bucket';
+      result = pct + '% milked — a glug for your trouble (4 coins). ' + MILK_WIN_FILL + '% wins the plush!';
+    } else {
+      parkAudio.sfx('oops');
+      big = '🐄 Moo.';
+      result = 'Only ' + pct + '% milked. Milly keeps the rest — squeeze in the gold centre!';
+    }
+    this.sparkleBurst(BUCKET_POS.x, BUCKET_POS.y - 56, 10);
+    this.host.setGame({ title: '🐄 Milly\'s Milk Bar', big, sub: result, pct: m.fill / 100, canStop: false });
+    this.host.toast(result);
+  }
+
+  private updateMilk(dt: number, time: number): void {
+    // Milly breathes gently whether or not anyone is milking her.
+    if (this.cowImg) {
+      this.cowImg.y = COW_PEN.cowY + Math.sin(time * 0.0016) * 2;
+      const wantBliss = time < this.cowBlissUntil;
+      const key = wantBliss ? 'cow-body-bliss' : 'cow-body';
+      if (this.cowImg.texture.key !== key) this.cowImg.setTexture(key);
+    }
+    const m = this.milk;
+    if (!m) return;
+    if (m.stage === 'done') {
+      if (time - m.doneAt > 3400) this.endMilkCleanup();
+      return;
+    }
+    if (m.stage !== 'squeeze') return;
+    m.remain -= dt;
+    if (m.remain <= 0) {
+      m.remain = 0;
+      this.finishMilk(false);
+      return;
+    }
+    m.needleT += dt * (3.4 + m.fill * 0.025);
+    m.needle = (Math.sin(m.needleT) + 1) / 2;
+    if (time < m.streamUntil) this.drawMilkStream();
+    else this.streamGfx?.clear();
+    if (this.milkSurface) {
+      const f = m.fill / 100;
+      this.milkSurface.setScale(0.15 + f * 0.85, 0.4 + f * 0.5).setAlpha(f > 0.02 ? 0.95 : 0);
+      this.milkSurface.y = BUCKET_POS.y - 52 + f * 7;
+    }
+    this.publishMilk();
+  }
+
   // -------------------------------------------------------------- swimming ---
 
   /** Steps off the bank into a pond: sunken pose, tint, splash, broadcast. */
@@ -1006,6 +1523,7 @@ export class MiniGames {
     this.updateSwim(dt, time);
     this.updateDash(dt, time);
     this.updateSeek(dt, time);
+    this.updateMilk(dt, time);
     this.updateGuide(time);
   }
 

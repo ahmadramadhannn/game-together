@@ -1500,6 +1500,7 @@ class ParkScene extends Phaser.Scene {
         if (scene.self) scene.self.swimming = swimming;
       },
       hopSelf: () => scene.self?.view.hop(),
+      walkSelfTo: (x, y, ms, onDone) => scene.walkSelfTo({ x, y }, ms, onDone),
       emoteSelf: (kind) => scene.playerEmote(kind),
       saySelf: (text) => scene.self?.view.say(text),
       toast: (text) => scene.hooks.onToast(text),

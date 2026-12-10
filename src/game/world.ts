@@ -13,6 +13,8 @@ export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
 /** The East Gardens' pond — ducklings circle it while cats patrol its banks. */
 export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
+/** Milly the cow's pen in the South Gardens east meadow (fenced, gated south). */
+export const COW_PEN = { x: 2780, y: 2480, w: 320, h: 200, cowX: 2780, cowY: 2558 } as const;
 
 export interface PathDef {
   points: [number, number][];
@@ -314,6 +316,13 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 3950, y: 2638, w: 104, h: 46 },
   // South bandstand stage and the south gate's posts.
   { kind: 'rect', x: 2150, y: 2530, w: 300, h: 110 },
+  // Milly's pen fence (gate gap in the south side) and Milly herself.
+  { kind: 'rect', x: COW_PEN.x, y: COW_PEN.y - COW_PEN.h / 2, w: COW_PEN.w + 16, h: 14 },
+  { kind: 'rect', x: COW_PEN.x - COW_PEN.w / 2, y: COW_PEN.y, w: 14, h: COW_PEN.h },
+  { kind: 'rect', x: COW_PEN.x + COW_PEN.w / 2, y: COW_PEN.y, w: 14, h: COW_PEN.h },
+  { kind: 'rect', x: COW_PEN.x - 92, y: COW_PEN.y + COW_PEN.h / 2, w: 152, h: 14 },
+  { kind: 'rect', x: COW_PEN.x + 92, y: COW_PEN.y + COW_PEN.h / 2, w: 152, h: 14 },
+  { kind: 'ellipse', x: COW_PEN.cowX, y: COW_PEN.cowY - 98, rx: 102, ry: 64 },
   { kind: 'rect', x: 1130, y: 2920, w: 60, h: 50 },
   { kind: 'rect', x: 1470, y: 2920, w: 60, h: 50 },
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),

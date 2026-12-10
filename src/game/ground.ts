@@ -1,5 +1,5 @@
 import { canvasOf, ellipse, fillAt, mulberry32, rgba, rr, shade, strokeAt, type Ctx } from './art';
-import { EAST_POND, ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
+import { COW_PEN, EAST_POND, ENTRANCE, PATHS, PLAZA, POND, WORLD } from './world';
 
 const GRASS_TOP = '#b9e8b1';
 const GRASS_BOTTOM = '#8fd3a1';
@@ -250,6 +250,30 @@ function paintPond(ctx: Ctx, rng: () => number, pond: { x: number; y: number; rx
   }
 }
 
+function paintCowPen(ctx: Ctx, rng: () => number): void {
+  const { x, y, w, h } = COW_PEN;
+  // Sandy, straw-flecked dirt inside Milly's fence.
+  fillAt(ctx, '#e8cf9e', () => ellipse(ctx, x, y + 8, w / 2 + 24, h / 2 + 18));
+  fillAt(ctx, '#f0dcb0', () => {
+    ellipse(ctx, x, y + 8, w / 2 + 6, h / 2 + 2);
+    ellipse(ctx, x - 60, y + 30, 90, 40);
+  });
+  for (let i = 0; i < 90; i += 1) {
+    const sx = x + (rng() - 0.5) * (w + 20);
+    const sy = y + 8 + (rng() - 0.5) * (h + 20);
+    ctx.strokeStyle = rng() > 0.45 ? 'rgba(196, 162, 92, 0.55)' : 'rgba(160, 128, 78, 0.4)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 8 + rng() * 12, sy + (rng() - 0.5) * 5);
+    ctx.stroke();
+  }
+  // A worn path from the gate gap to Milly's udder side.
+  strokeAt(ctx, 'rgba(196, 162, 92, 0.35)', 26, () => {
+    ellipse(ctx, x + 6, y + h / 2 + 26, 30, 16);
+  });
+}
+
 function paintJetty(ctx: Ctx): void {
   // Board walk pushes out from the south bank, the way a real pond deck would.
   const x = POND.x + 40;
@@ -278,6 +302,7 @@ export function paintGround(): HTMLCanvasElement {
   paintPond(ctx, rng, POND);
   paintPond(ctx, rng, EAST_POND);
   paintJetty(ctx);
+  paintCowPen(ctx, rng);
 
   // A wash of warm afternoon light from the top-left.
   const light = ctx.createLinearGradient(0, 0, WORLD.w, WORLD.h);
