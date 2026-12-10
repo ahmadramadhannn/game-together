@@ -82,19 +82,19 @@ const HELP_BODY_EN = `
 `;
 
 const HELP_BODY_ID = `
-  <p><strong>Jalan-jalan di taman.</strong> Setiap pengunjung yang kamu lewati adalah pengunjung sungguhan — tamannya dipakai bersama. Lambaikan tangan, mengobrol, atau sekadar berkeliling bersama-sama.</p>
+  <p><strong>Keliling taman yuk.</strong> Orang yang kamu lewatin itu pemain asli — tamannya dipakai bareng-bareng. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
   <ul>
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah untuk berjalan (tahan <kbd>Shift</kbd> untuk berjalan lebih cepat)</li>
-    <li><kbd>Enter</kbd> untuk mengobrol, <kbd>Esc</kbd> untuk menutup obrolan</li>
-    <li><kbd>1</kbd>–<kbd>5</kbd> untuk melambai, mengirim cinta, menari, tertawa, atau melompat-lompat</li>
-    <li><kbd>Spasi</kbd> untuk lompat kecil</li>
-    <li><kbd>E</kbd> (atau tombol yang mengambang) untuk duduk, memancing, memetik buah dan bunga, memberi makan bebek, mengambil balon, atau naik wahana</li>
-    <li>Di wahana, hentikan penanda di pita emas dengan <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah buat jalan (tahan <kbd>Shift</kbd> buat jalan lebih cepat)</li>
+    <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
+    <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
+    <li><kbd>Spasi</kbd> buat lompat dikit</li>
+    <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, atau naik wahana</li>
+    <li>Pas naik wahana, berhentiin penandanya pas di garis emas pakai <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
   </ul>
-  <p><strong>Naik wahana:</strong> Roda Langit di padang rumput barat dan kereta Skyline Run di pagar utara bisa dimainkan. Masing-masing punya dua cara naik — naik dengan 🎟️ tiket yang bisa memenangkan hadiah dan 10 koin, atau naik gratis hanya untuk menikmati pemandangan. Naik dengan tiket untuk hadiahnya, atau naik gratis untuk latihan waktu.</p>
-  <p><strong>Jadikan taman milikmu:</strong> duduk di bangku dan alas piknik, taburkan remah roti untuk bebek dari tepi kolam, berjalan ke dermaga dan memancing, petik apa pun yang sudah matang — apel dan jeruk di pohon, stroberi dan blueberi di semak, bunga di kebun, dan apa pun yang sedang berbuah di pohon musiman tua pada musim ini — dan ambil balon dari gerobak dekat gerbang. Apa pun yang kamu lakukan, semua orang lain bisa melihatnya.</p>
-  <p><strong>Hal-hal untuk ditemukan:</strong> Roda Langit di padang rumput barat, komidi putar dan panggung musik di timur air mancur, jalur jajanan di tenggara, dan kolam bebek lewat jalur taman. Kereta Skyline Run berputar di belakang pagar utara.</p>
-  <p>Tampilanmu disimpan di perangkat ini, jadi taman akan mengingatmu lain kali. 🌷</p>
+  <p><strong>Naik wahana:</strong> Bianglala di padang rumput barat sama kereta Skyline Run di pagar utara bisa dinaikin beneran. Tiap wahana ada dua cara naik — pakai 🎟️ tiket, bisa dapet hadiah + 10 koin, atau gratis cuma buat nikmatin pemandangan. Pakai tiket kalau mau hadiahnya, gratisan buat latihan timing-nya.</p>
+  <p><strong>Bikin tamannya serasa punya kamu:</strong> duduk di bangku sama alas piknik, taburin remah roti buat bebek dari pinggir kolam, jalan ke dermaga buat mancing, metik apa aja yang udah mateng — apel sama jeruk di pohon, stroberi sama blueberry di semak, bunga-bunga di kebun, sama buah apa aja yang lagi keluar dari pohon musimannya — terus ambil balon dari gerobak deket gerbang. Apa pun yang kamu lakuin, orang lain bisa liat kok.</p>
+  <p><strong>Tempat-tempat yang bisa dicari:</strong> Bianglala di padang rumput barat, komidi putar sama panggung musik sebelah timur air mancur, jalan jajanan di tenggara, sama kolam bebek lewat jalur taman. Kereta Skyline Run muter di balik pagar utara.</p>
+  <p>Tampilan kamu kesimpan di perangkat ini, jadi pas balik lagi tamannya bakal inget kamu. 🌷</p>
 `;
 
 const helpBody = (): string => pick(HELP_BODY_EN, HELP_BODY_ID);
