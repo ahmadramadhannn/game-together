@@ -3,11 +3,13 @@
 //
 // The original park (x < 2600, y < 2000) keeps its layout untouched; the
 // park has since grown east into the East Gardens and south beyond the old
-// gates into the South Gardens.
+// gates into the South Gardens, and most recently doubled in size to
+// 9200x6000 — twice as wide and twice as tall — growing into the Far East
+// Gardens (x >= 4600) and the Deep South Gardens (y >= 3000, x < 4600).
 
 import { GAME_BOOTHS } from './games/booths';
 
-export const WORLD = { w: 4600, h: 3000 } as const;
+export const WORLD = { w: 9200, h: 6000 } as const;
 
 export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
 export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;

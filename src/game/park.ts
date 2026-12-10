@@ -408,7 +408,12 @@ class ParkScene extends Phaser.Scene {
 
   private buildGround(): void {
     if (this.textures.exists('park-ground')) this.textures.remove('park-ground');
-    this.textures.addCanvas('park-ground', paintGround(TOUCH ? 0.67 : 1));
+    // Cap the ground texture's pixel budget (and the 8192px GPU limit) so
+    // the doubled 9200x6000 park does not paint a 55Mpx canvas: desktop
+    // gets ~32Mpx, touch devices ~9Mpx, both stretched to world size.
+    const pixelBudget = TOUCH ? 9_000_000 : 32_000_000;
+    const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), 8192 / WORLD.w, 8192 / WORLD.h);
+    this.textures.addCanvas('park-ground', paintGround(groundScale));
     this.add.image(0, 0, 'park-ground').setOrigin(0, 0).setDisplaySize(WORLD.w, WORLD.h).setDepth(-2000);
   }
 
