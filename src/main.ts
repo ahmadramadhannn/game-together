@@ -61,8 +61,10 @@ const HELP_BODY = `
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
-    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks or grab a balloon</li>
+    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon or board a ride</li>
+    <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
   </ul>
+  <p><strong>Ride the rides:</strong> the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are both playable. Each has two ways to ride — a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride just for the view. Ride the ticket ride for the prize, or take the free ride to practise the timing.</p>
   <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, pick whatever is ripe — apples and oranges on the trees, strawberries and blueberries on the bushes, flowers in the patches, and whatever the old seasonal tree is bearing this season — and take a balloon from the cart by the gate. Whatever you do, everyone else can see it.</p>
   <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
   <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
@@ -277,6 +279,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
       onGameQuit: () => active.quitGame(),
+      onGameStop: () => active.stopRide(),
       onChatOpen: (open) => active.setChatting(open),
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),

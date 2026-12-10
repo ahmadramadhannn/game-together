@@ -20,6 +20,7 @@ export interface HudOptions {
   onHelp: () => void;
   onAct: (kind: ActionKind) => void;
   onGameQuit: () => void;
+  onGameStop: () => void;
   snapshot: () => ParkSnapshot[];
 }
 
@@ -162,6 +163,10 @@ export class ParkHud {
   private readonly gameBig: HTMLElement;
   private readonly gameSub: HTMLElement;
   private readonly gameBar: HTMLElement;
+  private readonly gameMeter: HTMLElement;
+  private readonly gameZone: HTMLElement;
+  private readonly gameMarker: HTMLElement;
+  private readonly gameStop: HTMLButtonElement;
   private gameActive = false;
   private actionKind: ActionKind | null = null;
   private open = false;
@@ -204,6 +209,11 @@ export class ParkHud {
     this.gameBig = el('game-big');
     this.gameSub = el('game-sub');
     this.gameBar = el('game-progress-bar');
+    this.gameMeter = el('game-meter');
+    this.gameZone = el('game-meter-zone');
+    this.gameMarker = el('game-meter-marker');
+    this.gameStop = el<HTMLButtonElement>('game-stop');
+    this.gameStop.addEventListener('click', () => this.opts.onGameStop());
     el<HTMLButtonElement>('game-quit').addEventListener('click', () => this.opts.onGameQuit());
     this.actionBtn.addEventListener('click', () => {
       if (this.actionKind) this.opts.onAct(this.actionKind);
@@ -298,6 +308,11 @@ export class ParkHud {
     if (e.key === 'Enter' || e.key === '/') {
       e.preventDefault();
       this.openChat();
+      return;
+    }
+    if (this.gameActive && (e.key === ' ' || e.key === 'e' || e.key === 'E')) {
+      e.preventDefault();
+      this.opts.onGameStop();
       return;
     }
     if (e.key === 'Escape' && this.gameActive) {
@@ -465,6 +480,14 @@ export class ParkHud {
     this.gameBig.textContent = state.big;
     this.gameSub.textContent = state.sub;
     this.gameBar.style.width = Math.max(0, Math.min(100, state.pct * 100)).toFixed(1) + '%';
+    const meter = state.meter ?? null;
+    this.gameMeter.hidden = meter === null;
+    this.gameStop.hidden = !state.canStop;
+    if (meter) {
+      this.gameZone.style.left = (meter.start * 100).toFixed(2) + '%';
+      this.gameZone.style.width = (meter.width * 100).toFixed(2) + '%';
+      this.gameMarker.style.left = (meter.marker * 100).toFixed(2) + '%';
+    }
   }
 
   setZone(zone: Zone): void {

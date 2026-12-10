@@ -14,6 +14,7 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 - **Your visitor is remembered** — your name and look are saved in `localStorage` and mirrored to a cookie, so after a restart the dressing room is already wearing your last look (the cookie survives port changes, the same way the park does). The first time a pass steps into the park its name tag is claimed and locked — fellow visitors recognize you by it, so it can't be swapped later — while the look stays yours to change anytime.
 - **A living park** — an animated ferris wheel, carousel, roller coaster, fountain, pond, stage and snack lane in a depth-sorted 2.5D world.
 - **Things to do, not just places to go** — take a seat on a bench or picnic blanket, fish off the pond jetty, shake apples out of the trees, feed the ducks and take a balloon from the cart by the gate. Each one is shared: everyone sees you sit, cast, pluck and drift past with a balloon.
+- **Two playable rides** — the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are real timing games. Each ride offers two ways to play: a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride with no prize. Stop the moving marker in the gold band three times.
 - **Shared multiplayer** — visitors see each other move, chat in-world and send emotes in real time. The server owns the park's wanderers, so everyone meets the same cast.
 - **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
 - **A little soundtrack** — a generated music-box waltz and soft chimes. Toggle it with the speaker button.
@@ -61,7 +62,8 @@ npm start
 | `Enter` or `/` | Open chat |
 | `Esc` | Close chat or a dialog |
 | `1` – `5` | Wave, heart, dance, laugh, twinkle-hop |
-| `E` | Do the thing you're standing next to (sit, fish, pick, feed, balloon) |
+| `E` | Do the thing you're standing next to (sit, fish, pick, feed, balloon, board a ride) |
+| `Space` / `E` on a ride | Stop the marker in the gold band |
 | Touch joystick | Walk (appears on touch screens) |
 | Touch action pill | Same as `E` (appears when something is in reach) |
 
