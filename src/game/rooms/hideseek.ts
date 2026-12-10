@@ -4,6 +4,7 @@ import { CharacterView, type Actor } from '../character-view';
 import { STAFF } from '../../shared/staff';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import { RoomGame, type RoomBlock, type RoomShellView } from './room-base';
 import { addBackdrop, flowerPatch, grassBase, hedgeBorder, treeBlob, vignette } from './paint';
 
@@ -324,7 +325,7 @@ export class HideSeekRoom extends RoomGame {
       }
       if (d < 300 && time > h.giggleAt) {
         h.giggleAt = time + 4200 + Math.random() * 2000;
-        h.view.say(GIGGLES[Math.floor(Math.random() * GIGGLES.length)], 1200);
+        h.view.say(t(GIGGLES[Math.floor(Math.random() * GIGGLES.length)]), 1200);
         h.view.hop();
       }
     }
@@ -351,11 +352,11 @@ export class HideSeekRoom extends RoomGame {
     this.found += 1;
     this.coins += 3;
     h.view.setTagVisible(true);
-    h.view.say('You found me!', 2200);
+    h.view.say(t('You found me!'), 2200);
     h.view.hop();
     h.actor.x += h.actor.x > this.shell.player.x ? 46 : -46;
     h.actor.y += 44;
-    this.shell.toast(`Found ${h.actor.name} by ${SPOTS[h.spot].label}!`);
+    this.shell.toast(t('Found {name} by {spot}!', { name: h.actor.name, spot: t(SPOTS[h.spot].label) }));
     this.hud();
   }
 
@@ -377,11 +378,13 @@ export class HideSeekRoom extends RoomGame {
         coins: this.coins,
         prize: won ? 'trophy' : undefined,
         message: won
-          ? `🙈 All three found! A trophy and ${this.coins} coins.`
-          : `🙈 You found ${this.found}/3 — ${this.coins} coins for the search.`,
+          ? t('🙈 All three found! A trophy and {coins} coins.', { coins: this.coins })
+          : t('🙈 You found {found}/3 — {coins} coins for the search.', { found: this.found, coins: this.coins }),
       },
-      won ? 'ALL FOUND!' : 'TIME!',
-      won ? 'Three friends, three good hiding spots.' : `${this.found}/3 found — the others were still giggling.`,
+      won ? t('ALL FOUND!') : t('TIME!'),
+      won
+        ? t('Three friends, three good hiding spots.')
+        : t('{found}/3 found — the others were still giggling.', { found: this.found }),
     );
   }
 
@@ -391,12 +394,15 @@ export class HideSeekRoom extends RoomGame {
 
   hudState(): GameHudState {
     if (this.stage === 'done') {
-      return { title: this.title, big: `${this.found}/3`, sub: 'Back to the park…', pct: this.found / 3, canStop: false };
+      return { title: t(this.title), big: `${this.found}/3`, sub: t('Back to the park…'), pct: this.found / 3, canStop: false };
     }
     return {
-      title: this.title,
+      title: t(this.title),
       big: Math.ceil(this.remain) + 's',
-      sub: `Found ${this.found}/3 · ${this.hint || 'Listen for giggles…'}`,
+      sub: t('Found {found}/3 · {hint}', {
+        found: this.found,
+        hint: this.hint ? t(this.hint) : t('Listen for giggles…'),
+      }),
       pct: this.found / 3,
       canStop: false,
     };

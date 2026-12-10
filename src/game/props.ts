@@ -1,4 +1,5 @@
 import { canvasOf, dropShadow, ellipse, fillAt, mulberry32, rgba, rr, shade, star, strokeAt, type Ctx } from './art';
+import { t } from '../i18n';
 
 const INK = '#34263f';
 const CREAM = '#fff6e6';
@@ -220,7 +221,7 @@ function stall(ctx: Ctx, w: number, h: number, variant: number): void {
   ctx.font = '800 13px "Baloo 2", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('FRESH & TASTY', w / 2, top + 42);
+  ctx.fillText(t('FRESH & TASTY'), w / 2, top + 42);
 }
 
 function flowers(ctx: Ctx, w: number, h: number, variant: number): void {
@@ -373,7 +374,7 @@ function arch(ctx: Ctx, w: number, h: number): void {
   ctx.fillText('togetherland', w / 2, base - 148);
   ctx.fillStyle = CORAL;
   ctx.font = '800 16px "Baloo 2", system-ui, sans-serif';
-  ctx.fillText('A TINY SHARED THEME PARK', w / 2, base - 112);
+  ctx.fillText(t('A TINY SHARED THEME PARK'), w / 2, base - 112);
 
   const flagCols = [CORAL, SUN, MINT, SKY, GRAPE];
   ctx.strokeStyle = 'rgba(52,38,63,0.5)';
@@ -491,7 +492,7 @@ function signpost(ctx: Ctx, w: number, h: number): void {
     ctx.font = '700 10px "Nunito", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(b.label, x + bw / 2, b.y + 10);
+    ctx.fillText(t(b.label), x + bw / 2, b.y + 10);
     fillAt(ctx, '#b98a5e', () => {
       ctx.moveTo(b.dir === 1 ? x + bw : x, b.y + 10);
       ctx.lineTo(b.dir === 1 ? x + bw + 7 : x - 7, b.y + 10);

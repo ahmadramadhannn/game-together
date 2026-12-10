@@ -215,6 +215,7 @@ img, canvas { display: block; max-width: 100%; }
 }
 
 .icon-btn:hover { transform: translateY(-2px); background: #fff; }
+.lang-btn { font-size: 13px; letter-spacing: 0.04em; }
 
 /* ---------------------------------------------------------- */
 /* Hero                                                       */

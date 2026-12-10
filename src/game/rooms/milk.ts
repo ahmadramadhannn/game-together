@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from '../art';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import { RoomGame, type RoomBlock, type RoomShellView } from './room-base';
 import { addBackdrop, vignette } from './paint';
 
@@ -359,10 +360,10 @@ export class MilkRoom extends RoomGame {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '800 26px "Baloo 2", "Nunito", system-ui, sans-serif';
-      ctx.fillText('MILK BAR', 926, 149);
+      ctx.fillText(t('MILK BAR'), 926, 149);
       ctx.font = '700 12px "Nunito", system-ui, sans-serif';
       ctx.fillStyle = '#96715a';
-      ctx.fillText('FRESH · WARM · MOO', 926, 169);
+      ctx.fillText(t('FRESH · WARM · MOO'), 926, 169);
       vignette(ctx, W, H, 0.34);
     });
 
@@ -398,7 +399,7 @@ export class MilkRoom extends RoomGame {
     scene.tweens.add({ targets: this.cow, y: 472, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     scene.cameras.main.fadeIn(320, 24, 18, 12);
     this.hud();
-    this.shell.toast('Walk up beside Milly, then squeeze when the needle crosses the gold band.');
+    this.shell.toast(t('Walk up beside Milly, then squeeze when the needle crosses the gold band.'));
   }
 
   private stool!: Phaser.GameObjects.Image;
@@ -448,7 +449,7 @@ export class MilkRoom extends RoomGame {
     if (this.stage === 'done') return;
     if (this.stage === 'walk') {
       if (!this.ready) {
-        this.shell.toast('Walk up beside the bucket first!');
+        this.shell.toast(t('Walk up beside the bucket first!'));
         return;
       }
       this.stage = 'milk';
@@ -467,19 +468,23 @@ export class MilkRoom extends RoomGame {
       this.cow.setTexture('room-cow-bliss');
       this.shell.player.view.hop();
       this.splash(8);
-      this.shell.toast(`Perfect squeeze! +${gain.toFixed(0)}%${this.combo > 1 ? ` · combo ×${this.combo}` : ''}`);
+      this.shell.toast(
+        this.combo > 1
+          ? t('Perfect squeeze! +{gain}% · combo ×{combo}', { gain: gain.toFixed(0), combo: this.combo })
+          : t('Perfect squeeze! +{gain}%', { gain: gain.toFixed(0) }),
+      );
     } else if (d <= this.band / 2 + 0.08) {
       this.combo = 0;
       this.fill = Math.min(100, this.fill + 5);
       this.streamUntil = time + 320;
       this.splash(3);
-      this.shell.toast('A dribble… +5%. Aim for the middle of the band.');
+      this.shell.toast(t('A dribble… +5%. Aim for the middle of the band.'));
     } else {
       this.combo = 0;
       this.staggerUntil = time + 480;
       this.cow.setTexture('room-cow');
       this.shell.gameScene.cameras.main.shake(120, 0.0022);
-      this.shell.toast('Milly nudges you — missed the band!');
+      this.shell.toast(t('Milly nudges you — missed the band!'));
     }
     this.center = 0.26 + Math.random() * 0.48;
     this.needleT += 0.6 + Math.random();
@@ -515,11 +520,13 @@ export class MilkRoom extends RoomGame {
         coins: this.coins,
         prize: this.won ? 'plush' : undefined,
         message: this.won
-          ? `🥛 ${Math.round(this.fill)}% milked — a plush cow and ${this.coins} coins!`
-          : `🥛 ${Math.round(this.fill)}% — Milly keeps her prize. ${this.coins} coins for the try.`,
+          ? t('🥛 {fill}% milked — a plush cow and {coins} coins!', { fill: Math.round(this.fill), coins: this.coins })
+          : t('🥛 {fill}% — Milly keeps her prize. {coins} coins for the try.', { fill: Math.round(this.fill), coins: this.coins }),
       },
       `${Math.round(this.fill)}%`,
-      this.won ? 'Bucket filled — plush prize unlocked!' : `${TARGET}% fills the bucket for the plush.`,
+      this.won
+        ? t('Bucket filled — plush prize unlocked!')
+        : t('{target}% fills the bucket for the plush.', { target: TARGET }),
     );
   }
 
@@ -529,25 +536,29 @@ export class MilkRoom extends RoomGame {
 
   hudState(): GameHudState {
     if (this.stage === 'done') {
-      return { title: this.title, big: `${Math.round(this.fill)}%`, sub: 'Back to the park…', pct: this.fill / 100, canStop: false };
+      return { title: t(this.title), big: `${Math.round(this.fill)}%`, sub: t('Back to the park…'), pct: this.fill / 100, canStop: false };
     }
     if (this.stage === 'walk') {
       return {
-        title: this.title,
+        title: t(this.title),
         big: '30s',
-        sub: this.ready ? 'Press Squeeze (Space / E) to start milking!' : 'Walk up beside Milly’s bucket.',
+        sub: this.ready ? t('Press Squeeze (Space / E) to start milking!') : t('Walk up beside Milly’s bucket.'),
         pct: 0,
         canStop: false,
       };
     }
     return {
-      title: this.title,
+      title: t(this.title),
       big: Math.floor(this.fill) + '%',
-      sub: `${Math.ceil(this.remain)}s · ${this.combo > 1 ? 'combo ×' + this.combo : 'squeeze in the gold band'} · ${TARGET}% to win`,
+      sub: t('{time}s · {mid} · {target}% to win', {
+        time: Math.ceil(this.remain),
+        mid: this.combo > 1 ? t('combo ×{combo}', { combo: this.combo }) : t('squeeze in the gold band'),
+        target: TARGET,
+      }),
       pct: this.fill / 100,
       meter: { marker: this.needle, start: Math.max(0, this.center - this.band / 2), width: this.band },
       canStop: true,
-      stopLabel: 'Squeeze!',
+      stopLabel: t('Squeeze!'),
     };
   }
 

@@ -9,6 +9,7 @@ import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props'
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import { MiniGames, type MiniGameHost } from './minigames';
 import { GAME_BOOTHS, type GameId } from './games/booths';
+import { t } from '../i18n';
 import { RoomScene } from './rooms/room-shell';
 import type { RoomResult } from './rooms/room-base';
 import {
@@ -209,7 +210,7 @@ function rideGateTexture(name: string, icon: string): HTMLCanvasElement {
   ctx.fillText(icon + ' ' + name.toUpperCase(), 120, 25);
   ctx.font = '800 12px "Nunito", system-ui, sans-serif';
   ctx.fillStyle = '#6c5b7b';
-  ctx.fillText('E · 🎟️ OR FREE', 120, 58);
+  ctx.fillText(t('E · 🎟️ OR FREE'), 120, 58);
   return canvas;
 }
 
@@ -382,7 +383,7 @@ class ParkScene extends Phaser.Scene {
     if (this.walletIsFresh) {
       saveWallet(this.wallet);
       this.time.delayedCall(1200, () =>
-        this.hooks.onToast('Welcome to Togetherland! 🎟️ ' + this.wallet.tickets + ' tickets and ⭐ ' + this.wallet.coins + ' coins to start — the ticket booth by the gates tops you up.'),
+        this.hooks.onToast(t('Welcome to Togetherland! 🎟️ {tickets} tickets and ⭐ {coins} coins to start — the ticket booth by the gates tops you up.', { tickets: this.wallet.tickets, coins: this.wallet.coins })),
       );
     }
     this.lastZone = zoneAt(this.self.x, this.self.y);
@@ -503,7 +504,7 @@ class ParkScene extends Phaser.Scene {
     if (!this.textures.exists('bench-eyes')) this.textures.addCanvas('bench-eyes', benchEyesTexture());
     for (const ride of Object.values(RIDES)) {
       const key = 'ride-gate-' + ride.id;
-      if (!this.textures.exists(key)) this.textures.addCanvas(key, rideGateTexture(ride.name, ride.icon));
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, rideGateTexture(t(ride.name), ride.icon));
       this.add.image(ride.x, ride.y + 22, key).setOrigin(0.5, 1).setDepth(ride.y - 2).setAlpha(0.96);
     }
     // Benches double as seats; a pair of eyes peeks over the backrest so the
@@ -719,7 +720,7 @@ class ParkScene extends Phaser.Scene {
     this.hooks.onNet('solo');
     if (!this.offlineToast) {
       this.offlineToast = true;
-      this.hooks.onToast('The park server is napping — exploring solo while we reconnect.');
+      this.hooks.onToast(t('The park server is napping — exploring solo while we reconnect.'));
     }
     this.clearServerPeople();
     this.spawnSoloNpcs();
@@ -902,7 +903,7 @@ class ParkScene extends Phaser.Scene {
     const x = this.self.x;
     const y = this.self.y;
     if (this.rideGame) return null;
-    if (this.seat) return { kind: 'stand', label: 'Stand up', target: this.seat.spotId };
+    if (this.seat) return { kind: 'stand', label: t('Stand up'), target: this.seat.spotId };
     if (this.fishUntil !== 0) return null;
     // Mini-game prompts: priority ones (climbing out of the water) win at
     // once; during a scored session everything else steps aside.
@@ -914,13 +915,13 @@ class ParkScene extends Phaser.Scene {
     // steal the prompt from the fruit tree you're standing under.
     const options: { d: number; prompt: ActionPrompt }[] = [];
     const dock = dockDistance(x, y);
-    if (dock < 122) options.push({ d: dock - 30, prompt: { kind: 'fish', label: 'Cast a line', target: 'dock' } });
+    if (dock < 122) options.push({ d: dock - 30, prompt: { kind: 'fish', label: t('Cast a line'), target: 'dock' } });
     for (const spot of SIT_SPOTS) {
       const d = Math.hypot(spot.sitX - x, spot.sitY - y);
       if (d < 100) {
         options.push({
           d,
-          prompt: { kind: 'sit', label: spot.kind === 'bench' ? 'Take a seat' : 'Sit on the blanket', target: spot.id },
+          prompt: { kind: 'sit', label: spot.kind === 'bench' ? t('Take a seat') : t('Sit on the blanket'), target: spot.id },
         });
       }
     }
@@ -930,24 +931,24 @@ class ParkScene extends Phaser.Scene {
       if (d < reach.r) {
         options.push({
           d: d - (entry.spot.shape === 'tree' ? 8 : 0),
-          prompt: { kind: 'pick', label: HARVEST[entry.kind].prompt, target: entry.spot.id, icon: ITEM_ICONS[entry.kind] },
+          prompt: { kind: 'pick', label: t(HARVEST[entry.kind].prompt), target: entry.spot.id, icon: ITEM_ICONS[entry.kind] },
         });
       }
     }
     for (const spot of FEED_SPOTS) {
       const d = Math.hypot(spot.x - x, spot.y - y);
-      if (d < 96) options.push({ d, prompt: { kind: 'feed', label: 'Feed the ducks', target: spot.id } });
+      if (d < 96) options.push({ d, prompt: { kind: 'feed', label: t('Feed the ducks'), target: spot.id } });
     }
     {
       const d = Math.hypot(BALLOON_SPOT.x - x, BALLOON_SPOT.y - y);
       if (d < 104 && !this.balloon) {
-        options.push({ d, prompt: { kind: 'balloon', label: 'Take a balloon', target: BALLOON_SPOT.id } });
+        options.push({ d, prompt: { kind: 'balloon', label: t('Take a balloon'), target: BALLOON_SPOT.id } });
       }
     }
     for (const ride of Object.values(RIDES)) {
       const d = Math.hypot(ride.x - x, ride.y - y);
       if (d < 130) {
-        options.push({ d, prompt: { kind: 'play', label: 'Ride the ' + ride.name, target: ride.id, icon: ride.icon } });
+        options.push({ d, prompt: { kind: 'play', label: t('Ride the {name}', { name: t(ride.name) }), target: ride.id, icon: ride.icon } });
       }
     }
     if (mini) options.push({ d: mini.d, prompt: mini.prompt });
@@ -997,23 +998,23 @@ class ParkScene extends Phaser.Scene {
     this.setStick(0, 0);
     this.self.moving = false;
     openModal({
-      title: ride.icon + ' ' + ride.name,
+      title: ride.icon + ' ' + t(ride.name),
       body:
-        '<p>' + ride.blurb + '</p>' +
-        '<p>Stop the moving marker inside the gold band. Three rounds, and a good stop counts each time.</p>' +
-        '<p><strong>Ticket ride · ' + RIDE_COST + ' 🎟️</strong> — win a prize and coins with two or more good stops.<br>' +
-        '<strong>Free ride</strong> — no ticket, no prize, just the view.</p>' +
-        '<p>You have 🎟️ ' + tickets + '. The ticket booth by the gates trades ⭐ coins for more tickets.</p>',
+        '<p>' + t(ride.blurb) + '</p>' +
+        '<p>' + t('Stop the moving marker inside the gold band. Three rounds, and a good stop counts each time.') + '</p>' +
+        '<p><strong>' + t('Ticket ride · {cost} 🎟️', { cost: RIDE_COST }) + '</strong> — ' + t('win a prize and coins with two or more good stops.') + '<br>' +
+        '<strong>' + t('Free ride') + '</strong> — ' + t('no ticket, no prize, just the view.') + '</p>' +
+        '<p>' + t('You have 🎟️ {tickets}. The ticket booth by the gates trades ⭐ coins for more tickets.', { tickets }) + '</p>',
       actions: [
         {
-          label: canPay ? '🎟️ Ride with ' + RIDE_COST + ' ticket' : '🎟️ Need a ticket for the prize ride',
+          label: canPay ? t('🎟️ Ride with {cost} ticket', { cost: RIDE_COST }) : t('🎟️ Need a ticket for the prize ride'),
           primary: true,
           onClick: () => {
             if (canPay) this.beginRide(id, 'paid');
-            else this.hooks.onToast('No tickets left — the ticket booth by the gates trades coins for them.');
+            else this.hooks.onToast(t('No tickets left — the ticket booth by the gates trades coins for them.'));
           },
         },
-        { label: '🆓 Ride for free', onClick: () => this.beginRide(id, 'free') },
+        { label: t('🆓 Ride for free'), onClick: () => this.beginRide(id, 'free') },
       ],
     });
   }
@@ -1023,7 +1024,7 @@ class ParkScene extends Phaser.Scene {
     if (mode === 'paid') {
       const next = spendTicket(this.wallet, RIDE_COST);
       if (!next) {
-        this.hooks.onToast('No tickets left — the ticket booth by the gates trades coins for them.');
+        this.hooks.onToast(t('No tickets left — the ticket booth by the gates trades coins for them.'));
         return;
       }
       this.setWallet(next);
@@ -1054,8 +1055,8 @@ class ParkScene extends Phaser.Scene {
     this.publishGame();
     this.hooks.onToast(
       ride === 'ferris'
-        ? 'The Sky Wheel is rolling a gondola up to the deck for you…' 
-        : 'The Skyline Run train is rolling into the station for you…',
+        ? t('The Sky Wheel is rolling a gondola up to the deck for you…')
+        : t('The Skyline Run train is rolling into the station for you…'),
     );
   }
 
@@ -1084,7 +1085,7 @@ class ParkScene extends Phaser.Scene {
     const good = offset <= half;
     if (good) g.hits += 1;
     parkAudio.sfx(perfect ? 'win' : good ? 'coin' : 'oops');
-    this.hooks.onAct('play', perfect ? 'Perfect stop!' : good ? 'A good stop!' : 'Not quite…');
+    this.hooks.onAct('play', perfect ? t('Perfect stop!') : good ? t('A good stop!') : t('Not quite…'));
     this.time.delayedCall(perfect ? 620 : 760, () => {
       const game = this.rideGame;
       if (!game || game.phase !== 'play') return;
@@ -1112,13 +1113,13 @@ class ParkScene extends Phaser.Scene {
       this.earnCoins(10);
       this.bumpTally('play', 1);
       parkAudio.sfx('win');
-      result = 'You won ' + ITEM_NAMES[kind] + ' and 10 coins!';
+      result = t('You won {item} and 10 coins!', { item: t(ITEM_NAMES[kind]) });
     } else if (g.mode === 'paid') {
       parkAudio.sfx('oops');
-      result = g.hits + ' of ' + RIDE_ROUNDS + ' good stops — a prize needs 2. Try again!';
+      result = t('{hits} of {rounds} good stops — a prize needs 2. Try again!', { hits: g.hits, rounds: RIDE_ROUNDS });
     } else {
       parkAudio.sfx(won ? 'win' : 'pop');
-      result = won ? 'A smooth free ride — the view was the prize.' : 'A bumpy free ride — try again!';
+      result = won ? t('A smooth free ride — the view was the prize.') : t('A bumpy free ride — try again!');
     }
     g.result = result;
     this.hooks.onToast(result);
@@ -1135,9 +1136,9 @@ class ParkScene extends Phaser.Scene {
     const ride = RIDES[g.ride];
     if (g.phase === 'boarding' || g.phase === 'seating') {
       this.hooks.onGame({
-        title: ride.name,
-        big: 'Boarding…',
-        sub: g.ride === 'ferris' ? 'Rolling a gondola up to the deck for you.' : 'Rolling the train into the station for you.',
+        title: t(ride.name),
+        big: t('Boarding…'),
+        sub: g.ride === 'ferris' ? t('Rolling a gondola up to the deck for you.') : t('Rolling the train into the station for you.'),
         pct: 0,
         canStop: false,
       });
@@ -1145,8 +1146,8 @@ class ParkScene extends Phaser.Scene {
     }
     if (g.phase === 'returning') {
       this.hooks.onGame({
-        title: ride.name,
-        big: g.hits >= 2 ? '🏆 Great ride!' : 'Ride complete',
+        title: t(ride.name),
+        big: g.hits >= 2 ? t('🏆 Great ride!') : t('Ride complete'),
         sub: g.result,
         pct: 1,
         canStop: false,
@@ -1154,13 +1155,13 @@ class ParkScene extends Phaser.Scene {
       return;
     }
     if (g.phase === 'leaving') {
-      this.hooks.onGame({ title: ride.name, big: 'Thanks for riding!', sub: 'Mind the step as you hop out.', pct: 1, canStop: false });
+      this.hooks.onGame({ title: t(ride.name), big: t('Thanks for riding!'), sub: t('Mind the step as you hop out.'), pct: 1, canStop: false });
       return;
     }
     this.hooks.onGame({
-      title: ride.name,
-      big: 'Round ' + g.round + ' / ' + RIDE_ROUNDS,
-      sub: 'Stop in the gold band · ' + g.hits + ' good so far',
+      title: t(ride.name),
+      big: t('Round {round} / {rounds}', { round: g.round, rounds: RIDE_ROUNDS }),
+      sub: t('Stop in the gold band · {hits} good so far', { hits: g.hits }),
       pct: (g.round - 1) / RIDE_ROUNDS,
       meter: { marker: g.marker, start: g.zoneStart, width: g.zoneWidth },
       canStop: !g.locked,
@@ -1279,7 +1280,7 @@ class ParkScene extends Phaser.Scene {
     g.phase = 'play';
     this.newRideRound();
     this.hooks.onToast(
-      g.mode === 'paid' ? 'Ticket in hand — stop the marker in the gold band!' : 'Free ride — stop the marker in the gold band!',
+      g.mode === 'paid' ? t('Ticket in hand — stop the marker in the gold band!') : t('Free ride — stop the marker in the gold band!'),
     );
   }
 
@@ -1395,7 +1396,7 @@ class ParkScene extends Phaser.Scene {
       this.sendMoveNow();
       this.refreshPrompt();
       parkAudio.sfx('hop');
-      this.hooks.onAct('sit', 'Standing back up');
+      this.hooks.onAct('sit', t('Standing back up'));
       this.net?.sendAction('stand', spotId);
       if (wasFishing) this.stopFishing();
       return;
@@ -1412,7 +1413,7 @@ class ParkScene extends Phaser.Scene {
     this.bumpTally('sit', 1);
     parkAudio.sfx('sit');
     this.net?.sendAction('sit', spot.id);
-    this.hooks.onAct('sit', spot.kind === 'picnic' ? 'Picnic blanket' : 'Park bench');
+    this.hooks.onAct('sit', spot.kind === 'picnic' ? t('Picnic blanket') : t('Park bench'));
   }
 
   private facingFor(spot: Spot): Dir {
@@ -1594,7 +1595,7 @@ class ParkScene extends Phaser.Scene {
     if (!this.fishLine) this.fishLine = this.add.graphics().setDepth(CAST_SPOT.y + 2);
     this.drawFishLine();
     parkAudio.sfx('cast');
-    this.hooks.onAct('fish', 'Line in the water');
+    this.hooks.onAct('fish', t('Line in the water'));
 
     const wait = 2200 + Math.random() * 2600;
     this.fishTimer = this.time.delayedCall(wait, () => this.landFish());
@@ -1635,7 +1636,7 @@ class ParkScene extends Phaser.Scene {
     this.earnCoins(isBoot ? COIN_REWARDS.boot : COIN_REWARDS.fish);
     this.myItems.push(item);
     this.bumpTally('fish', 1);
-    this.hooks.onAct('fish', isBoot ? 'An old boot…' : 'A fish on the line!');
+    this.hooks.onAct('fish', isBoot ? t('An old boot…') : t('A fish on the line!'));
     this.net?.sendAction('fish', 'dock');
     this.stopFishing(1400);
   }
@@ -1706,7 +1707,7 @@ class ParkScene extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
     parkAudio.sfx('splash');
     this.earnCoins(COIN_REWARDS.feed);
-    this.hooks.onAct('feed', 'The ducks are on their way');
+    this.hooks.onAct('feed', t('The ducks are on their way'));
     this.bumpTally('feed', 1);
     this.net?.sendAction('feed', spot.id);
   }
@@ -1723,7 +1724,7 @@ class ParkScene extends Phaser.Scene {
     parkAudio.sfx('pluck');
     this.bumpTally('balloon', 1);
     this.earnCoins(COIN_REWARDS.balloon);
-    this.hooks.onAct('balloon', 'Hold on tight!');
+    this.hooks.onAct('balloon', t('Hold on tight!'));
     this.net?.sendAction('balloon', BALLOON_SPOT.id);
     this.time.delayedCall(45000, () => {
       if (!this.balloon) return;
@@ -1788,7 +1789,7 @@ class ParkScene extends Phaser.Scene {
     const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant };
     this.myItems.push(item);
     this.bumpTally('pick', 1);
-    this.hooks.onAct('pick', HARVEST[kind].lines[variant] ?? HARVEST[kind].prompt);
+    this.hooks.onAct('pick', t(HARVEST[kind].lines[variant] ?? HARVEST[kind].prompt));
     this.net?.sendAction('pick', spot.id);
     // Spots run out of crop for a while, then quietly grow it back.
     found.left -= 1;
@@ -2063,7 +2064,7 @@ class ParkScene extends Phaser.Scene {
     if (g.phase === 'play') {
       g.phase = 'returning';
       g.locked = true;
-      g.result = 'Ride ended — heading back to the station.';
+      g.result = t('Ride ended — heading back to the station.');
       this.requestVehicleReturn(g);
       this.publishGame();
     }

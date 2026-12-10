@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from '../art';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import { RoomGame, type RoomBlock, type RoomShellView } from './room-base';
 import { addBackdrop, flowerPatch, grassBase, hedgeBorder, ropeFence, treeBlob, vignette } from './paint';
 
@@ -64,7 +65,7 @@ function flagTexture(index: number, finish: boolean): HTMLCanvasElement {
     ctx.fillStyle = '#fff9e8';
     ctx.textAlign = 'center';
     ctx.font = '800 13px "Baloo 2", "Nunito", system-ui, sans-serif';
-    ctx.fillText('FINISH', 48, 96);
+    ctx.fillText(t('FINISH'), 48, 96);
   }
   return canvas;
 }
@@ -239,7 +240,7 @@ export class FlagDashRoom extends RoomGame {
       stand.fillCircle(800 + i * 78, CENTER.y - RY - 148, 13);
     }
     const sign = scene.add
-      .text(1000, CENTER.y - RY - 210, 'MEADOW SPRINT', {
+      .text(1000, CENTER.y - RY - 210, t('MEADOW SPRINT'), {
         fontFamily: '"Baloo 2", "Nunito", system-ui, sans-serif',
         fontSize: '34px',
         fontStyle: '800',
@@ -259,7 +260,7 @@ export class FlagDashRoom extends RoomGame {
       this.flags.push(flag);
       if (i === 0) {
         scene.add
-          .text(p.x, p.y + 26, 'START', {
+          .text(p.x, p.y + 26, t('START'), {
             fontFamily: '"Baloo 2", "Nunito", system-ui, sans-serif',
             fontSize: '22px',
             fontStyle: '800',
@@ -297,7 +298,7 @@ export class FlagDashRoom extends RoomGame {
         this.startedAt = time;
         this.remain = TIME;
         this.shell.player.view.hop();
-        this.shell.toast('Go! Chase the numbered flags around the loop.');
+        this.shell.toast(t('Go! Chase the numbered flags around the loop.'));
       }
       this.hudIfDirty(time, 100);
       return;
@@ -319,7 +320,7 @@ export class FlagDashRoom extends RoomGame {
       }
       const nt = FLAG_POINTS[this.next];
       this.ring?.setPosition(nt.x, nt.y - 4).setDepth(nt.y - 6);
-      this.shell.toast(this.next === FLAG_POINTS.length - 1 ? 'Last flag — back to the finish!' : `Flag ${this.next} done!`);
+      this.shell.toast(this.next === FLAG_POINTS.length - 1 ? t('Last flag — back to the finish!') : t('Flag {n} done!', { n: this.next }));
     }
     if (this.remain <= 0) {
       this.finishRun(time);
@@ -360,11 +361,15 @@ export class FlagDashRoom extends RoomGame {
         coins: this.coins,
         prize: this.success ? 'medal' : undefined,
         message: this.success
-          ? `🏁 Meadow Sprint cleared in ${used.toFixed(1)}s — a medal and 30 coins!`
-          : `🏁 Finished in ${used.toFixed(1)}s — ${this.remain <= 0 ? 'out of time. ' : ''}8 coins for the run.`,
+          ? t('🏁 Meadow Sprint cleared in {time}s — a medal and 30 coins!', { time: used.toFixed(1) })
+          : this.remain <= 0
+            ? t('🏁 Finished in {time}s — out of time. 8 coins for the run.', { time: used.toFixed(1) })
+            : t('🏁 Finished in {time}s — 8 coins for the run.', { time: used.toFixed(1) }),
       },
-      this.success ? 'FINISH!' : this.remain <= 0 ? 'TIME!' : 'FINISHED',
-      this.success ? `${used.toFixed(1)}s · medal run!` : `${used.toFixed(1)}s · medal time is ${WIN_TIME}s`,
+      this.success ? t('FINISH!') : this.remain <= 0 ? t('TIME!') : t('FINISHED'),
+      this.success
+        ? t('{time}s · medal run!', { time: used.toFixed(1) })
+        : t('{time}s · medal time is {limit}s', { time: used.toFixed(1), limit: WIN_TIME }),
     );
   }
 
@@ -380,18 +385,18 @@ export class FlagDashRoom extends RoomGame {
 
   hudState(): GameHudState {
     if (this.stage === 'countdown') {
-      return { title: this.title, big: 'READY', sub: 'Chase the flags in order: 1 · 2 · 3 · 4 · 5 · finish.', pct: 0, canStop: false };
+      return { title: t(this.title), big: t('READY'), sub: t('Chase the flags in order: 1 · 2 · 3 · 4 · 5 · finish.'), pct: 0, canStop: false };
     }
     if (this.stage === 'done') {
-      return { title: this.title, big: this.success ? 'FINISH!' : 'TIME!', sub: 'Back to the park…', pct: 1, canStop: false };
+      return { title: t(this.title), big: this.success ? t('FINISH!') : t('TIME!'), sub: t('Back to the park…'), pct: 1, canStop: false };
     }
     const p = this.shell.player;
-    const t = FLAG_POINTS[this.next];
-    const d = Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 10);
+    const goal = FLAG_POINTS[this.next];
+    const d = Math.round(Math.hypot(goal.x - p.x, goal.y - p.y) / 10);
     return {
-      title: this.title,
+      title: t(this.title),
       big: this.remain.toFixed(1) + 's',
-      sub: `Flag ${this.next + 1}/${FLAG_POINTS.length} · ${d} m away · hold Shift to sprint`,
+      sub: t('Flag {n}/{total} · {d} m away · hold Shift to sprint', { n: this.next + 1, total: FLAG_POINTS.length, d }),
       pct: this.next / FLAG_POINTS.length,
       canStop: false,
     };
@@ -399,7 +404,7 @@ export class FlagDashRoom extends RoomGame {
 
   leave(): void {
     if (this.stage === 'done') return;
-    this.shell.toast('You jog back to the park gate.');
+    this.shell.toast(t('You jog back to the park gate.'));
   }
 
   override speed(): number {

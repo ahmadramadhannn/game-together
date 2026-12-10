@@ -2,6 +2,7 @@ import { paintAvatar } from '../game/painter';
 import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
+import { t } from '../i18n';
 import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look, type ParkState } from '../shared/protocol';
 import type { ActionPrompt, GameHudState } from '../game/park';
 
@@ -221,7 +222,7 @@ export class ParkHud {
     });
 
     el('hud-name').textContent = opts.name;
-    this.modeLabel.textContent = opts.mode === 'online' ? 'Connecting…' : 'Solo';
+    this.modeLabel.textContent = opts.mode === 'online' ? t('Connecting…') : t('Solo');
     const avatar = el<HTMLCanvasElement>('hud-avatar');
     avatar.width = 96;
     avatar.height = 96;
@@ -367,7 +368,7 @@ export class ParkHud {
   private toggleSound(): void {
     this.soundOn = this.opts.onSound();
     for (const btn of this.soundBtns) btn.textContent = this.soundOn ? '🔊' : '🔇';
-    this.toast(this.soundOn ? 'Sound on' : 'Sound off');
+    this.toast(this.soundOn ? t('Sound on') : t('Sound off'));
   }
 
   setSound(on: boolean): void {
@@ -379,15 +380,15 @@ export class ParkHud {
     this.netState = state;
     this.badge.classList.remove('is-solo', 'is-connecting');
     if (state === 'online') {
-      this.label.textContent = 'Park online';
-      this.modeLabel.textContent = 'Online';
+      this.label.textContent = t('Park online');
+      this.modeLabel.textContent = t('Online');
     } else if (state === 'connecting') {
-      this.label.textContent = 'Finding friends…';
-      this.modeLabel.textContent = 'Connecting…';
+      this.label.textContent = t('Finding friends…');
+      this.modeLabel.textContent = t('Connecting…');
       this.badge.classList.add('is-connecting');
     } else {
-      this.label.textContent = 'Solo stroll';
-      this.modeLabel.textContent = 'Solo';
+      this.label.textContent = t('Solo stroll');
+      this.modeLabel.textContent = t('Solo');
       this.badge.classList.add('is-solo');
     }
     this.paintPeople();
@@ -403,19 +404,19 @@ export class ParkHud {
     const others = Math.max(0, this.total - 1);
     if (this.netState === 'online') {
       if (this.online > 1) {
-        this.people.textContent = others === 1 ? 'You and 1 friend in the park' : 'You and ' + others + ' friends in the park';
+        this.people.textContent = t('You and {count} friends in the park', { count: others });
       } else if (others > 0) {
-        this.people.textContent = others + ' park friends are out strolling';
+        this.people.textContent = t('{count} park friends are out strolling', { count: others });
       } else {
-        this.people.textContent = 'You are the first one here';
+        this.people.textContent = t('You are the first one here');
       }
       return;
     }
     if (this.netState === 'connecting') {
-      this.people.textContent = 'Finding friends…';
+      this.people.textContent = t('Finding friends…');
       return;
     }
-    this.people.textContent = others > 0 ? others + ' park friends pottering about' : 'The park is all yours';
+    this.people.textContent = others > 0 ? t('{count} park friends pottering about', { count: others }) : t('The park is all yours');
   }
 
   setPrompt(prompt: ActionPrompt | null): void {
@@ -460,16 +461,16 @@ export class ParkHud {
       state.wallet.tickets > 0 ? '🎟️ ' + state.wallet.tickets + ' · ⭐ ' + state.wallet.coins : '⭐ ' + state.wallet.coins;
     this.walletLabel.classList.remove('is-low');
     const bits: string[] = [];
-    if (fish) bits.push(fish + ' fish');
-    if (picked) bits.push(picked + ' picked');
-    if (seats) bits.push('sat ' + seats + '×');
-    if (state.tally.feed) bits.push('fed ' + state.tally.feed + '×');
-    if (state.tally.balloon) bits.push('balloons ' + state.tally.balloon + '×');
-    if (state.wallet.plays) bits.push('games ' + state.wallet.plays + '×');
-    else if (state.tally.play) bits.push('games ' + state.tally.play + '×');
-    if (state.wallet.wins) bits.push('won ' + state.wallet.wins + '×');
-    if (state.tally.swim) bits.push('swam ' + state.tally.swim + '×');
-    this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — go play';
+    if (fish) bits.push(t('{count} fish', { count: fish }));
+    if (picked) bits.push(t('{count} picked', { count: picked }));
+    if (seats) bits.push(t('sat {count}×', { count: seats }));
+    if (state.tally.feed) bits.push(t('fed {count}×', { count: state.tally.feed }));
+    if (state.tally.balloon) bits.push(t('balloons {count}×', { count: state.tally.balloon }));
+    if (state.wallet.plays) bits.push(t('games {count}×', { count: state.wallet.plays }));
+    else if (state.tally.play) bits.push(t('games {count}×', { count: state.tally.play }));
+    if (state.wallet.wins) bits.push(t('won {count}×', { count: state.wallet.wins }));
+    if (state.tally.swim) bits.push(t('swam {count}×', { count: state.tally.swim }));
+    this.packStats.textContent = bits.length ? bits.join(' · ') : t('Nothing yet — go play');
     const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
     this.pack.hidden = empty;
     this.pack.classList.toggle('is-empty', empty);
@@ -486,7 +487,7 @@ export class ParkHud {
     const meter = state.meter ?? null;
     this.gameMeter.hidden = meter === null;
     this.gameStop.hidden = !state.canStop;
-    this.gameStop.textContent = state.stopLabel ?? 'Stop';
+    this.gameStop.textContent = state.stopLabel ?? t('Stop');
     if (meter) {
       this.gameZone.style.left = (meter.start * 100).toFixed(2) + '%';
       this.gameZone.style.width = (meter.width * 100).toFixed(2) + '%';
@@ -496,14 +497,14 @@ export class ParkHud {
 
   setZone(zone: Zone): void {
     this.lastZone = zone;
-    this.mapLabel.textContent = 'MAP · ' + ZONE_NAMES[zone].toUpperCase();
+    this.mapLabel.textContent = t('MAP') + ' · ' + t(ZONE_NAMES[zone]).toUpperCase();
   }
 
   addChat(name: string, text: string, self: boolean): void {
     const row = document.createElement('div');
     row.className = 'chat-entry';
     const who = document.createElement('strong');
-    who.textContent = self ? name + ' (you)' : name;
+    who.textContent = self ? t('{name} (you)', { name }) : name;
     row.append(who, document.createTextNode(' ' + text));
     this.log.appendChild(row);
     while (this.log.children.length > 26) this.log.removeChild(this.log.firstElementChild!);

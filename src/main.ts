@@ -5,8 +5,10 @@ import { loadProfile } from './data/profile';
 import { Creator } from './ui/creator';
 import { ParkHud } from './ui/hud';
 import { closeModal, isModalOpen, openModal, wireModal } from './ui/modal';
+import { currentLang, pick, setLang, t, translateDom } from './i18n';
 
 document.documentElement.classList.add('js-ready');
+translateDom();
 wireModal();
 
 const SOUND_KEY = 'togetherland.sound';
@@ -26,7 +28,7 @@ function paintSoundButton(): void {
   if (!btn) return;
   btn.textContent = soundOn ? '🔊' : '🔇';
   btn.setAttribute('aria-pressed', String(soundOn));
-  btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
+  btn.title = soundOn ? t('Mute sound') : t('Unmute sound');
 }
 
 function saveSound(): void {
@@ -47,6 +49,15 @@ function toggleSound(): boolean {
   return soundOn;
 }
 
+function wireLang(): void {
+  const btn = document.getElementById('lang-toggle');
+  if (!btn) return;
+  const other = currentLang() === 'id' ? 'en' : 'id';
+  btn.textContent = other === 'id' ? 'ID' : 'EN';
+  btn.title = other === 'id' ? 'Bahasa Indonesia' : 'English';
+  btn.addEventListener('click', () => setLang(other));
+}
+
 function wireSound(): void {
   paintSoundButton();
   document.getElementById('sound-toggle')?.addEventListener('click', () => {
@@ -54,7 +65,7 @@ function wireSound(): void {
   });
 }
 
-const HELP_BODY = `
+const HELP_BODY_EN = `
   <p><strong>Stroll the park.</strong> Everyone you pass is a real visitor — the park is shared. Wave, chat, or just wander together.</p>
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
@@ -70,10 +81,27 @@ const HELP_BODY = `
   <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
 `;
 
+const HELP_BODY_ID = `
+  <p><strong>Jalan-jalan di taman.</strong> Setiap pengunjung yang kamu lewati adalah pengunjung sungguhan — tamannya dipakai bersama. Lambaikan tangan, mengobrol, atau sekadar berkeliling bersama-sama.</p>
+  <ul>
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah untuk berjalan (tahan <kbd>Shift</kbd> untuk berjalan lebih cepat)</li>
+    <li><kbd>Enter</kbd> untuk mengobrol, <kbd>Esc</kbd> untuk menutup obrolan</li>
+    <li><kbd>1</kbd>–<kbd>5</kbd> untuk melambai, mengirim cinta, menari, tertawa, atau melompat-lompat</li>
+    <li><kbd>Spasi</kbd> untuk lompat kecil</li>
+    <li><kbd>E</kbd> (atau tombol yang mengambang) untuk duduk, memancing, memetik buah dan bunga, memberi makan bebek, mengambil balon, atau naik wahana</li>
+    <li>Di wahana, hentikan penanda di pita emas dengan <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
+  </ul>
+  <p><strong>Naik wahana:</strong> Roda Langit di padang rumput barat dan kereta Skyline Run di pagar utara bisa dimainkan. Masing-masing punya dua cara naik — naik dengan 🎟️ tiket yang bisa memenangkan hadiah dan 10 koin, atau naik gratis hanya untuk menikmati pemandangan. Naik dengan tiket untuk hadiahnya, atau naik gratis untuk latihan waktu.</p>
+  <p><strong>Jadikan taman milikmu:</strong> duduk di bangku dan alas piknik, taburkan remah roti untuk bebek dari tepi kolam, berjalan ke dermaga dan memancing, petik apa pun yang sudah matang — apel dan jeruk di pohon, stroberi dan blueberi di semak, bunga di kebun, dan apa pun yang sedang berbuah di pohon musiman tua pada musim ini — dan ambil balon dari gerobak dekat gerbang. Apa pun yang kamu lakukan, semua orang lain bisa melihatnya.</p>
+  <p><strong>Hal-hal untuk ditemukan:</strong> Roda Langit di padang rumput barat, komidi putar dan panggung musik di timur air mancur, jalur jajanan di tenggara, dan kolam bebek lewat jalur taman. Kereta Skyline Run berputar di belakang pagar utara.</p>
+  <p>Tampilanmu disimpan di perangkat ini, jadi taman akan mengingatmu lain kali. 🌷</p>
+`;
+
+const helpBody = (): string => pick(HELP_BODY_EN, HELP_BODY_ID);
 function wireHelp(): void {
   document.getElementById('help-button')?.addEventListener('click', () => {
     setCloset(false, false);
-    openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the lobby', primary: true }] });
+    openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the lobby'), primary: true }] });
   });
 }
 
@@ -87,11 +115,11 @@ async function refreshParkStatus(): Promise<void> {
     const data = (await res.json()) as { players?: number };
     const players = Math.max(0, Number(data.players) || 0);
     label.textContent = players === 0
-      ? 'The park is quiet — be the first in'
-      : `${players} visitor${players === 1 ? '' : 's'} wandering right now`;
+      ? t('The park is quiet — be the first in')
+      : t(players === 1 ? '{count} visitor wandering right now' : '{count} visitors wandering right now', { count: players });
     badge?.classList.add('is-live');
   } catch {
-    label.textContent = 'Solo mode available';
+    label.textContent = t('Solo mode available');
     badge?.classList.remove('is-live');
   }
 }
@@ -177,10 +205,10 @@ function paintLobby(): void {
   const name = loadProfile()?.name.trim();
   if (note) {
     note.textContent = name
-      ? `Welcome back, ${name}. Your look is saved on this device.`
-      : 'Make a little you — your look is saved on this device.';
+      ? t('Welcome back, {name}. Your look is saved on this device.', { name })
+      : t('Make a little you — your look is saved on this device.');
   }
-  if (door) door.title = name ? `Enter the park as ${name}` : 'Enter the park';
+  if (door) door.title = name ? t('Enter the park as {name}', { name }) : t('Enter the park');
 }
 
 /** The splash is a few seconds of hello, then it hands over to the lobby. */
@@ -246,7 +274,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
   closeModal();
   showGameScreen();
   const sub = document.getElementById('loading-sub');
-  if (sub) sub.textContent = payload.mode === 'online' ? 'Opening the gates and finding friends…' : 'Opening the gates…';
+  if (sub) sub.textContent = payload.mode === 'online' ? t('Opening the gates and finding friends…') : t('Opening the gates…');
 
   await waitForFonts();
 
@@ -256,7 +284,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
         if (!handle) return;
         finishBoot();
         if (payload.mode === 'online') {
-          hud?.toast('The gates are open — say hi to whoever wanders by.');
+          hud?.toast(t('The gates are open — say hi to whoever wanders by.'));
         }
       },
       onNet: (state) => hud?.setNet(state),
@@ -284,7 +312,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
       onSound: () => toggleSound(),
-      onHelp: () => openModal({ title: 'How to play', body: HELP_BODY, actions: [{ label: 'Back to the park', primary: true }] }),
+      onHelp: () => openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the park'), primary: true }] }),
       snapshot: () => active.snapshot(),
     });
     hud.setSound(soundOn);
@@ -298,9 +326,9 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
     showLobby();
     booting = false;
     openModal({
-      title: 'The gates jammed',
-      body: '<p>The park ran into a tangle of bunting. Try again — or take a solo stroll while we untangle it.</p>',
-      actions: [{ label: 'Back to the dressing room', primary: true }],
+      title: t('The gates jammed'),
+      body: '<p>' + t('The park ran into a tangle of bunting. Try again — or take a solo stroll while we untangle it.') + '</p>',
+      actions: [{ label: t('Back to the dressing room'), primary: true }],
     });
     console.error(error);
     return;
@@ -311,12 +339,12 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
 
 function askLeave(): void {
   openModal({
-    title: 'Leave the park?',
-    body: '<p>Your visitor pass and look are saved on this device. The park will keep the lights on for you.</p>',
+    title: t('Leave the park?'),
+    body: '<p>' + t('Your visitor pass and look are saved on this device. The park will keep the lights on for you.') + '</p>',
     actions: [
-      { label: 'Stay', onClick: () => undefined },
+      { label: t('Stay'), onClick: () => undefined },
       {
-        label: 'Leave the park',
+        label: t('Leave the park'),
         primary: true,
         onClick: () => {
           leavePark();
@@ -338,6 +366,7 @@ function leavePark(): void {
 }
 
 creator.mount();
+wireLang();
 wireSound();
 wireHelp();
 paintLobby();

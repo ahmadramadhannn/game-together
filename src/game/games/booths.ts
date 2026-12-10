@@ -4,6 +4,7 @@
 
 import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt } from '../art';
 import { paintBoothPreview, PREVIEW_H, PREVIEW_W } from './previews';
+import { t } from '../../i18n';
 
 export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars';
 
@@ -270,7 +271,7 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff6de';
   ctx.font = '800 16px "Baloo 2", "Nunito", system-ui, sans-serif';
-  ctx.fillText(def.short, 140, 220);
+  ctx.fillText(t(def.short), 140, 220);
 
   // Bunting across the front posts.
   strokeAt(ctx, 'rgba(90, 60, 40, 0.55)', 2, () => {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { canvasOf, dropShadow, ellipse, fillAt, mulberry32, rgba, rr, shade, star, strokeAt, type Ctx } from './art';
+import { t } from '../i18n';
 
 const INK = '#34263f';
 const CREAM = '#fff6e6';
@@ -459,7 +460,7 @@ function coasterTrackTexture(spline: Phaser.Curves.Spline): HTMLCanvasElement {
   ctx.font = '800 16px "Baloo 2", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('SKYLINE RUN', 1720, 414);
+  ctx.fillText(t('SKYLINE RUN'), 1720, 414);
   return canvas;
 }
 

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from '../art';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import { RoomGame, type RoomBlock } from './room-base';
 import { addBackdrop, stoneTile, treeBlob, vignette } from './paint';
 
@@ -184,7 +185,7 @@ export class SplashRoom extends RoomGame {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '800 20px "Baloo 2", "Nunito", system-ui, sans-serif';
-      ctx.fillText('START', 95, 92);
+      ctx.fillText(t('START'), 95, 92);
       scene.textures.addCanvas('splash-float', canvas);
     }
     if (!scene.textures.exists('splash-ring')) {
@@ -240,7 +241,7 @@ export class SplashRoom extends RoomGame {
         this.startedAt = time;
         this.remain = TIME;
         this.shell.player.view.hop();
-        this.shell.toast('Swim! Touch the five buoys in order, then come back to the float.');
+        this.shell.toast(t('Swim! Touch the five buoys in order, then come back to the float.'));
       }
       if (time - this.lastHud > 90) {
         this.lastHud = time;
@@ -268,7 +269,7 @@ export class SplashRoom extends RoomGame {
       const nt = this.next < BUOYS.length ? BUOYS[this.next] : START;
       this.target?.setPosition(nt.x, nt.y).setDepth(nt.y - 2);
       this.shell.player.view.hop();
-      this.shell.toast(this.next >= BUOYS.length ? 'All five! Back to the float!' : `Buoy ${this.next}/5!`);
+      this.shell.toast(this.next >= BUOYS.length ? t('All five! Back to the float!') : t('Buoy {n}/5!', { n: this.next }));
     }
     if (this.remain <= 0) {
       this.finishRun(time);
@@ -293,11 +294,15 @@ export class SplashRoom extends RoomGame {
         coins: this.coins,
         prize: this.success ? 'duck' : undefined,
         message: this.success
-          ? `💦 Splash Dash in ${used.toFixed(1)}s — a rubber duck and 30 coins!`
-          : `💦 Finished in ${used.toFixed(1)}s — ${this.remain <= 0 ? 'the buoys got away. ' : ''}8 coins for the swim.`,
+          ? t('💦 Splash Dash in {time}s — a rubber duck and 30 coins!', { time: used.toFixed(1) })
+          : this.remain <= 0
+            ? t('💦 Finished in {time}s — the buoys got away. 8 coins for the swim.', { time: used.toFixed(1) })
+            : t('💦 Finished in {time}s — 8 coins for the swim.', { time: used.toFixed(1) }),
       },
-      this.success ? 'ASHORE!' : this.remain <= 0 ? 'TIME!' : 'FINISHED',
-      this.success ? `${used.toFixed(1)}s · medal swim!` : `${used.toFixed(1)}s · medal time is ${WIN_TIME}s`,
+      this.success ? t('ASHORE!') : this.remain <= 0 ? t('TIME!') : t('FINISHED'),
+      this.success
+        ? t('{time}s · medal swim!', { time: used.toFixed(1) })
+        : t('{time}s · medal time is {limit}s', { time: used.toFixed(1), limit: WIN_TIME }),
     );
   }
 
@@ -307,15 +312,18 @@ export class SplashRoom extends RoomGame {
 
   hudState(): GameHudState {
     if (this.stage === 'countdown') {
-      return { title: this.title, big: 'READY', sub: 'Swim the five buoys in order, then return to the float.', pct: 0, canStop: false };
+      return { title: t(this.title), big: t('READY'), sub: t('Swim the five buoys in order, then return to the float.'), pct: 0, canStop: false };
     }
     if (this.stage === 'done') {
-      return { title: this.title, big: this.success ? 'ASHORE!' : 'TIME!', sub: 'Back to the park…', pct: 1, canStop: false };
+      return { title: t(this.title), big: this.success ? t('ASHORE!') : t('TIME!'), sub: t('Back to the park…'), pct: 1, canStop: false };
     }
     return {
-      title: this.title,
+      title: t(this.title),
       big: this.remain.toFixed(1) + 's',
-      sub: `${this.next}/5 buoys · ${this.next >= BUOYS.length ? 'return to the float' : 'next buoy is ringed'} · Shift to sprint`,
+      sub: t('{n}/5 buoys · {hint} · Shift to sprint', {
+        n: this.next,
+        hint: this.next >= BUOYS.length ? t('return to the float') : t('next buoy is ringed'),
+      }),
       pct: this.next / (BUOYS.length + 1),
       canStop: false,
     };

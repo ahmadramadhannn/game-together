@@ -3,6 +3,7 @@ import { CharacterView, type Actor } from '../character-view';
 import type { Dir } from '../../shared/protocol';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import {
   RoomGame,
   type RoomBlock,
@@ -143,7 +144,7 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     this.room.leave();
     this.close({
       coins: 0,
-      message: 'You step back out into the park.',
+      message: t('You step back out into the park.'),
     });
   }
 

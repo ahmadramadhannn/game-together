@@ -18,6 +18,7 @@ import {
 } from '../data/customization';
 import { animatePortrait, paintThumbnail, type PortraitHandle } from '../game/painter';
 import { loadProfile, profileNameLocked, saveProfile } from '../data/profile';
+import { t } from '../i18n';
 
 export interface CreatorEvents {
   onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo'; pass?: string }) => void;
@@ -113,7 +114,7 @@ export class Creator {
     if (!this.nameLocked) return;
     this.nameInput.readOnly = true;
     this.nameInput.setAttribute('aria-readonly', 'true');
-    this.nameInput.title = 'Name tag locked to this visitor pass';
+    this.nameInput.title = t('Name tag locked to this visitor pass');
     document.getElementById('name-field')?.classList.add('is-locked');
     const badge = document.getElementById('name-lock-badge');
     if (badge) badge.hidden = false;
@@ -123,7 +124,7 @@ export class Creator {
 
   private refreshName(): void {
     const shown = this.name.trim();
-    this.previewName.textContent = shown || 'New friend';
+    this.previewName.textContent = shown || t('New friend');
   }
 
   private setLook(patch: Partial<Look>): void {
@@ -149,8 +150,8 @@ export class Creator {
       btn.dataset.value = String(index);
       btn.dataset.key = key;
       btn.style.setProperty('--swatch', color.hex);
-      btn.title = color.name;
-      btn.setAttribute('aria-label', color.name);
+      btn.title = t(color.name);
+      btn.setAttribute('aria-label', t(color.name));
       btn.addEventListener('click', () => {
         this.setLook({ [key]: index } as Partial<Look>);
       });
@@ -174,8 +175,8 @@ export class Creator {
       btn.type = 'button';
       btn.className = 'thumb';
       btn.dataset.value = item.id;
-      btn.title = item.label;
-      btn.setAttribute('aria-label', item.label);
+      btn.title = t(item.label);
+      btn.setAttribute('aria-label', t(item.label));
 
       if (item.id === 'none' || item.id === 'bald') {
         const empty = document.createElement('div');
@@ -187,7 +188,7 @@ export class Creator {
         canvas.width = 192;
         canvas.height = 192;
         const label = document.createElement('span');
-        label.textContent = item.label;
+        label.textContent = t(item.label);
         btn.append(canvas, label);
       }
 

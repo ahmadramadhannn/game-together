@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, rr, star, strokeAt } from '../art';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
+import { t } from '../../i18n';
 import { RoomGame, type RoomBlock } from './room-base';
 import { addBackdrop, lanternString, nightSky, stoneTile, starDecor, vignette } from './paint';
 
@@ -180,7 +181,7 @@ export class StarCatchRoom extends RoomGame {
     this.startedAt = scene.time.now;
     this.nextSpawn = this.startedAt + 500;
     scene.cameras.main.fadeIn(360, 8, 6, 20);
-    this.shell.toast('Lantern-stars drift down over the terrace — stand in a dashed ring as one lands.');
+    this.shell.toast(t('Lantern-stars drift down over the terrace — stand in a dashed ring as one lands.'));
     this.hud();
   }
 
@@ -281,7 +282,7 @@ export class StarCatchRoom extends RoomGame {
       });
     }
     const label = scene.add
-      .text(s.x, s.groundY - 60, this.streak > 1 ? `+1 ×${this.streak}` : '+1', {
+      .text(s.x, s.groundY - 60, this.streak > 1 ? t('+1 ×{streak}', { streak: this.streak }) : '+1', {
         fontFamily: '"Baloo 2", "Nunito", system-ui, sans-serif',
         fontSize: '22px',
         fontStyle: '800',
@@ -293,7 +294,7 @@ export class StarCatchRoom extends RoomGame {
       .setDepth(90000);
     scene.tweens.add({ targets: label, y: label.y - 42, alpha: 0, duration: 800, onComplete: () => label.destroy() });
     this.shell.player.view.hop();
-    if (this.streak > 0 && this.streak % 4 === 0) this.shell.toast(`${this.streak} in a row! A bonus coin.`);
+    if (this.streak > 0 && this.streak % 4 === 0) this.shell.toast(t('{streak} in a row! A bonus coin.', { streak: this.streak }));
     this.hud();
   }
 
@@ -333,11 +334,13 @@ export class StarCatchRoom extends RoomGame {
         coins: this.coins,
         prize: won ? 'kite' : undefined,
         message: won
-          ? `⭐ ${this.caught} stars caught — a kite and ${this.coins} coins!`
-          : `⭐ ${this.caught}/${TARGET} stars — ${this.coins} coins for the night sky.`,
+          ? t('⭐ {caught} stars caught — a kite and {coins} coins!', { caught: this.caught, coins: this.coins })
+          : t('⭐ {caught}/{target} stars — {coins} coins for the night sky.', { caught: this.caught, target: TARGET, coins: this.coins }),
       },
-      won ? 'TWELVE!' : 'TIME!',
-      won ? `Best streak ×${this.best} · a pocketful of lantern light.` : `${this.caught}/${TARGET} caught · best streak ×${this.best}`,
+      won ? t('TWELVE!') : t('TIME!'),
+      won
+        ? t('Best streak ×{best} · a pocketful of lantern light.', { best: this.best })
+        : t('{caught}/{target} caught · best streak ×{best}', { caught: this.caught, target: TARGET, best: this.best }),
     );
   }
 
@@ -347,12 +350,12 @@ export class StarCatchRoom extends RoomGame {
 
   hudState(): GameHudState {
     if (this.stage === 'done') {
-      return { title: this.title, big: this.wins ? 'TWELVE!' : 'TIME!', sub: 'Back to the park…', pct: this.caught / TARGET, canStop: false };
+      return { title: t(this.title), big: this.wins ? t('TWELVE!') : t('TIME!'), sub: t('Back to the park…'), pct: this.caught / TARGET, canStop: false };
     }
     return {
-      title: this.title,
+      title: t(this.title),
       big: String(this.caught),
-      sub: `of ${TARGET} · ${Math.ceil(this.remain)}s left · streak ×${this.streak}`,
+      sub: t('of {target} · {time}s left · streak ×{streak}', { target: TARGET, time: Math.ceil(this.remain), streak: this.streak }),
       pct: this.caught / TARGET,
       canStop: false,
     };

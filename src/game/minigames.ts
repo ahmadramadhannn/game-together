@@ -3,6 +3,7 @@ import type { ActionPrompt, GameHudState } from './park';
 import { BOOTH_LIST, GAME_BOOTHS, standMarkerTexture, boothTexture, type BoothGuide, type GameBoothDef, type GameId } from './games/booths';
 import { boothPreviewCanvas } from './games/previews';
 import { openModal } from '../ui/modal';
+import { t } from '../i18n';
 
 /** The slice of the park the booths need: a scene, a toast and the room door. */
 export interface MiniGameHost {
@@ -113,7 +114,7 @@ export class MiniGames {
     this.highlight = best.id;
     return {
       d: bestD,
-      prompt: { kind: 'play', label: `Check out ${best.name}`, target: best.id, icon: best.icon },
+      prompt: { kind: 'play', label: t('Check out {name}', { name: t(best.name) }), target: best.id, icon: best.icon },
     };
   }
 
@@ -122,13 +123,13 @@ export class MiniGames {
     const def = (GAME_BOOTHS as Record<string, GameBoothDef | undefined>)[target];
     if (!def) return false;
     openModal({
-      title: `${def.icon} ${def.name}`,
+      title: `${def.icon} ${t(def.name)}`,
       body: guideBody(def.guide),
       visual: boothPreviewCanvas(def.id, def.accent),
       actions: [
-        { label: 'Not now', secondary: true },
+        { label: t('Not now'), secondary: true },
         {
-          label: 'Play now',
+          label: t('Play now'),
           primary: true,
           onClick: () => {
             this.host.setGame(null);
@@ -161,13 +162,13 @@ export class MiniGames {
 }
 
 function guideBody(guide: BoothGuide): string {
-  const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`;
+  const list = (items: string[]) => `<ul>${items.map((item) => `<li>${t(item)}</li>`).join('')}</ul>`;
   return `
-    <p>${guide.summary}</p>
-    <p><strong>How it looks.</strong> ${guide.looks}</p>
-    <p><strong>How to play.</strong></p>${list(guide.howToPlay)}
-    <p><strong>Controls.</strong></p>${list(guide.controls)}
-    <p><strong>Goal.</strong> ${guide.goal}</p>
+    <p>${t(guide.summary)}</p>
+    <p><strong>${t('How it looks.')}</strong> ${t(guide.looks)}</p>
+    <p><strong>${t('How to play.')}</strong></p>${list(guide.howToPlay)}
+    <p><strong>${t('Controls.')}</strong></p>${list(guide.controls)}
+    <p><strong>${t('Goal.')}</strong> ${t(guide.goal)}</p>
   `;
 }
 
