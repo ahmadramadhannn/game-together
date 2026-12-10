@@ -456,10 +456,317 @@ function drawHat(ctx: Ctx, id: string, col: Colors, view: View, walk: number): v
 
 // -------------------------------------------------------------- outfits ---
 
-function drawBody(ctx: Ctx, style: string, col: Colors, view: View, yaw: number): void {
+const SEATED_VEHICLES = ['bicycle', 'tricycle', 'wheelchair', 'moped', 'parkcart'];
+
+/** Where the shoes rest on a ridden vehicle (sprite coords); pedals crank with `walk`. */
+function vehicleShoeSpots(vehicle: string, view: View, yaw: number, walk: number): { x: number; y: number }[] {
+  const step = Math.sin(walk * Math.PI * 2);
+  if (view === 'side') {
+    if (vehicle === 'wheelchair') return [{ x: 22 + yaw * 7.5, y: 55.2 }, { x: 22 + yaw * 6.2, y: 55.8 }];
+    if (vehicle === 'moped' || vehicle === 'parkcart') return [{ x: 22 + yaw * 4, y: 54.6 }, { x: 22 - yaw * 2.5, y: 55.2 }];
+    // Bicycle / tricycle: shoes ride opposite ends of the crank.
+    const ph = walk * Math.PI * 2;
+    const cx = 22 + yaw * 1;
+    return [
+      { x: cx + Math.cos(ph) * 3.2 * yaw, y: 53.8 + Math.sin(ph) * 1.7 },
+      { x: cx - Math.cos(ph) * 3.2 * yaw, y: 53.8 - Math.sin(ph) * 1.7 },
+    ];
+  }
+  if (vehicle === 'wheelchair') return [{ x: 17.8, y: 55.4 }, { x: 26.2, y: 55.4 }];
+  if (vehicle === 'moped' || vehicle === 'parkcart') return [{ x: 18.4, y: 55 }, { x: 25.6, y: 55 }];
+  return [
+    { x: 18.3, y: 54.8 - (step > 0 ? 1.6 : 0) },
+    { x: 25.7, y: 54.8 - (step < 0 ? 1.6 : 0) },
+  ];
+}
+
+// ------------------------------------------------------------- vehicles --
+// Two layers wrap the rider: `drawVehicleBack` (far wheels, frames, seats and
+// backrests) is painted before the body, `drawVehicleFront` (handlebars and
+// hands, baskets, shields and cart panels) after it, so the visitor reads as
+// sitting *in* the ride rather than standing behind it.
+
+const VEHICLE_FRAME: Record<string, string> = {
+  bicycle: '#ff6b6b',
+  tricycle: '#3fbf8f',
+  scooter: '#5aa2e8',
+  wheelchair: '#8494ad',
+  skateboard: '#ffb84d',
+  moped: '#ff9f6b',
+  parkcart: '#6db56f',
+};
+
+function wheelSide(ctx: Ctx, x: number, y: number, r: number, phase: number): void {
+  strokeAt(ctx, '#3c3346', Math.max(1.6, r * 0.24), () => ellipse(ctx, x, y, r, r));
+  strokeAt(ctx, 'rgba(255,250,240,0.9)', Math.max(0.7, r * 0.14), () => {
+    ctx.beginPath();
+    ctx.moveTo(x - Math.cos(phase) * r * 0.8, y - Math.sin(phase) * r * 0.8);
+    ctx.lineTo(x + Math.cos(phase) * r * 0.8, y + Math.sin(phase) * r * 0.8);
+    ctx.moveTo(x - Math.sin(phase) * r * 0.8, y + Math.cos(phase) * r * 0.8);
+    ctx.lineTo(x + Math.sin(phase) * r * 0.8, y - Math.cos(phase) * r * 0.8);
+    ctx.stroke();
+  });
+  fillAt(ctx, '#d9cdb4', () => ellipse(ctx, x, y, Math.max(1, r * 0.18), Math.max(1, r * 0.18)));
+}
+
+function wheelFront(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
+  strokeAt(ctx, '#3c3346', 1.8, () => ellipse(ctx, x, y, rx, ry));
+  strokeAt(ctx, 'rgba(255,250,240,0.85)', 0.8, () => {
+    ctx.beginPath();
+    ctx.moveTo(x, y - ry + 1);
+    ctx.lineTo(x, y + ry - 1);
+    ctx.stroke();
+  });
+}
+
+function frameLine(ctx: Ctx, color: string, width: number, pts: [number, number][]): void {
+  strokeAt(ctx, color, width, () => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+  });
+}
+
+function gripHands(ctx: Ctx, col: Colors, pts: [number, number][], sleeve: string): void {
+  for (const [x, y] of pts) {
+    fillAt(ctx, col.skin, () => ellipse(ctx, x, y, 2, 1.8));
+    fillAt(ctx, sleeve, () => ellipse(ctx, x, y - 1.2, 2.2, 1));
+  }
+}
+
+function drawVehicleBack(ctx: Ctx, vehicle: string, view: View, yaw: number, walk: number): void {
+  const frame = VEHICLE_FRAME[vehicle] ?? '#ff6b6b';
+  const phase = walk * Math.PI * 4;
+  const side = view === 'side';
+  const fwd = 22 + yaw * 11; // front of the ride in profile
+  const rear = 22 - yaw * 11;
+
+  if (vehicle === 'bicycle' || vehicle === 'tricycle') {
+    if (side) {
+      wheelSide(ctx, rear, 54, 7.2, phase);
+      wheelSide(ctx, fwd + yaw, 54, 7.2, phase);
+      frameLine(ctx, frame, 2.2, [[rear, 54], [23, 53.5], [22 + yaw * 9, 45]]);
+      frameLine(ctx, frame, 2.2, [[23, 53.5], [22 - yaw * 2, 45]]);
+      frameLine(ctx, frame, 2, [[22 + yaw * 9, 45], [fwd + yaw, 54]]);
+      frameLine(ctx, '#3c3346', 1.8, [[22 - yaw * 2, 45], [22 - yaw * 2, 43.4]]);
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 22 - yaw * 2 - 3.4, 42.2, 6.8, 2.4, 1.2));
+      if (vehicle === 'tricycle') {
+        wheelSide(ctx, rear - yaw * 2.5, 54, 6.4, phase);
+        frameLine(ctx, frame, 1.8, [[rear, 54], [rear - yaw * 2.5, 54]]);
+      }
+    } else {
+      const front = view === 'front';
+      wheelFront(ctx, 22, 55, 2.8, 6.2);
+      if (vehicle === 'tricycle') {
+        wheelFront(ctx, 10.5, 55.5, 2.8, 6);
+        wheelFront(ctx, 33.5, 55.5, 2.8, 6);
+      }
+      frameLine(ctx, frame, 2.2, [[22, 51], [22, 46]]);
+      if (front) fillAt(ctx, '#6d4a35', () => rr(ctx, 18.5, 47, 7, 2.2, 1.1));
+    }
+    return;
+  }
+
+  if (vehicle === 'scooter') {
+    if (side) {
+      frameLine(ctx, frame, 3, [[22 - yaw * 10, 57.4], [22 + yaw * 9, 56.8]]);
+      wheelSide(ctx, 22 - yaw * 10, 58, 2.8, phase);
+      wheelSide(ctx, 22 + yaw * 10, 57.6, 3, phase);
+      frameLine(ctx, frame, 2.4, [[22 + yaw * 9, 56.8], [22 + yaw * 6.5, 40]]);
+    } else {
+      fillAt(ctx, frame, () => ellipse(ctx, 22, 58.4, 9, 2.4));
+      wheelFront(ctx, 22, 57.5, 1.6, 3.2);
+      frameLine(ctx, frame, 2.6, [[22, 56.5], [22, 44]]);
+    }
+    return;
+  }
+
+  if (vehicle === 'wheelchair') {
+    if (side) {
+      wheelSide(ctx, 22 - yaw * 3, 49.5, 10.5, phase);
+      strokeAt(ctx, frame, 1.6, () => ellipse(ctx, 22 - yaw * 3, 49.5, 12.3, 12.3));
+      wheelSide(ctx, 22 + yaw * 10.5, 57.4, 3.2, phase);
+      frameLine(ctx, frame, 2, [[22 - yaw * 3, 49.5], [22 + yaw * 4, 47.5], [22 + yaw * 7.5, 54.5]]);
+      fillAt(ctx, '#3c4a63', () => rr(ctx, 22 - yaw * 7.5, 45.5, 11, 3.6, 1.6));
+      fillAt(ctx, '#46587a', () => rr(ctx, 22 - yaw * 8.6, 35, 4.2, 12.5, 1.8));
+    } else {
+      wheelFront(ctx, 7.5, 49.5, 3.6, 10.5);
+      wheelFront(ctx, 36.5, 49.5, 3.6, 10.5);
+      wheelFront(ctx, 12, 57.5, 2, 3.6);
+      wheelFront(ctx, 32, 57.5, 2, 3.6);
+      fillAt(ctx, '#3c4a63', () => rr(ctx, 13, 46, 18, 4, 1.8));
+      if (view === 'back') fillAt(ctx, '#46587a', () => rr(ctx, 11.5, 34, 21, 14, 3));
+      frameLine(ctx, frame, 1.8, [[11, 49], [15, 55], [29, 55], [33, 49]]);
+    }
+    return;
+  }
+
+  if (vehicle === 'skateboard') {
+    if (side) {
+      fillAt(ctx, frame, () => rr(ctx, 11, 57.6, 22, 3, 1.5));
+      fillAt(ctx, '#ff6b6b', () => rr(ctx, 11, 57.6, 22, 1.2, 0.6));
+    } else {
+      fillAt(ctx, frame, () => ellipse(ctx, 22, 58.8, 11, 2.6));
+      fillAt(ctx, '#ff6b6b', () => ellipse(ctx, 22, 58, 9, 1.4));
+    }
+    return;
+  }
+
+  if (vehicle === 'moped') {
+    if (side) {
+      wheelSide(ctx, rear, 55.5, 5.4, phase);
+      wheelSide(ctx, fwd, 55.5, 5.4, phase);
+      fillAt(ctx, frame, () => {
+        ctx.beginPath();
+        ctx.ellipse(22 - yaw * 4, 47, 10, 4.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 22 - yaw * 6.5, 42.6, 9, 3, 1.4));
+      frameLine(ctx, frame, 3, [[22 + yaw * 4, 53], [22 + yaw * 8, 41]]);
+    } else {
+      fillAt(ctx, frame, () => rr(ctx, 15.5, 43, 13, 14, 4));
+      fillAt(ctx, '#fff3c4', () => ellipse(ctx, 22, 47.5, 2.6, 2.6));
+      wheelFront(ctx, 11, 56, 2.4, 5);
+      wheelFront(ctx, 33, 56, 2.4, 5);
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 17.5, 42.4, 9, 2.6, 1.2));
+    }
+    return;
+  }
+
+  if (vehicle === 'parkcart') {
+    if (side) {
+      wheelSide(ctx, rear, 55.5, 5, phase);
+      wheelSide(ctx, fwd, 55.5, 5, phase);
+      fillAt(ctx, frame, () => rr(ctx, 11, 47.5, 22, 8, 3));
+      fillAt(ctx, '#fff6e6', () => rr(ctx, 11, 47.5, 22, 2.2, 1.1));
+      fillAt(ctx, '#8a5a3c', () => rr(ctx, 22 - yaw * 8.5, 34.5, 4.5, 13, 2));
+    } else {
+      wheelFront(ctx, 7, 56, 2.6, 4.8);
+      wheelFront(ctx, 37, 56, 2.6, 4.8);
+      fillAt(ctx, frame, () => rr(ctx, 8, 46, 28, 11, 3.5));
+      fillAt(ctx, '#fff6e6', () => rr(ctx, 8, 46, 28, 2.4, 1.2));
+      if (view === 'back') fillAt(ctx, '#8a5a3c', () => rr(ctx, 10, 35, 24, 12, 3.5));
+    }
+  }
+}
+
+function drawVehicleFront(ctx: Ctx, vehicle: string, view: View, yaw: number, col: Colors): void {
+  const frame = VEHICLE_FRAME[vehicle] ?? '#ff6b6b';
+  const side = view === 'side';
+  const sleeve = col.outfit;
+
+  if (vehicle === 'bicycle' || vehicle === 'tricycle') {
+    if (side) {
+      frameLine(ctx, '#3c3346', 2, [[22 + yaw * 9, 45], [22 + yaw * 8, 40.5]]);
+      frameLine(ctx, '#3c3346', 1.8, [[22 + yaw * 5.5, 40.5], [22 + yaw * 10.5, 40.5]]);
+      gripHands(ctx, col, [[22 + yaw * 8, 41.5]], sleeve);
+      if (vehicle === 'tricycle') {
+        fillAt(ctx, '#d9a06b', () => rr(ctx, 22 + yaw * 8.5 - 2.5, 43.5, 7, 5, 1.2));
+        fillAt(ctx, '#b97f4a', () => rr(ctx, 22 + yaw * 8.5 - 2.5, 43.5, 7, 1.6, 0.8));
+      }
+    } else {
+      // Wide swept bars dipping to the stem, so the bar reads as a bar in
+      // front of the rider instead of a belt across the torso.
+      frameLine(ctx, '#3c3346', 2, [[11, 45.5], [22, 48.5], [33, 45.5]]);
+      gripHands(ctx, col, [[11.5, 46], [32.5, 46]], sleeve);
+      if (vehicle === 'tricycle') {
+        fillAt(ctx, '#d9a06b', () => rr(ctx, 16.5, 48, 11, 6, 1.6));
+        fillAt(ctx, '#b97f4a', () => rr(ctx, 16.5, 48, 11, 1.8, 0.9));
+      }
+    }
+    return;
+  }
+
+  if (vehicle === 'scooter') {
+    if (side) {
+      frameLine(ctx, '#3c3346', 2, [[22 + yaw * 4.8, 39.8], [22 + yaw * 9, 39.8]]);
+      gripHands(ctx, col, [[22 + yaw * 6.5, 40.8]], sleeve);
+    } else {
+      frameLine(ctx, '#3c3346', 2, [[12, 45], [22, 48], [32, 45]]);
+      gripHands(ctx, col, [[12.5, 45.5], [31.5, 45.5]], sleeve);
+    }
+    return;
+  }
+
+  if (vehicle === 'wheelchair') {
+    if (side) {
+      // Hands rest on the big wheels' push rims.
+      strokeAt(ctx, frame, 1.8, () => ellipse(ctx, 22 - yaw * 3, 49.5, 12.3, 12.3));
+      gripHands(ctx, col, [[22 - yaw * 3 + Math.cos(-0.7) * 12.3 * yaw, 49.5 + Math.sin(-0.7) * 12.3]], sleeve);
+      fillAt(ctx, frame, () => rr(ctx, 22 + yaw * 6.5, 54.4, 5.5, 1.8, 0.9));
+    } else {
+      fillAt(ctx, frame, () => rr(ctx, 15, 54.6, 14, 2, 1));
+      gripHands(ctx, col, [[7.5, 42], [36.5, 42]], sleeve);
+    }
+    return;
+  }
+
+  if (vehicle === 'skateboard') {
+    if (side) {
+      fillAt(ctx, '#3c3346', () => {
+        ellipse(ctx, 15, 61.4, 1.8, 1.6);
+        ellipse(ctx, 29, 61.4, 1.8, 1.6);
+      });
+    } else {
+      fillAt(ctx, '#3c3346', () => {
+        ellipse(ctx, 16, 61.2, 1.8, 1.6);
+        ellipse(ctx, 28, 61.2, 1.8, 1.6);
+      });
+    }
+    return;
+  }
+
+  if (vehicle === 'moped') {
+    if (side) {
+      frameLine(ctx, frame, 3.4, [[22 + yaw * 7.5, 52], [22 + yaw * 8.5, 41]]);
+      fillAt(ctx, '#fff3c4', () => ellipse(ctx, 22 + yaw * 9.5, 44.5, 1.8, 1.8));
+      gripHands(ctx, col, [[22 + yaw * 6, 40.5]], sleeve);
+    } else {
+      frameLine(ctx, '#3c3346', 1.8, [[12, 47], [22, 49.5], [32, 47]]);
+      gripHands(ctx, col, [[12.5, 47.5], [31.5, 47.5]], sleeve);
+      frameLine(ctx, '#3c3346', 1.2, [[13, 47], [10.5, 41]]);
+      frameLine(ctx, '#3c3346', 1.2, [[31, 47], [33.5, 41]]);
+      fillAt(ctx, '#b8c4d4', () => {
+        ellipse(ctx, 10, 40.6, 2, 1.6);
+        ellipse(ctx, 34, 40.6, 2, 1.6);
+      });
+    }
+    return;
+  }
+
+  if (vehicle === 'parkcart') {
+    if (side) {
+      strokeAt(ctx, '#3c3346', 1.6, () => ellipse(ctx, 22 + yaw * 6, 44.5, 3.2, 4.2, yaw * -0.5));
+      gripHands(ctx, col, [[22 + yaw * 6, 44.5]], sleeve);
+      fillAt(ctx, '#fff6e6', () => ellipse(ctx, 22 + yaw * 10.5, 50.5, 1.8, 1.8));
+    } else {
+      strokeAt(ctx, '#3c3346', 1.8, () => ellipse(ctx, 22, 47.5, 6, 3.4));
+      gripHands(ctx, col, [[16.5, 47.5], [27.5, 47.5]], sleeve);
+      fillAt(ctx, '#fff3c4', () => {
+        ellipse(ctx, 12, 50.5, 1.8, 1.8);
+        ellipse(ctx, 32, 50.5, 1.8, 1.8);
+      });
+    }
+  }
+}
+
+function drawVehicleShoes(ctx: Ctx, style: string, col: Colors, vehicle: string, view: View, yaw: number, walk: number): void {
+  const spots = vehicleShoeSpots(vehicle, view, yaw, walk);
+  for (const s of spots) {
+    if (style === 'boots') {
+      fillAt(ctx, col.shoe, () => rr(ctx, s.x - 2.6, s.y - 4.5, 6.2, 6.4, [1.4, 1.4, 1.8, 1.8]));
+    } else {
+      fillAt(ctx, col.shoe, () => rr(ctx, s.x - 3, s.y - 2.4, 6.6, 3.8, [1.6, 1.6, 1.8, 1.8]));
+    }
+    fillAt(ctx, col.shoeShade, () => rr(ctx, s.x - 3.2, s.y + 0.8, 7, 1.5, 0.7));
+  }
+}
+
+function drawBody(ctx: Ctx, style: string, col: Colors, view: View, yaw: number, vehicle = 'none', walk = 0): void {
   const bx = 22 + (view === 'side' ? 0.6 : 0);
   const top = 35;
   const legY = 47.4;
+  const seated = SEATED_VEHICLES.includes(vehicle);
 
   const torso = (fill: string, bottom = 49.6) => {
     fillAt(ctx, fill, () => rr(ctx, bx - 8.6, top, 17.2, bottom - top, [6, 6, 3.4, 3.4]));
@@ -475,6 +782,30 @@ function drawBody(ctx: Ctx, style: string, col: Colors, view: View, yaw: number)
     });
   };
   const legs = (fill: string, fromY = legY) => {
+    if (seated) {
+      // Bent legs: thighs drop from the seat, shins angle out to the pedals
+      // or footrest. Stroke with round caps so the joint stays soft.
+      const spots = vehicleShoeSpots(vehicle, view, yaw, walk);
+      strokeAt(ctx, fill, 4.8, () => {
+        ctx.beginPath();
+        if (view === 'side') {
+          ctx.moveTo(bx + yaw * 0.5, fromY + 0.5);
+          const s0 = spots[0]!;
+          ctx.lineTo(s0.x, s0.y - 1.2);
+          ctx.moveTo(bx - yaw * 1.5, fromY + 0.5);
+          const s1 = spots[1] ?? s0;
+          ctx.lineTo(s1.x, s1.y - 1.2);
+        } else {
+          ctx.moveTo(bx - 3.4, fromY + 0.5);
+          ctx.lineTo(spots[0]!.x + 1, spots[0]!.y - 1.2);
+          ctx.moveTo(bx + 3.4, fromY + 0.5);
+          const s1 = spots[1] ?? spots[0]!;
+          ctx.lineTo(s1.x + 2, s1.y - 1.2);
+        }
+        ctx.stroke();
+      });
+      return;
+    }
     fillAt(ctx, fill, () => {
       rr(ctx, bx - 6.6, fromY, 5.4, 56.4 - fromY, [1.4, 1.4, 1.2, 1.2]);
       rr(ctx, bx + 1.2, fromY, 5.4, 56.4 - fromY, [1.4, 1.4, 1.2, 1.2]);
@@ -853,6 +1184,8 @@ export function paintCharacter(ctx: Ctx, look: Look, dir: Dir, opts: PaintOption
   const view: View = dir === 'up' ? 'back' : dir === 'left' || dir === 'right' ? 'side' : 'front';
   const yaw = view === 'side' ? (dir === 'right' ? 1 : -1) : turn;
   const step = Math.sin(walk * Math.PI * 2);
+  const vehicle = VEHICLE_FRAME[look.vehicle ?? ''] ? (look.vehicle as string) : 'none';
+  const seatedRide = SEATED_VEHICLES.includes(vehicle);
 
   ctx.save();
   if (clipTop !== undefined) {
@@ -868,11 +1201,14 @@ export function paintCharacter(ctx: Ctx, look: Look, dir: Dir, opts: PaintOption
   ctx.translate(-22, -61);
   ctx.translate(view === 'side' ? step * 0.6 : Math.abs(step) * 0.35, 0);
 
-  drawFeet(ctx, look.shoes, col, view, view === 'side' ? 0 : step);
+  if (vehicle !== 'none') drawVehicleBack(ctx, vehicle, view, yaw, walk);
+  if (seatedRide) drawVehicleShoes(ctx, look.shoes, col, vehicle, view, yaw, walk);
+  else drawFeet(ctx, look.shoes, col, view, view === 'side' || vehicle === 'skateboard' ? 0 : step);
   drawBackHair(ctx, look.hairStyle, col, view, yaw);
 
   // Arms sit behind the torso, so the shoulder is one continuous shape.
-  const armSwing = view === 'side' ? step * 1.6 : step * 0.9;
+  // On a ride the hands stay on the grips/rim instead of swinging.
+  const armSwing = vehicle !== 'none' ? 0 : view === 'side' ? step * 1.6 : step * 0.9;
   fillAt(ctx, col.skin, () => {
     if (view === 'side') {
       rr(ctx, 23.4 + yaw * 1.6, 37.2 + armSwing, 4, 11.4, [2, 2, 2, 2]);
@@ -882,7 +1218,8 @@ export function paintCharacter(ctx: Ctx, look: Look, dir: Dir, opts: PaintOption
     }
   });
 
-  drawBody(ctx, look.outfit, col, view, yaw);
+  drawBody(ctx, look.outfit, col, view, yaw, vehicle, walk);
+  if (vehicle !== 'none') drawVehicleFront(ctx, vehicle, view, yaw, col);
 
   // In profile the head leads the body slightly; everything above the neck
   // moves together so hair, face and hat never drift apart.
@@ -913,7 +1250,7 @@ export function paintCharacter(ctx: Ctx, look: Look, dir: Dir, opts: PaintOption
 const spriteCache = new Map<string, HTMLCanvasElement>();
 
 export function lookKey(look: Look): string {
-  return [look.skin, look.hairStyle, look.hairColor, look.hat, look.hatColor, look.outfit, look.outfitColor, look.shoes, look.shoeColor, look.accessory].join('|');
+  return [look.skin, look.hairStyle, look.hairColor, look.hat, look.hatColor, look.outfit, look.outfitColor, look.shoes, look.shoeColor, look.accessory, look.vehicle ?? 'none'].join('|');
 }
 
 export function characterSprite(look: Look, dir: Dir, scale = 2): HTMLCanvasElement {
