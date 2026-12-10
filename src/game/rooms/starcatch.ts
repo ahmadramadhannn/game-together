@@ -41,12 +41,12 @@ function starTexture(): HTMLCanvasElement {
 
 function landingRingTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(136, 76);
-  fillAt(ctx, 'rgba(255, 214, 94, 0.2)', () => ellipse(ctx, 68, 38, 56, 22));
+  fillAt(ctx, 'rgba(255, 236, 160, 0.34)', () => ellipse(ctx, 68, 38, 58, 24));
   ctx.save();
   ctx.setLineDash([9, 8]);
   strokeAt(ctx, 'rgba(255, 236, 160, 0.95)', 3, () => ellipse(ctx, 68, 38, 50, 18));
   ctx.restore();
-  strokeAt(ctx, 'rgba(255, 255, 255, 0.45)', 1.5, () => ellipse(ctx, 68, 38, 56, 22));
+  strokeAt(ctx, 'rgba(255, 246, 200, 0.8)', 3, () => ellipse(ctx, 68, 38, 56, 22));
   return canvas;
 }
 
@@ -77,9 +77,9 @@ export class StarCatchRoom extends RoomGame {
       // Terrace platform fills everything below the balustrade.
       ctx.save();
       ctx.translate(0, 300);
-      stoneTile(ctx, W, H - 300, 88, '#cbbd9f');
+      stoneTile(ctx, W, H - 300, 58, '#d9cdb4');
       // Cool moonlight wash over the stone.
-      ctx.fillStyle = 'rgba(58, 44, 96, 0.32)';
+      ctx.fillStyle = 'rgba(64, 56, 118, 0.22)';
       ctx.fillRect(0, 0, W, H - 300);
       ctx.restore();
       const edge = ctx.createLinearGradient(0, 300, 0, 372);
@@ -100,27 +100,33 @@ export class StarCatchRoom extends RoomGame {
         fillAt(ctx, '#6fb06c', () => ellipse(ctx, x - 14, 440, 26, 20));
       }
       for (const x of [520, 920]) {
+        fillAt(ctx, 'rgba(30, 22, 40, 0.25)', () => ellipse(ctx, x, 578, 84, 12));
         fillAt(ctx, '#6f5236', () => {
-          rr(ctx, x - 72, 548, 12, 30, 4);
-          rr(ctx, x + 60, 548, 12, 30, 4);
-          rr(ctx, x - 72, 472, 10, 78, 4);
-          rr(ctx, x + 62, 472, 10, 78, 4);
+          rr(ctx, x - 74, 552, 12, 26, 4);
+          rr(ctx, x + 62, 552, 12, 26, 4);
+          rr(ctx, x - 74, 462, 10, 96, 4);
+          rr(ctx, x + 64, 462, 10, 96, 4);
         });
-        fillAt(ctx, '#c08a58', () => {
-          rr(ctx, x - 78, 524, 156, 13, 6);
-          rr(ctx, x - 78, 540, 156, 13, 6);
-          rr(ctx, x - 78, 478, 156, 11, 5);
-          rr(ctx, x - 78, 496, 156, 11, 5);
+        fillAt(ctx, '#b57c4c', () => {
+          rr(ctx, x - 80, 530, 160, 14, 6);
+          rr(ctx, x - 80, 548, 160, 13, 6);
         });
-        fillAt(ctx, 'rgba(255, 234, 190, 0.18)', () => rr(ctx, x - 78, 524, 156, 4, 2));
+        fillAt(ctx, '#c98f5a', () => {
+          rr(ctx, x - 78, 466, 156, 10, 5);
+          rr(ctx, x - 78, 482, 156, 10, 5);
+          rr(ctx, x - 78, 498, 156, 10, 5);
+        });
+        fillAt(ctx, 'rgba(255, 236, 196, 0.22)', () => rr(ctx, x - 80, 530, 160, 4, 2));
       }
-      // Fountain in the middle.
-      fillAt(ctx, '#c9bda1', () => ellipse(ctx, 720, 640, 118, 52));
-      fillAt(ctx, '#5fbfe0', () => ellipse(ctx, 720, 632, 96, 40));
-      fillAt(ctx, '#e9e0c8', () => rr(ctx, 700, 548, 40, 90, 12));
-      fillAt(ctx, '#d8cfb6', () => ellipse(ctx, 720, 540, 64, 18));
-      fillAt(ctx, 'rgba(140, 220, 245, 0.85)', () => ellipse(ctx, 720, 536, 52, 12));
-      starDecor(ctx, 720, 470, 12);
+      // Terrace border inlay.
+      strokeAt(ctx, 'rgba(214, 198, 164, 0.7)', 3, () => rr(ctx, 70, 360, W - 140, H - 430, 18));
+      strokeAt(ctx, 'rgba(214, 198, 164, 0.4)', 2, () => rr(ctx, 86, 376, W - 172, H - 462, 14));
+      // Scattered rose petals and lantern light pools.
+      for (let i = 0; i < 40; i += 1) {
+        const x = 120 + ((i * 271) % (W - 240));
+        const y = 380 + ((i * 173) % 470);
+        fillAt(ctx, 'rgba(255, 226, 170, 0.16)', () => ellipse(ctx, x, y, 18, 7));
+      }
       // Lantern strings over the terrace.
       lanternString(ctx, -20, 150, 740, 190, 70, 6);
       lanternString(ctx, 700, 190, 1460, 150, 70, 6);
@@ -131,16 +137,40 @@ export class StarCatchRoom extends RoomGame {
     });
 
     const fountain = scene.add.graphics().setDepth(640);
+    // Lower basin: stone rim, then water.
+    fountain.fillStyle(0x9c8f74, 1);
+    fountain.fillEllipse(720, 650, 248, 108);
+    fountain.fillStyle(0xd6c9ab, 1);
+    fountain.fillEllipse(720, 642, 248, 108);
+    fountain.fillStyle(0x8fd4e8, 1);
+    fountain.fillEllipse(720, 638, 206, 84);
+    fountain.fillStyle(0xbdeaf4, 0.55);
+    fountain.fillEllipse(720, 632, 160, 60);
+    // Pedestal and upper bowl.
+    fountain.fillStyle(0xa8997c, 1);
+    fountain.fillRect(706, 566, 28, 76);
+    fountain.fillStyle(0xd6c9ab, 1);
+    fountain.fillEllipse(720, 560, 150, 40);
+    fountain.fillStyle(0x9c8f74, 1);
+    fountain.fillEllipse(720, 566, 150, 30);
+    fountain.fillStyle(0x8fd4e8, 1);
+    fountain.fillEllipse(720, 562, 126, 24);
     fountain.fillStyle(0xc9bda1, 1);
-    fountain.fillEllipse(720, 640, 236, 104);
-    fountain.fillStyle(0x5fbfe0, 1);
-    fountain.fillEllipse(720, 632, 192, 80);
-    fountain.fillStyle(0xe9e0c8, 1);
-    fountain.fillRoundedRect(700, 548, 40, 90, 12);
-    fountain.fillStyle(0xd8cfb6, 1);
-    fountain.fillEllipse(720, 540, 128, 36);
-    fountain.fillStyle(0x8cdcf5, 1);
-    fountain.fillEllipse(720, 536, 104, 24);
+    fountain.fillEllipse(720, 548, 26, 12);
+    // Water arcs from the bowl into the basin.
+    fountain.lineStyle(3, 0xbfeaf5, 0.85);
+    for (const side of [-1, 1]) {
+      fountain.beginPath();
+      fountain.moveTo(720 + side * 62, 560);
+      fountain.lineTo(720 + side * 96, 600);
+      fountain.lineTo(720 + side * 88, 634);
+      fountain.strokePath();
+    }
+    fountain.fillStyle(0xe8faff, 0.9);
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      fountain.fillCircle(720 + Math.cos(a) * 74, 616 + Math.sin(a) * 22, 2.4);
+    }
     this.blockersList.push({ kind: 'rect', x: 720, y: 620, w: 250, h: 110 });
     for (const x of [520, 920]) this.blockersList.push({ kind: 'rect', x, y: 530, w: 170, h: 46 });
     for (const x of [170, 1270]) this.blockersList.push({ kind: 'circle', x, y: 470, r: 56 });

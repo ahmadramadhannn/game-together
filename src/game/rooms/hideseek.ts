@@ -281,8 +281,8 @@ export class HideSeekRoom extends RoomGame {
         look: member.look,
         npc: true,
         self: false,
-        x: spot.x + (i % 2 === 0 ? 16 : -16),
-        y: spot.y - 64,
+        x: spot.x + (i % 2 === 0 ? 14 : -14),
+        y: spot.y - 30,
         dir: 'down',
         moving: false,
         speed: 0,
@@ -353,8 +353,8 @@ export class HideSeekRoom extends RoomGame {
     h.view.setTagVisible(true);
     h.view.say('You found me!', 2200);
     h.view.hop();
-    h.actor.x += h.actor.x > this.shell.player.x ? 40 : -40;
-    h.actor.y += 40;
+    h.actor.x += h.actor.x > this.shell.player.x ? 46 : -46;
+    h.actor.y += 44;
     this.shell.toast(`Found ${h.actor.name} by ${SPOTS[h.spot].label}!`);
     this.hud();
   }

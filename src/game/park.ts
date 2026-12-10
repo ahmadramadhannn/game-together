@@ -365,11 +365,6 @@ class ParkScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupInput();
-    // TEMP-DEV debug handle (removed before shipping).
-    (window as unknown as { __park?: unknown }).__park = this;
-    // TEMP-DEV: ?room=<id> jumps straight into a room while building it.
-    const devRoom = new URLSearchParams(location.search).get('room');
-    if (devRoom) this.time.delayedCall(150, () => this.enterRoom(devRoom as GameId));
 
     if (this.mode === 'solo') {
       this.netStatus = 'idle';

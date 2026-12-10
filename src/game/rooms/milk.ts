@@ -9,9 +9,9 @@ const W = 1040;
 const H = 780;
 const TIME = 30;
 const TARGET = 75;
-const MILK_SPOT = { x: 626, y: 500 };
-const BUCKET = { x: 700, y: 512 };
-const UDDER = { x: 746, y: 390 };
+const MILK_SPOT = { x: 698, y: 512 };
+const BUCKET = { x: 762, y: 514 };
+const UDDER = { x: 752, y: 392 };
 
 function cowTexture(bliss: boolean): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(380, 272);

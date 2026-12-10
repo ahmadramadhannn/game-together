@@ -156,10 +156,15 @@ export class SplashRoom extends RoomGame {
         fillAt(ctx, '#fff8e8', () => rr(ctx, x - 44, y - 18, 88, 18, 8));
         fillAt(ctx, '#e8dcc4', () => rr(ctx, x - 44, y - 34, 88, 20, 9));
       };
-      umbrella(74, 196, '#ff8f8a');
-      umbrella(1372, 196, '#ffd166');
-      umbrella(72, 742, '#8dd5c7');
-      umbrella(1372, 742, '#a78bfa');
+      umbrella(228, 250, '#ff8f8a');
+      umbrella(1212, 250, '#ffd166');
+      umbrella(236, 720, '#8dd5c7');
+      umbrella(1204, 720, '#a78bfa');
+      // Pool toys floating near the edges.
+      fillAt(ctx, 'rgba(255, 122, 111, 0.9)', () => ellipse(ctx, 470, 520, 54, 16));
+      fillAt(ctx, 'rgba(255, 255, 255, 0.7)', () => ellipse(ctx, 470, 516, 36, 8));
+      fillAt(ctx, 'rgba(255, 200, 87, 0.9)', () => ellipse(ctx, 960, 470, 44, 14));
+      fillAt(ctx, 'rgba(88, 199, 232, 0.85)', () => ellipse(ctx, 900, 690, 40, 13));
       treeBlob(ctx, 60, 70, 42, 3);
       treeBlob(ctx, 1380, 70, 44, 8);
       treeBlob(ctx, 60, 880, 40, 5);

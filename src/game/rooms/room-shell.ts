@@ -78,7 +78,12 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.room.width, this.room.height);
     if (this.room.fitCamera) {
-      const zoom = Math.min(cam.width / this.room.width, cam.height / this.room.height, 1.05);
+      const fit = Math.min(cam.width / this.room.width, cam.height / this.room.height, 1.05);
+      // On squarish screens, let the stage fill the height and crop a little
+      // of the side scenery instead of leaving big empty bands.
+      const aspect = cam.width / cam.height;
+      const tall = Math.max(fit, Math.min((cam.height / this.room.height) * 0.985, 1.05));
+      const zoom = aspect > 0.82 && aspect < 2.1 ? tall : fit;
       cam.setZoom(zoom);
       cam.centerOn(this.room.width / 2, this.room.height / 2);
     } else {
