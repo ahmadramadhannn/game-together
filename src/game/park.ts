@@ -272,6 +272,25 @@ import { STAFF } from '../shared/staff';
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
+/**
+ * The GPU's largest texture (probe context is surrendered immediately).
+ * Phone chipsets commonly cap at 4096 — assuming 8192 (as desktop GPUs
+ * allow) sized the old single ground texture beyond what those GPUs can
+ * upload, leaving a black canvas.
+ */
+function maxTextureSize(): number {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return 2048;
+    const value = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return typeof value === 'number' && value > 0 ? value : 2048;
+  } catch {
+    return 2048;
+  }
+}
+
 /** A little boarding board that marks where a ride game starts. */
 function rideGateTexture(name: string, icon: string): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(240, 96);
@@ -679,14 +698,47 @@ class ParkScene extends Phaser.Scene {
   }
 
   private buildGround(): void {
+    // Remove tiles from any previous build in this game instance.
+    let stale = 0;
+    while (this.textures.exists('park-ground-' + stale)) this.textures.remove('park-ground-' + stale++);
     if (this.textures.exists('park-ground')) this.textures.remove('park-ground');
-    // Cap the ground texture's pixel budget (and the 8192px GPU limit) so
-    // the doubled 9200x6000 park does not paint a 55Mpx canvas: desktop
-    // gets ~32Mpx, touch devices ~9Mpx, both stretched to world size.
+    // Cap the ground's pixel budget and the probed GPU texture limit so the
+    // doubled 9200x6000 park does not paint a 55Mpx canvas: desktop gets
+    // ~32Mpx, touch devices ~9Mpx, both stretched to world size. The painted
+    // canvas is then sliced into <=1024px tiles — a single multi-thousand-px
+    // texture fails to upload on phones capped at 4096 (black screen), while
+    // tiles upload everywhere.
     const pixelBudget = TOUCH ? 9_000_000 : 32_000_000;
-    const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), 8192 / WORLD.w, 8192 / WORLD.h);
-    this.textures.addCanvas('park-ground', paintGround(groundScale));
-    this.add.image(0, 0, 'park-ground').setOrigin(0, 0).setDisplaySize(WORLD.w, WORLD.h).setDepth(-2000);
+    const maxTex = maxTextureSize();
+    const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), maxTex / WORLD.w, maxTex / WORLD.h);
+    const full = paintGround(groundScale);
+    const TILE = 1024;
+    const cols = Math.ceil(full.width / TILE);
+    const rows = Math.ceil(full.height / TILE);
+    let idx = 0;
+    // Tiles overlap by a few source pixels: drawn exactly edge-to-edge, the
+    // fractional world positions/sizes leave 1px seams (clear colour poking
+    // through, plus mipmap edge bleed) at every boundary.
+    const MARGIN = 4;
+    for (let gy = 0; gy < rows; gy += 1) {
+      for (let gx = 0; gx < cols; gx += 1) {
+        const sx = Math.max(0, gx * TILE - MARGIN);
+        const sy = Math.max(0, gy * TILE - MARGIN);
+        const sw = Math.min(full.width, gx * TILE + TILE + MARGIN) - sx;
+        const sh = Math.min(full.height, gy * TILE + TILE + MARGIN) - sy;
+        const tile = document.createElement('canvas');
+        tile.width = sw;
+        tile.height = sh;
+        const ctx = tile.getContext('2d');
+        if (ctx) ctx.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh);
+        const key = 'park-ground-' + idx++;
+        this.textures.addCanvas(key, tile);
+        this.add.image(sx / groundScale, sy / groundScale, key).setOrigin(0, 0).setDisplaySize(sw / groundScale, sh / groundScale).setDepth(-2000);
+      }
+    }
+    // Release the transient full-size canvas backing store right away.
+    full.width = 1;
+    full.height = 1;
   }
 
   private buildProps(): void {
@@ -2897,10 +2949,33 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     parent: 'game-root',
     backgroundColor: '#8fcfa1',
     scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
-    // Phones: MSAA is expensive on mobile GPUs and the HUD already draws crisp edges.
-    render: { antialias: !TOUCH, powerPreference: 'high-performance' },
+    // Phones: MSAA is expensive on mobile GPUs and the HUD already draws crisp edges;
+    // 'high-performance' contexts die more easily under memory pressure there.
+    render: { antialias: !TOUCH, powerPreference: TOUCH ? 'default' : 'high-performance' },
     banner: false,
     scene: [scene, new RoomScene()],
+  });
+
+  // Safety net for phones: if the WebGL context is lost and never restored
+  // (GPU process gave up under texture memory), reload the page once instead
+  // of staring at a black canvas. Phaser's own restore cancels the reload.
+  game.events.once(Phaser.Core.Events.READY, () => {
+    const canvas = game.canvas;
+    if (!canvas) return;
+    let reloadTimer = 0;
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      const key = 'togetherland-ctxlost';
+      const last = Number(sessionStorage.getItem(key) ?? 0);
+      if (Date.now() - last > 30_000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        reloadTimer = window.setTimeout(() => window.location.reload(), 4000);
+      }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (reloadTimer) window.clearTimeout(reloadTimer);
+      reloadTimer = 0;
+    });
   });
 
   return {
