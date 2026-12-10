@@ -1558,6 +1558,10 @@ class ParkScene extends Phaser.Scene {
 
   /** Space/E/button during a game: stop the ride marker or squeeze the cow. */
   pressGameAction(): void {
+    if (this.roomScene) {
+      this.roomScene.press();
+      return;
+    }
     if (this.rideGame) this.stopRideRound();
     else this.games?.pressAction();
   }

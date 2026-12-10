@@ -103,6 +103,7 @@ export class FlagDashRoom extends RoomGame {
 
   private readonly flags: Phaser.GameObjects.Image[] = [];
   private ring?: Phaser.GameObjects.Image;
+  private arrow?: Phaser.GameObjects.Triangle;
   private stage: 'countdown' | 'run' | 'done' = 'countdown';
   private countdownEnds = 0;
   private startedAt = 0;
@@ -117,29 +118,97 @@ export class FlagDashRoom extends RoomGame {
     const scene = this.shell.gameScene;
     addBackdrop(scene, 'flagdash', W, H, (ctx) => {
       grassBase(ctx, W, H, 11, '#8fd08a');
-      // Mown running track: a wide ellipse of pale turf.
+      // A packed-dirt running lane with a chalked centre line.
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(CENTER.x, CENTER.y, RX, RY, 0, 0, Math.PI * 2);
-      ctx.lineWidth = 190;
-      ctx.strokeStyle = 'rgba(206, 236, 170, 0.9)';
+      ctx.lineWidth = 200;
+      ctx.strokeStyle = '#e7cfa0';
       ctx.stroke();
+      ctx.lineWidth = 186;
+      ctx.strokeStyle = '#efdcb2';
+      ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#fff8e8';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(CENTER.x, CENTER.y, RX + 100, RY + 100, 0, 0, Math.PI * 2);
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(255, 255, 235, 0.65)';
-      ctx.setLineDash([26, 22]);
+      ctx.strokeStyle = 'rgba(255, 250, 234, 0.8)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(CENTER.x, CENTER.y, RX - 100, RY - 100, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([30, 26]);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 251, 236, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(CENTER.x, CENTER.y, RX, RY, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      // White lane marks around the loop.
-      for (const t of [0.5, 1.5, 2.5]) {
-        const a = t;
-        const cx = CENTER.x + Math.cos(a) * (RX + 95);
-        const cy = CENTER.y + Math.sin(a) * (RY + 95);
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(a + Math.PI / 2);
-        ctx.fillStyle = 'rgba(255, 255, 240, 0.72)';
-        ctx.fillRect(-52, -7, 104, 14);
-        ctx.restore();
+      // Hoof-worn patches on the lane.
+      for (let i = 0; i < 30; i += 1) {
+        const a = (i / 30) * Math.PI * 2;
+        const cx = CENTER.x + Math.cos(a) * (RX + (i % 3 - 1) * 42);
+        const cy = CENTER.y + Math.sin(a) * (RY + (i % 3 - 1) * 34);
+        fillAt(ctx, 'rgba(196, 160, 104, 0.28)', () => ellipse(ctx, cx, cy, 26, 12));
+      }
+      // Infield daisies and a picnic blanket.
+      for (let i = 0; i < 18; i += 1) {
+        const a = (i / 18) * Math.PI * 2;
+        const cx = CENTER.x + Math.cos(a) * (RX * 0.42);
+        const cy = CENTER.y + Math.sin(a) * (RY * 0.42);
+        fillAt(ctx, '#fffbe6', () => ellipse(ctx, cx, cy, 4, 4));
+      }
+      fillAt(ctx, '#ff9f8f', () => rr(ctx, 930, 640, 128, 92, 10));
+      fillAt(ctx, '#ffe0d6', () => {
+        for (let i = 0; i < 4; i += 1) ctx.fillRect(930 + i * 32, 640, 16, 92);
+        for (let i = 0; i < 3; i += 1) ctx.fillRect(930, 640 + i * 31, 128, 14);
+      });
+      fillAt(ctx, '#8a6748', () => rr(ctx, 900, 690, 34, 34, 5));
+      fillAt(ctx, '#ffd166', () => ellipse(ctx, 1130, 706, 18, 12));
+      // Hay bales and a water trough outside the loop.
+      const bale = (x: number, y: number) => {
+        fillAt(ctx, '#e8c96a', () => rr(ctx, x - 52, y - 44, 104, 44, 12));
+        fillAt(ctx, '#f4de95', () => rr(ctx, x - 52, y - 44, 104, 14, 8));
+        strokeAt(ctx, '#c9a44e', 2, () => {
+          ctx.moveTo(x - 44, y - 26);
+          ctx.lineTo(x + 44, y - 26);
+          ctx.moveTo(x - 44, y - 12);
+          ctx.lineTo(x + 44, y - 12);
+        });
+      };
+      bale(250, 560);
+      bale(330, 540);
+      bale(1640, 620);
+      // Spectator fence along the south straight.
+      for (let x = 520; x <= 1480; x += 96) {
+        fillAt(ctx, '#b98a5c', () => rr(ctx, x, 1244, 10, 44, 3));
+      }
+      strokeAt(ctx, '#d8b184', 6, () => {
+        ctx.moveTo(516, 1252);
+        ctx.lineTo(1484, 1252);
+        ctx.moveTo(516, 1276);
+        ctx.lineTo(1484, 1276);
+      });
+      // Pennant bunting along the north treeline.
+      strokeAt(ctx, 'rgba(90, 70, 50, 0.5)', 2, () => {
+        ctx.moveTo(280, 150);
+        ctx.quadraticCurveTo(1000, 220, 1720, 150);
+      });
+      for (let i = 0; i < 14; i += 1) {
+        const t = i / 13;
+        const x = 280 + (1720 - 280) * t;
+        const y = 150 + Math.sin(Math.PI * t) * 62;
+        const colours = ['#ff7a6f', '#ffc857', '#58c7e8', '#a78bfa', '#8dd5c7'];
+        fillAt(ctx, colours[i % colours.length], () => {
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y);
+          ctx.lineTo(x + 9, y);
+          ctx.lineTo(x, y + 24);
+          ctx.closePath();
+          ctx.fill();
+        });
       }
       hedgeBorder(ctx, W, H, 66, '#4c855a');
       const trees = [
@@ -186,7 +255,7 @@ export class FlagDashRoom extends RoomGame {
       if (scene.textures.exists(key)) scene.textures.remove(key);
       scene.textures.addCanvas(key, flagTexture(i, i === FLAG_POINTS.length - 1));
       const p = FLAG_POINTS[i];
-      const flag = scene.add.image(p.x, p.y, key).setOrigin(0.5, 1).setDepth(p.y);
+      const flag = scene.add.image(p.x, p.y, key).setOrigin(0.5, 1).setDepth(p.y).setScale(1.18);
       this.flags.push(flag);
       if (i === 0) {
         scene.add
@@ -204,6 +273,12 @@ export class FlagDashRoom extends RoomGame {
     if (!scene.textures.exists('dash-ground-ring')) scene.textures.addCanvas('dash-ground-ring', groundRingTexture());
     this.ring = scene.add.image(FLAG_POINTS[1].x, FLAG_POINTS[1].y - 4, 'dash-ground-ring').setOrigin(0.5).setDepth(FLAG_POINTS[1].y - 6);
     scene.tweens.add({ targets: this.ring, scaleX: 1.12, scaleY: 1.12, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.arrow = scene.add
+      .triangle(0, 0, 0, -16, 20, 12, -20, 12, 0xffc857)
+      .setScrollFactor(0)
+      .setDepth(9000)
+      .setVisible(false)
+      .setStrokeStyle(3, 0x3f3545);
     void sign;
 
     this.countdownEnds = scene.time.now + 2400;
@@ -231,6 +306,7 @@ export class FlagDashRoom extends RoomGame {
     this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
     const p = this.shell.player;
     const target = FLAG_POINTS[this.next];
+    this.aimAt(target.x, target.y);
     if (Math.hypot(p.x - target.x, p.y - target.y) < 74) {
       const flag = this.flags[this.next];
       flag.setAlpha(0.55);
@@ -252,10 +328,29 @@ export class FlagDashRoom extends RoomGame {
     this.hudIfDirty(time, 110);
   }
 
+  /** Points a little compass arrow at the next flag when it is off-screen. */
+  private aimAt(x: number, y: number): void {
+    if (!this.arrow) return;
+    const cam = this.shell.gameScene.cameras.main;
+    const view = cam.worldView;
+    if (view.contains(x, y)) {
+      this.arrow.setVisible(false);
+      return;
+    }
+    const cx = cam.width / 2;
+    const cy = cam.height / 2;
+    const angle = Math.atan2(y - (cam.scrollY + cy), x - (cam.scrollX + cx));
+    const radius = Math.min(cam.width, cam.height) * 0.34;
+    const px = cx + Math.cos(angle) * radius;
+    const py = cy + Math.sin(angle) * radius;
+    this.arrow.setVisible(true).setPosition(px, py).setRotation(angle + Math.PI / 2).setAlpha(0.9);
+  }
+
   private finishRun(time: number): void {
     this.stage = 'done';
     this.doneAt = time;
     this.ring?.setVisible(false);
+    this.arrow?.setVisible(false);
     const used = (time - this.startedAt) / 1000;
     this.success = this.remain > 0 && used <= WIN_TIME;
     this.coins = this.success ? 30 : 8;

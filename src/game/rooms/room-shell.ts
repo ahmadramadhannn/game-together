@@ -32,9 +32,6 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
   private runKey!: Phaser.Input.Keyboard.Key;
-  private spaceKey!: Phaser.Input.Keyboard.Key;
-  private eKey!: Phaser.Input.Keyboard.Key;
-  private escKey!: Phaser.Input.Keyboard.Key;
   private stick = { x: 0, y: 0 };
   private startedAt = 0;
   private finished = false;
@@ -99,16 +96,7 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
         right: kb.addKey('D'),
       };
       this.runKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
-      this.spaceKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-      this.eKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.E);
-      this.escKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-      kb.on('keydown-SPACE', () => this.pressRoom());
-      kb.on('keydown-E', () => this.pressRoom());
-      kb.on('keydown-ESC', () => this.leaveRoom());
     }
-    this.events.once('shutdown', () => {
-      kb?.removeAllListeners();
-    });
 
     this.room.hudState();
     this.hud(this.room.hudState());

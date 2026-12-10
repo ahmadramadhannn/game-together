@@ -74,10 +74,19 @@ export class StarCatchRoom extends RoomGame {
     const scene = this.shell.gameScene;
     addBackdrop(scene, 'stars', W, H, (ctx) => {
       nightSky(ctx, W, H);
-      // Terrace platform.
-      stoneTile(ctx, W, 300, 92, '#cbbd9f');
-      ctx.fillStyle = 'rgba(20, 16, 34, 0.45)';
-      ctx.fillRect(0, 292, W, 10);
+      // Terrace platform fills everything below the balustrade.
+      ctx.save();
+      ctx.translate(0, 300);
+      stoneTile(ctx, W, H - 300, 88, '#cbbd9f');
+      // Cool moonlight wash over the stone.
+      ctx.fillStyle = 'rgba(58, 44, 96, 0.32)';
+      ctx.fillRect(0, 0, W, H - 300);
+      ctx.restore();
+      const edge = ctx.createLinearGradient(0, 300, 0, 372);
+      edge.addColorStop(0, 'rgba(12, 9, 24, 0.72)');
+      edge.addColorStop(1, 'rgba(12, 9, 24, 0)');
+      ctx.fillStyle = edge;
+      ctx.fillRect(0, 300, W, 72);
       // Balustrade across the top of the terrace.
       for (let x = 0; x < W; x += 34) {
         fillAt(ctx, '#d8ccb0', () => rr(ctx, x + 8, 250, 16, 46, 6));
@@ -91,14 +100,19 @@ export class StarCatchRoom extends RoomGame {
         fillAt(ctx, '#6fb06c', () => ellipse(ctx, x - 14, 440, 26, 20));
       }
       for (const x of [520, 920]) {
-        fillAt(ctx, '#8a6748', () => {
-          rr(ctx, x - 70, 546, 12, 30, 4);
-          rr(ctx, x + 58, 546, 12, 30, 4);
+        fillAt(ctx, '#6f5236', () => {
+          rr(ctx, x - 72, 548, 12, 30, 4);
+          rr(ctx, x + 60, 548, 12, 30, 4);
+          rr(ctx, x - 72, 472, 10, 78, 4);
+          rr(ctx, x + 62, 472, 10, 78, 4);
         });
-        fillAt(ctx, '#c98f5a', () => {
-          rr(ctx, x - 76, 520, 152, 12, 5);
-          rr(ctx, x - 76, 536, 152, 12, 5);
+        fillAt(ctx, '#c08a58', () => {
+          rr(ctx, x - 78, 524, 156, 13, 6);
+          rr(ctx, x - 78, 540, 156, 13, 6);
+          rr(ctx, x - 78, 478, 156, 11, 5);
+          rr(ctx, x - 78, 496, 156, 11, 5);
         });
+        fillAt(ctx, 'rgba(255, 234, 190, 0.18)', () => rr(ctx, x - 78, 524, 156, 4, 2));
       }
       // Fountain in the middle.
       fillAt(ctx, '#c9bda1', () => ellipse(ctx, 720, 640, 118, 52));

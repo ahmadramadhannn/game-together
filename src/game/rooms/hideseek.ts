@@ -7,8 +7,8 @@ import type { GameId } from '../games/booths';
 import { RoomGame, type RoomBlock, type RoomShellView } from './room-base';
 import { addBackdrop, flowerPatch, grassBase, hedgeBorder, treeBlob, vignette } from './paint';
 
-const W = 1500;
-const H = 1100;
+const W = 1100;
+const H = 820;
 const TIME = 90;
 
 type PropKind = 'hedge' | 'barrel' | 'crate' | 'well' | 'statue' | 'bench' | 'bush' | 'wheelbarrow';
@@ -22,15 +22,18 @@ interface Spot {
 
 /** Hiding spots: the visitor stands in front of the prop; the hider tucks behind it. */
 const SPOTS: Spot[] = [
-  { x: 285, y: 300, kind: 'hedge', label: 'the tall hedge' },
-  { x: 700, y: 250, kind: 'well', label: 'the garden well' },
-  { x: 1180, y: 290, kind: 'statue', label: 'the stone statue' },
-  { x: 1270, y: 680, kind: 'barrel', label: 'the barrel stack' },
-  { x: 880, y: 870, kind: 'bench', label: 'the garden bench' },
-  { x: 330, y: 820, kind: 'crate', label: 'the packing crates' },
-  { x: 560, y: 620, kind: 'bush', label: 'the fat bush' },
-  { x: 1090, y: 520, kind: 'wheelbarrow', label: 'the wheelbarrow' },
+  { x: 214, y: 236, kind: 'hedge', label: 'the tall hedge' },
+  { x: 350, y: 210, kind: 'well', label: 'the garden well' },
+  { x: 862, y: 252, kind: 'statue', label: 'the stone statue' },
+  { x: 944, y: 540, kind: 'barrel', label: 'the barrel stack' },
+  { x: 252, y: 602, kind: 'crate', label: 'the packing crates' },
+  { x: 718, y: 700, kind: 'hedge', label: 'the low hedge' },
+  { x: 806, y: 420, kind: 'crate', label: 'the delivery crate' },
+  { x: 548, y: 430, kind: 'barrel', label: 'the spare barrel' },
 ];
+
+/** The bench is scenery — nobody hides behind something that short. */
+const BENCH = { x: 664, y: 596 };
 
 const GIGGLES = ['hehe…', 'tee-hee!', 'psst! over here…', "you'll never find me!", 'giggle…'];
 
@@ -163,7 +166,9 @@ export class HideSeekRoom extends RoomGame {
   readonly title = '🙈 Hide & Seek';
   readonly width = W;
   readonly height = H;
-  override readonly start = { x: W / 2, y: H - 150 };
+  override readonly fitCamera = true;
+  override readonly bgColor = '#20301f';
+  override readonly start = { x: W / 2, y: H - 96 };
 
   private readonly hiders: Hider[] = [];
   private stage: 'run' | 'done' = 'run';
@@ -179,57 +184,89 @@ export class HideSeekRoom extends RoomGame {
     const scene = this.shell.gameScene;
     addBackdrop(scene, 'hideseek', W, H, (ctx) => {
       grassBase(ctx, W, H, 23, '#93d18d');
-      // Winding gravel path.
+      // Winding gravel loop through the garden.
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#efe0bd';
-      ctx.lineWidth = 92;
+      const loop: [number, number][] = [
+        [550, 836],
+        [330, 700],
+        [258, 500],
+        [300, 336],
+        [548, 300],
+        [792, 300],
+        [880, 430],
+        [876, 590],
+        [720, 700],
+      ];
       ctx.beginPath();
-      ctx.moveTo(W / 2, H - 60);
-      ctx.quadraticCurveTo(W / 2 - 60, H / 2 + 120, 430, H / 2 + 40);
-      ctx.quadraticCurveTo(300, 420, 560, 300);
-      ctx.quadraticCurveTo(900, 180, 1240, 380);
-      ctx.quadraticCurveTo(1340, 620, 1050, 760);
+      ctx.moveTo(loop[0][0], loop[0][1]);
+      for (let i = 1; i < loop.length; i += 1) ctx.lineTo(loop[i][0], loop[i][1]);
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#d9c39a';
+      ctx.lineWidth = 78;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 250, 236, 0.5)';
-      ctx.lineWidth = 52;
+      ctx.strokeStyle = '#ece0c0';
+      ctx.lineWidth = 58;
       ctx.stroke();
       ctx.restore();
-      hedgeBorder(ctx, W, H, 60, '#4f8b58');
-      treeBlob(ctx, 150, 240, 52, 2);
-      treeBlob(ctx, 1380, 200, 48, 5);
-      treeBlob(ctx, 1420, 960, 52, 9);
-      treeBlob(ctx, 120, 990, 50, 4);
-      flowerPatch(ctx, 760, 980, 80, 3);
-      flowerPatch(ctx, 250, 520, 70, 6);
-      flowerPatch(ctx, 1180, 920, 70, 8);
-      vignette(ctx, W, H, 0.3);
+      // Stepping stones inward.
+      for (let i = 0; i < 9; i += 1) {
+        const a = (i / 9) * Math.PI * 2;
+        fillAt(ctx, 'rgba(198, 178, 140, 0.7)', () => ellipse(ctx, 550 + Math.cos(a) * 128, 462 + Math.sin(a) * 98, 15, 8));
+      }
+      hedgeBorder(ctx, W, H, 48, '#4c8858');
+      // Flower beds at the four corners.
+      flowerPatch(ctx, 150, 130, 62, 2);
+      flowerPatch(ctx, 960, 140, 58, 5);
+      flowerPatch(ctx, 130, 720, 54, 9);
+      flowerPatch(ctx, 980, 720, 60, 4);
+      flowerPatch(ctx, 640, 150, 40, 7);
+      // Garden arch over the entrance path.
+      strokeAt(ctx, '#8a9c6b', 9, () => {
+        ctx.moveTo(474, 806);
+        ctx.quadraticCurveTo(470, 700, 550, 690);
+        ctx.quadraticCurveTo(630, 700, 626, 806);
+      });
+      for (let i = 0; i < 7; i += 1) {
+        const t = i / 6;
+        const x = 474 + (626 - 474) * t;
+        const y = 806 - Math.sin(Math.PI * t) * 108;
+        fillAt(ctx, i % 2 ? '#ffd166' : '#fff3f0', () => ellipse(ctx, x, y, 6, 6));
+      }
+      treeBlob(ctx, 96, 420, 34, 3);
+      treeBlob(ctx, 1010, 380, 36, 8);
+      vignette(ctx, W, H, 0.26);
     });
 
-    // A hedge maze hint on the ground: little hedge blocks as scenery.
+    // Dipped hedge beds, painted into the ground and blocked for walking.
     const decoBlocks: [number, number, number, number][] = [
-      [470, 420, 160, 44],
-      [980, 640, 44, 180],
-      [700, 740, 170, 42],
-      [1210, 430, 44, 150],
+      [340, 548, 132, 38],
+      [748, 544, 38, 126],
+      [636, 386, 150, 36],
+      [368, 660, 40, 96],
     ];
     for (const [x, y, w, h] of decoBlocks) {
-      const g = scene.add.graphics().setDepth(y);
+      const g = scene.add.graphics().setDepth(y + h / 2);
       g.fillStyle(0x4f8b58, 1);
-      g.fillRoundedRect(x - w / 2, y - h / 2, w, h, Math.min(22, Math.min(w, h) / 2));
+      g.fillRoundedRect(x - w / 2, y - h / 2, w, h, Math.min(20, Math.min(w, h) / 2));
       g.fillStyle(0x6fb06c, 1);
-      for (let i = 0; i < Math.floor(w / 34); i += 1) {
-        g.fillCircle(x - w / 2 + 18 + i * 34, y - h / 2 + 10 + (i % 3) * 8, 10);
+      for (let i = 0; i < Math.floor((w + h) / 30); i += 1) {
+        g.fillCircle(x - w / 2 + 14 + ((i * 29) % Math.max(1, w - 20)), y - h / 2 + 8 + (i % 3) * 7, 8);
       }
-      this.blockersList.push({ kind: 'rect', x, y, w: w + 10, h: h + 10 });
+      this.blockersList.push({ kind: 'rect', x, y, w: w + 8, h: h + 8 });
     }
 
-    for (const [i, spot] of SPOTS.entries()) {
+    // A garden bench in the middle, purely for the look of the place.
+    if (!scene.textures.exists('seek-prop-bench')) scene.textures.addCanvas('seek-prop-bench', propTexture('bench'));
+    scene.add.image(BENCH.x, BENCH.y, 'seek-prop-bench').setOrigin(0.5, 1).setDepth(BENCH.y);
+    this.blockersList.push({ kind: 'rect', x: BENCH.x, y: BENCH.y - 22, w: 150, h: 40 });
+
+    for (const spot of SPOTS) {
       const key = 'seek-prop-' + spot.kind;
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, propTexture(spot.kind));
       const img = scene.add.image(spot.x, spot.y, key).setOrigin(0.5, 1).setDepth(spot.y);
       this.blockersList.push({ kind: 'rect', x: spot.x, y: spot.y - 22, w: img.width * 0.8, h: 44 });
-      void i;
     }
 
     // Three friends pick three spots.
@@ -244,8 +281,8 @@ export class HideSeekRoom extends RoomGame {
         look: member.look,
         npc: true,
         self: false,
-        x: spot.x + (i % 2 === 0 ? 26 : -26),
-        y: spot.y - 46,
+        x: spot.x + (i % 2 === 0 ? 16 : -16),
+        y: spot.y - 64,
         dir: 'down',
         moving: false,
         speed: 0,
@@ -317,7 +354,7 @@ export class HideSeekRoom extends RoomGame {
     h.view.say('You found me!', 2200);
     h.view.hop();
     h.actor.x += h.actor.x > this.shell.player.x ? 40 : -40;
-    h.actor.y += 26;
+    h.actor.y += 40;
     this.shell.toast(`Found ${h.actor.name} by ${SPOTS[h.spot].label}!`);
     this.hud();
   }

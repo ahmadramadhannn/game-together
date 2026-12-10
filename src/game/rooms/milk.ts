@@ -392,7 +392,7 @@ export class MilkRoom extends RoomGame {
     this.cow = scene.add.image(770, 470, 'room-cow').setOrigin(0.5, 1).setDepth(470);
     this.bucket = scene.add.image(BUCKET.x, BUCKET.y, 'room-bucket').setOrigin(0.5, 1).setDepth(BUCKET.y + 6);
     this.milk = scene.add.image(BUCKET.x, BUCKET.y - 58, 'room-milk-top').setOrigin(0.5, 0.5).setDepth(BUCKET.y + 8).setScale(0.14, 0.4).setAlpha(0.95);
-    this.stool = scene.add.image(MILK_SPOT.x - 6, MILK_SPOT.y + 40, 'room-stool').setOrigin(0.5, 1).setDepth(MILK_SPOT.y + 40).setScale(0.9);
+    this.stool = scene.add.image(MILK_SPOT.x - 6, MILK_SPOT.y + 40, 'room-stool').setOrigin(0.5, 1).setDepth(MILK_SPOT.y - 6).setScale(0.9);
     this.stream = scene.add.graphics().setDepth(BUCKET.y + 10);
 
     scene.tweens.add({ targets: this.cow, y: 472, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -415,8 +415,7 @@ export class MilkRoom extends RoomGame {
     const p = this.shell.player;
     if (this.stage === 'walk') {
       this.ready = Math.hypot(p.x - MILK_SPOT.x, p.y - MILK_SPOT.y) < 86;
-      p.seated = this.ready;
-      if (this.ready) this.shell.player.view.setDir('up');
+      if (this.ready) this.shell.player.view.setDir('right');
     }
     if (this.stage === 'milk') {
       this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
@@ -434,7 +433,7 @@ export class MilkRoom extends RoomGame {
         this.stream.lineStyle(3.6 - i * 0.6, 0xfffdf4, a * (0.95 - i * 0.2));
         this.stream.beginPath();
         this.stream.moveTo(UDDER.x - 6 + i * 5, UDDER.y + 6);
-        this.stream.lineTo(BUCKET.x - 2 + i * 2, BUCKET.y - 52);
+        this.stream.lineTo(BUCKET.x - 2 + i * 2, BUCKET.y - 62);
         this.stream.strokePath();
       }
     }
@@ -467,11 +466,13 @@ export class MilkRoom extends RoomGame {
       this.streamUntil = time + 420;
       this.cow.setTexture('room-cow-bliss');
       this.shell.player.view.hop();
+      this.splash(8);
       this.shell.toast(`Perfect squeeze! +${gain.toFixed(0)}%${this.combo > 1 ? ` · combo ×${this.combo}` : ''}`);
     } else if (d <= this.band / 2 + 0.08) {
       this.combo = 0;
       this.fill = Math.min(100, this.fill + 5);
       this.streamUntil = time + 320;
+      this.splash(3);
       this.shell.toast('A dribble… +5%. Aim for the middle of the band.');
     } else {
       this.combo = 0;
@@ -485,6 +486,22 @@ export class MilkRoom extends RoomGame {
     this.milk.setScale(0.14 + (this.fill / 100) * 0.84, 0.4);
     if (this.fill >= 100) this.finishRun();
     this.hud();
+  }
+
+  private splash(count: number): void {
+    const scene = this.shell.gameScene;
+    for (let i = 0; i < count; i += 1) {
+      const dot = scene.add.ellipse(BUCKET.x + (Math.random() - 0.5) * 40, BUCKET.y - 66, 6, 6, 0xfffdf4).setDepth(BUCKET.y + 12);
+      scene.tweens.add({
+        targets: dot,
+        x: dot.x + (Math.random() - 0.5) * 60,
+        y: BUCKET.y - 100 - Math.random() * 30,
+        alpha: 0,
+        scale: 0.2,
+        duration: 460 + Math.random() * 200,
+        onComplete: () => dot.destroy(),
+      });
+    }
   }
 
   private finishRun(): void {

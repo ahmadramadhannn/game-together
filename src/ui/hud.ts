@@ -456,8 +456,9 @@ export class ParkHud {
     const fish = state.items.filter((i) => i.kind === 'fish').length;
     const picked = state.items.length - fish;
     const seats = state.tally.sit;
-    this.walletLabel.textContent = '🎟️ ' + state.wallet.tickets + ' · ⭐ ' + state.wallet.coins;
-    this.walletLabel.classList.toggle('is-low', state.wallet.tickets === 0);
+    this.walletLabel.textContent =
+      state.wallet.tickets > 0 ? '🎟️ ' + state.wallet.tickets + ' · ⭐ ' + state.wallet.coins : '⭐ ' + state.wallet.coins;
+    this.walletLabel.classList.remove('is-low');
     const bits: string[] = [];
     if (fish) bits.push(fish + ' fish');
     if (picked) bits.push(picked + ' picked');

@@ -69,6 +69,7 @@ export class SplashRoom extends RoomGame {
   private success = false;
   private coins = 0;
   private lastHud = -1;
+  private nextWake = 0;
 
   create(): void {
     const scene = this.shell.gameScene;
@@ -100,8 +101,65 @@ export class SplashRoom extends RoomGame {
           ctx.lineTo(POOL.x1 - 20, y);
         });
       }
-      // Pool edge highlight.
+      // Pool edge highlight and coping stones.
       strokeAt(ctx, 'rgba(255,255,255,0.75)', 5, () => rr(ctx, POOL.x0, POOL.y0, POOL.x1 - POOL.x0, POOL.y1 - POOL.y0, 48));
+      ctx.save();
+      ctx.setLineDash([34, 18]);
+      strokeAt(ctx, 'rgba(255, 246, 230, 0.55)', 12, () => rr(ctx, POOL.x0 + 18, POOL.y0 + 18, POOL.x1 - POOL.x0 - 36, POOL.y1 - POOL.y0 - 36, 40));
+      ctx.restore();
+      // Depth markers along the south coping.
+      ctx.fillStyle = 'rgba(120, 96, 70, 0.75)';
+      ctx.font = '800 20px "Baloo 2", "Nunito", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('1.2 m', 360, 846);
+      ctx.fillText('2.4 m', 720, 846);
+      ctx.fillText('1.2 m', 1080, 846);
+      // Pool ladder at the east end.
+      strokeAt(ctx, '#dfe8ec', 5, () => {
+        ctx.moveTo(1226, 356);
+        ctx.lineTo(1226, 476);
+        ctx.moveTo(1252, 356);
+        ctx.lineTo(1252, 476);
+      });
+      for (let i = 0; i < 4; i += 1) {
+        strokeAt(ctx, '#eef4f6', 4, () => {
+          ctx.moveTo(1226, 388 + i * 26);
+          ctx.lineTo(1252, 388 + i * 26);
+        });
+      }
+      // A life ring on a post.
+      fillAt(ctx, '#8a6748', () => rr(ctx, 1330, 380, 12, 120, 4));
+      fillAt(ctx, '#ff6b6b', () => ellipse(ctx, 1336, 420, 38, 38));
+      fillAt(ctx, '#fff8e8', () => ellipse(ctx, 1336, 420, 24, 24));
+      fillAt(ctx, '#3aa9d6', () => ellipse(ctx, 1336, 420, 16, 16));
+      // Deck umbrellas and loungers in the corners.
+      const umbrella = (x: number, y: number, tone: string) => {
+        strokeAt(ctx, '#a98b6a', 4, () => {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y - 96);
+        });
+        fillAt(ctx, tone, () => {
+          ctx.beginPath();
+          ctx.moveTo(x - 62, y - 88);
+          ctx.quadraticCurveTo(x, y - 156, x + 62, y - 88);
+          ctx.closePath();
+          ctx.fill();
+        });
+        fillAt(ctx, 'rgba(255, 255, 255, 0.55)', () => {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 146);
+          ctx.lineTo(x + 30, y - 88);
+          ctx.lineTo(x + 2, y - 88);
+          ctx.closePath();
+          ctx.fill();
+        });
+        fillAt(ctx, '#fff8e8', () => rr(ctx, x - 44, y - 18, 88, 18, 8));
+        fillAt(ctx, '#e8dcc4', () => rr(ctx, x - 44, y - 34, 88, 20, 9));
+      };
+      umbrella(74, 196, '#ff8f8a');
+      umbrella(1372, 196, '#ffd166');
+      umbrella(72, 742, '#8dd5c7');
+      umbrella(1372, 742, '#a78bfa');
       treeBlob(ctx, 60, 70, 42, 3);
       treeBlob(ctx, 1380, 70, 44, 8);
       treeBlob(ctx, 60, 880, 40, 5);
@@ -188,6 +246,12 @@ export class SplashRoom extends RoomGame {
     if (this.stage !== 'run') return;
     this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
     const p = this.shell.player;
+    const scene = this.shell.gameScene;
+    if (p.moving && time > this.nextWake) {
+      this.nextWake = time + 110;
+      const ring = scene.add.ellipse(p.x, p.y + 4, 30, 14).setStrokeStyle(2, 0xffffff, 0.5).setDepth(p.y - 2);
+      scene.tweens.add({ targets: ring, scaleX: 2.4, scaleY: 2.4, alpha: 0, duration: 720, onComplete: () => ring.destroy() });
+    }
     const target = this.next < BUOYS.length ? BUOYS[this.next] : START;
     if (Math.hypot(p.x - target.x, p.y - target.y) < 66) {
       if (this.next >= BUOYS.length) {
