@@ -20,6 +20,7 @@ import {
   type Visitor,
 } from '../src/shared/protocol';
 import { STAFF } from '../src/shared/staff';
+import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
 import { normalizeLook } from '../src/data/customization';
 import { NPC_WAYPOINTS, SPAWN, WORLD, isWalkable, moveWithCollision } from '../src/game/world';
 
@@ -54,7 +55,7 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0, feed: 0, balloon: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0 };
 
 
 function personOf(g: Guest): Person {
@@ -165,14 +166,13 @@ function clampCoord(value: unknown, max: number): number | null {
 }
 
 const FISH = ['kipper', 'goldie', 'blueboy', 'stripey', 'boot'];
-const APPLES = ['red', 'golden'];
 
 /** Actions are shared: everyone sees who sat down, who's fishing and who is
  * shaking a tree, and the park keeps a running tally for the day. */
 function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
   const now = Date.now();
   if (g.lastActionAt && now - g.lastActionAt < 800) return;
-  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'apple', 'feed', 'balloon'];
+  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon'];
   if (!allowed.includes(msg.action)) return;
   if (typeof msg.target !== 'string' || msg.target.length > 24) return;
   g.lastActionAt = now;
@@ -182,11 +182,15 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
     tally.fish += 1;
   } else if (msg.action === 'feed' || msg.action === 'balloon') {
     tally[msg.action] += 1;
-  } else if (msg.action === 'apple') {
-    // Sometimes the tree just drops a leaf on you.
-    if (Math.random() > 0.18) {
-      item = { id: 'apple-' + now, kind: 'apple', variant: APPLES[Math.floor(Math.random() * APPLES.length)] };
-      tally.apple += 1;
+  } else if (msg.action === 'pick') {
+    // The spot decides the crop (the seasonal tree follows the calendar);
+    // sometimes it just drops a leaf on you.
+    const spot = spotById(msg.target);
+    if (spot && Math.random() > 0.18) {
+      const kind = spotCrop(spot);
+      const variants = HARVEST[kind].variants;
+      item = { id: 'item-' + now, kind, variant: variants[Math.floor(Math.random() * variants.length)] };
+      tally.pick += 1;
     }
   }
   broadcast({ t: 'action', id: g.id, action: msg.action, target: msg.target, item });

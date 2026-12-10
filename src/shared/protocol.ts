@@ -47,27 +47,62 @@ export interface Person {
 }
 
 /** Things a visitor can actually do with the park's furniture. */
-export type ActionKind = 'sit' | 'stand' | 'fish' | 'apple' | 'feed' | 'balloon';
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon';
 
 export const ACTION_LABELS: Record<ActionKind, string> = {
   sit: 'Sit down',
   stand: 'Stand up',
   fish: 'Go fishing',
-  apple: 'Pick an apple',
+  pick: 'Pick something ripe',
   feed: 'Feed the ducks',
   balloon: 'Take a balloon',
 };
 
-export type ItemKind = 'fish' | 'apple';
+export type ItemKind =
+  | 'fish'
+  | 'apple'
+  | 'orange'
+  | 'pear'
+  | 'cherry'
+  | 'lemon'
+  | 'peach'
+  | 'persimmon'
+  | 'strawberry'
+  | 'blueberry'
+  | 'flower'
+  | 'blossom'
+  | 'winterberry';
 
 export const ITEM_ICONS: Record<ItemKind, string> = {
   fish: '🐟',
   apple: '🍎',
+  orange: '🍊',
+  pear: '🍐',
+  cherry: '🍒',
+  lemon: '🍋',
+  peach: '🍑',
+  persimmon: '🟠',
+  strawberry: '🍓',
+  blueberry: '🫐',
+  flower: '🌼',
+  blossom: '🌸',
+  winterberry: '🔴',
 };
 
 export const ITEM_NAMES: Record<ItemKind, string> = {
   fish: 'a fish',
   apple: 'an apple',
+  orange: 'an orange',
+  pear: 'a pear',
+  cherry: 'cherries',
+  lemon: 'a lemon',
+  peach: 'a peach',
+  persimmon: 'a persimmon',
+  strawberry: 'a strawberry',
+  blueberry: 'blueberries',
+  flower: 'a flower',
+  blossom: 'a blossom sprig',
+  winterberry: 'winterberries',
 };
 
 export interface Item {

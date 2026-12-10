@@ -1,25 +1,25 @@
 import Phaser from 'phaser';
 import { canvasOf, ellipse, fillAt, rgba, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
+import { Wildlife } from './animals';
 import { parkAudio } from './audio';
 import { paintGround } from './ground';
 import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import {
-  APPLE_TREES,
   BALLOON_SPOT,
   CAST_SPOT,
   DOCK,
   FEED_SPOTS,
-  appleTexture,
-  appleTreeTexture,
   balloonTexture,
   benchEyesTexture,
   crumbTexture,
   dockDistance,
   fishShadowTexture,
   fishTexture,
+  harvestItemTexture,
+  harvestSpotTexture,
   jettyTexture,
   boatTexture,
   makeItem,
@@ -29,6 +29,14 @@ import {
   SIT_SPOTS,
   type Spot,
 } from './actions';
+import {
+  HARVEST,
+  HARVEST_SPOTS,
+  harvestReach,
+  spotCrop,
+  type HarvestKind,
+  type HarvestSpot,
+} from '../shared/harvest';
 import {
   NPC_WAYPOINTS,
   POND,
@@ -41,6 +49,7 @@ import {
   type Zone,
 } from './world';
 import {
+  ITEM_ICONS,
   sanitizeChat,
   type ActionKind,
   type Dir,
@@ -70,6 +79,8 @@ export interface ActionPrompt {
   label: string;
   /** Target id the action needs (bench id, tree id, or 'dock'). */
   target: string;
+  /** Emoji for the HUD pill; harvest prompts show the crop you're about to pick. */
+  icon?: string;
 }
 
 export interface ParkSnapshot {
@@ -143,16 +154,17 @@ class ParkScene extends Phaser.Scene {
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, apple: 0, feed: 0, balloon: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0 };
   private myItems: Item[] = [];
   private fishUntil = 0;
   private fishTimer?: Phaser.Time.TimerEvent;
   private fishLine?: Phaser.GameObjects.Graphics;
   private bobber?: Phaser.GameObjects.Image;
-  private appleTrees = new Map<string, { tree: (typeof APPLE_TREES)[number]; img: Phaser.GameObjects.Image; left: number; spent: string; full: string }>();
+  private harvest = new Map<string, { spot: HarvestSpot; kind: HarvestKind; variant: string; img: Phaser.GameObjects.Image; left: number; max: number; regrowMs: number; spent: string; full: string }>();
   private fishShadow?: Phaser.GameObjects.Image;
   private itemSeq = 0;
   private petals: { img: Phaser.GameObjects.Image; phase: number; speed: number; drift: number }[] = [];
+  private wildlife!: Wildlife;
   private lastSend = 0;
   private lastX = 0;
   private lastY = 0;
@@ -186,8 +198,9 @@ class ParkScene extends Phaser.Scene {
     this.buildDucks();
     this.buildBoats();
     this.buildPlaySpots();
-    this.buildAppleTrees();
+    this.buildHarvestSpots();
     this.buildAmbient();
+    this.wildlife = new Wildlife(this);
     parkAudio.startMusic();
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
@@ -327,10 +340,6 @@ class ParkScene extends Phaser.Scene {
       const key = 'fish-' + variant;
       if (!this.textures.exists(key)) this.textures.addCanvas(key, fishTexture(variant));
     }
-    for (const variant of ['red', 'golden']) {
-      const key = 'apple-' + variant;
-      if (!this.textures.exists(key)) this.textures.addCanvas(key, appleTexture(variant));
-    }
 
   }
 
@@ -353,28 +362,32 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  private buildAppleTrees(): void {
-    for (let i = 0; i < APPLE_TREES.length; i += 1) {
-      const tree = APPLE_TREES[i];
-      const variant = i % 3 === 2 ? 'golden' : 'red';
-      tree.variant = variant;
-      const full = 'apple-tree-' + variant;
-      const spent = 'apple-tree-' + variant + '-picked';
-      if (!this.textures.exists(full)) this.textures.addCanvas(full, appleTreeTexture(variant, false));
-      if (!this.textures.exists(spent)) this.textures.addCanvas(spent, appleTreeTexture(variant, true));
-      const img = this.add.image(tree.x, tree.y + 6, full).setOrigin(0.5, 1).setDepth(tree.y);
-      img.setScale(0.94);
-      if (tree.lean > 0) img.setFlipX(true);
-      tree.treeNode = img;
-      this.appleTrees.set(tree.id, { tree, img, left: 6, spent, full });
-      this.tweens.add({
-        targets: img,
-        angle: tree.lean * 0.7,
-        duration: 2400,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.inOut',
-      });
+  private buildHarvestSpots(): void {
+    const perKind = new Map<HarvestKind, number>();
+    for (const spot of HARVEST_SPOTS) {
+      const kind = spotCrop(spot);
+      const variants = HARVEST[kind].variants;
+      const seen = perKind.get(kind) ?? 0;
+      perKind.set(kind, seen + 1);
+      const variant = variants[seen % variants.length];
+      const full = 'harvest-' + spot.shape + '-' + kind + '-' + variant;
+      const spent = full + '-picked';
+      if (!this.textures.exists(full)) this.textures.addCanvas(full, harvestSpotTexture(spot.shape, kind, variant, false));
+      if (!this.textures.exists(spent)) this.textures.addCanvas(spent, harvestSpotTexture(spot.shape, kind, variant, true));
+      const itemKey = 'harvest-item-' + kind + '-' + variant;
+      if (!this.textures.exists(itemKey)) this.textures.addCanvas(itemKey, harvestItemTexture(kind, variant));
+      const yOff = spot.shape === 'tree' ? 6 : spot.shape === 'bush' ? 10 : 14;
+      const img = this.add.image(spot.x, spot.y + yOff, full).setOrigin(0.5, 1).setDepth(spot.y);
+      if (spot.shape === 'tree') {
+        img.setScale(0.94);
+        if (spot.lean > 0) img.setFlipX(true);
+        this.tweens.add({ targets: img, angle: spot.lean * 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else if (spot.shape === 'bush') {
+        this.tweens.add({ targets: img, angle: 0.5, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      const max = spot.shape === 'tree' ? 6 : spot.shape === 'bush' ? 5 : 4;
+      const regrowMs = spot.shape === 'tree' ? 18000 : spot.shape === 'bush' ? 12000 : 9000;
+      this.harvest.set(spot.id, { spot, kind, variant, img, left: max, max, regrowMs, spent, full });
     }
   }
 
@@ -630,6 +643,7 @@ class ParkScene extends Phaser.Scene {
     this.coaster.update(delta);
     this.fountain.update(delta);
     this.updateDucks(dt);
+    this.wildlife?.update(dt, time / 1000);
     this.updateBalloon(time);
     this.updateAmbient(time, dt);
     this.sendMove(time);
@@ -711,7 +725,7 @@ class ParkScene extends Phaser.Scene {
     if (this.fishUntil !== 0) return null;
 
     // Everything nearby competes; the closest thing wins so a bench can't
-    // steal the prompt from the apple tree you're standing under.
+    // steal the prompt from the fruit tree you're standing under.
     const options: { d: number; prompt: ActionPrompt }[] = [];
     const dock = dockDistance(x, y);
     if (dock < 122) options.push({ d: dock - 30, prompt: { kind: 'fish', label: 'Cast a line', target: 'dock' } });
@@ -724,9 +738,15 @@ class ParkScene extends Phaser.Scene {
         });
       }
     }
-    for (const tree of APPLE_TREES) {
-      const d = Math.hypot(tree.x - x, tree.y + 40 - y);
-      if (d < 108) options.push({ d: d - 8, prompt: { kind: 'apple', label: 'Pick an apple', target: tree.id } });
+    for (const entry of this.harvest.values()) {
+      const reach = harvestReach(entry.spot);
+      const d = Math.hypot(reach.x - x, reach.y - y);
+      if (d < reach.r) {
+        options.push({
+          d: d - (entry.spot.shape === 'tree' ? 8 : 0),
+          prompt: { kind: 'pick', label: HARVEST[entry.kind].prompt, target: entry.spot.id, icon: ITEM_ICONS[entry.kind] },
+        });
+      }
     }
     for (const spot of FEED_SPOTS) {
       const d = Math.hypot(spot.x - x, spot.y - y);
@@ -746,7 +766,7 @@ class ParkScene extends Phaser.Scene {
   act(kind: ActionKind): void {
     if (kind === 'sit') this.toggleSeat();
     else if (kind === 'fish') this.startFishing();
-    else if (kind === 'apple') this.pickApple();
+    else if (kind === 'pick') this.pickHarvest();
     else if (kind === 'feed') this.feedDucks();
     else if (kind === 'balloon') this.takeBalloon();
   }
@@ -803,13 +823,14 @@ class ParkScene extends Phaser.Scene {
       this.self.x = out.x;
       this.self.y = out.y;
       this.self.netTarget = { x: out.x, y: out.y };
+      const spotId = this.seat.spotId;
       this.seat = null;
       this.setSeated(this.self, false);
       this.sendMoveNow();
       this.refreshPrompt();
       parkAudio.sfx('hop');
       this.hooks.onAct('sit', 'Standing back up');
-      this.net?.sendAction('stand', 'bench');
+      this.net?.sendAction('stand', spotId);
       if (wasFishing) this.stopFishing();
       return;
     }
@@ -1035,22 +1056,31 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  private pickApple(): void {
-    const found = nearest([...this.appleTrees.values()], this.self.x, this.self.y, (t) => ({ x: t.tree.x, y: t.tree.y + 40 }), 108);
+  private pickHarvest(): void {
+    const found = nearest(
+      [...this.harvest.values()],
+      this.self.x,
+      this.self.y,
+      (t) => { const r = harvestReach(t.spot); return { x: r.x, y: r.y }; },
+      120,
+    );
     if (!found) return;
-    const { tree, img } = found;
-    const variant = tree.variant ?? 'red';
-    // Shake the canopy, then bounce the tree back upright.
+    // Confirm with each spot's own reach radius (trees reach farther).
+    const reach = harvestReach(found.spot);
+    if (Math.hypot(reach.x - this.self.x, reach.y - this.self.y) > reach.r) return;
+    const { spot, img, kind, variant } = found;
+    // Shake the foliage, then bounce it back upright.
     this.tweens.add({ targets: img, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 3 });
+    const startY = spot.shape === 'tree' ? spot.y - 120 : spot.shape === 'bush' ? spot.y - 48 : spot.y - 34;
     const drop = this.add
-      .image(tree.x + (Math.random() * 46 - 23), tree.y - 120, 'apple-' + variant)
-      .setDepth(tree.y + 2)
-      .setScale(0.9);
+      .image(spot.x + (Math.random() * 46 - 23), startY, 'harvest-item-' + kind + '-' + variant)
+      .setDepth(spot.y + 2)
+      .setScale(spot.shape === 'patch' ? 0.8 : 0.9);
     this.tweens.add({
       targets: drop,
-      y: tree.y + 10,
-      x: this.self.x + (this.self.x < tree.x ? 26 : -26),
-      duration: 620,
+      y: spot.y + 10,
+      x: this.self.x + (this.self.x < spot.x ? 26 : -26),
+      duration: spot.shape === 'tree' ? 620 : 380,
       ease: 'Quad.in',
       onComplete: () => {
         this.tweens.add({ targets: drop, y: drop.y - 18, duration: 220, ease: 'Quad.out' });
@@ -1058,17 +1088,17 @@ class ParkScene extends Phaser.Scene {
       },
     });
     parkAudio.sfx('pluck');
-    this.myItems.push(makeItem('apple', ++this.itemSeq));
-    this.myItems[this.myItems.length - 1].variant = variant;
-    this.bumpTally('apple', 1);
-    this.hooks.onAct('apple', variant === 'golden' ? 'A golden apple!' : 'A crisp apple');
-    this.net?.sendAction('apple', tree.id);
-    // Trees run out of fruit for a while, then quietly grow it back.
+    const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant };
+    this.myItems.push(item);
+    this.bumpTally('pick', 1);
+    this.hooks.onAct('pick', HARVEST[kind].lines[variant] ?? HARVEST[kind].prompt);
+    this.net?.sendAction('pick', spot.id);
+    // Spots run out of crop for a while, then quietly grow it back.
     found.left -= 1;
     if (found.left <= 0) {
-      found.left = 6;
+      found.left = found.max;
       img.setTexture(found.spent);
-      this.time.delayedCall(18000, () => {
+      this.time.delayedCall(found.regrowMs, () => {
         if (img.active) {
           img.setTexture(found.full);
           img.setAlpha(0);
@@ -1162,6 +1192,12 @@ class ParkScene extends Phaser.Scene {
     parkAudio.sfx(action === 'sit' || action === 'stand' ? 'sit' : action === 'fish' ? 'catch' : 'pluck');
     const actor = this.actors.get(id);
     if (action === 'sit' || action === 'stand') {
+      if (action === 'stand') {
+        // A stand-up must unseat the remote visitor (previously the early
+        // return left them folded onto the bench forever).
+        if (actor) this.setSeated(actor, false);
+        return;
+      }
       const seatSpot = SIT_SPOTS.find((s) => s.id === target);
       if (actor && seatSpot) {
         actor.x = seatSpot.sitX;
@@ -1201,8 +1237,8 @@ class ParkScene extends Phaser.Scene {
         });
       }
     }
-    if (action === 'apple') {
-      const found = this.appleTrees.get(target);
+    if (action === 'pick') {
+      const found = this.harvest.get(target);
       if (found) this.tweens.add({ targets: found.img, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 3 });
     }
     if (action === 'fish') {
@@ -1211,7 +1247,10 @@ class ParkScene extends Phaser.Scene {
       this.tweens.add({ targets: ring, scale: 1.1, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
     }
     if (item) {
-      const key = (item.kind === 'fish' ? 'fish-' : 'apple-') + item.variant;
+      const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
+      if (item.kind !== 'fish' && !this.textures.exists(key) && item.kind in HARVEST) {
+        this.textures.addCanvas(key, harvestItemTexture(item.kind, item.variant));
+      }
       const actor = this.actors.get(id);
       const x = actor?.x ?? DOCK.x;
       const y = actor?.y ?? DOCK.y;

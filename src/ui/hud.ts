@@ -2,7 +2,7 @@ import { paintAvatar } from '../game/painter';
 import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
-import { EMOTE_ICONS, type ActionKind, type EmoteKind, type Item, type Look } from '../shared/protocol';
+import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look } from '../shared/protocol';
 import type { ActionPrompt } from '../game/park';
 
 export interface HudOptions {
@@ -24,7 +24,7 @@ const ACTION_ICONS: Record<string, string> = {
   sit: '🪑',
   stand: '🧍',
   fish: '🎣',
-  apple: '🍎',
+  pick: '🧺',
   feed: '🦆',
   balloon: '🎈',
 };
@@ -387,7 +387,7 @@ export class ParkHud {
     }
     // Sitting and standing both go through the same toggle.
     this.actionKind = prompt.kind === 'stand' ? 'sit' : (prompt.kind as ActionKind);
-    this.actionIcon.textContent = ACTION_ICONS[prompt.kind] ?? '✨';
+    this.actionIcon.textContent = prompt.icon ?? ACTION_ICONS[prompt.kind] ?? '✨';
     this.actionLabel.textContent = prompt.label;
     this.actionBtn.dataset.kind = prompt.kind;
     if (this.actionBtn.hidden) {
@@ -406,7 +406,7 @@ export class ParkHud {
       else counts.set(key, { kind: item.kind, variant: item.variant, n: 1 });
     }
     this.packItems.textContent = '';
-    const ICONS: Record<Item['kind'], string> = { fish: '🐟', apple: '🍎' };
+    const ICONS = ITEM_ICONS;
     for (const entry of counts.values()) {
       const chip = document.createElement('span');
       chip.className = 'hud-pack-item hud-pack-' + entry.kind;
@@ -415,11 +415,11 @@ export class ParkHud {
       this.packItems.appendChild(chip);
     }
     const fish = state.items.filter((i) => i.kind === 'fish').length;
-    const apples = state.items.filter((i) => i.kind === 'apple').length;
+    const picked = state.items.length - fish;
     const seats = state.tally.sit;
     const bits: string[] = [];
     if (fish) bits.push(fish + ' fish');
-    if (apples) bits.push(apples + ' ' + (apples === 1 ? 'apple' : 'apples'));
+    if (picked) bits.push(picked + ' picked');
     if (seats) bits.push('sat ' + seats + '×');
     if (state.tally.feed) bits.push('fed ' + state.tally.feed + '×');
     if (state.tally.balloon) bits.push('balloons ' + state.tally.balloon + '×');

@@ -10,7 +10,7 @@ export const WORLD = { w: 4600, h: 3000 } as const;
 export const PLAZA = { x: 1300, y: 1000, r: 310 } as const;
 export const ENTRANCE = { x: 1300, y: 1760, r: 230 } as const;
 export const POND = { x: 470, y: 1560, rx: 265, ry: 165 } as const;
-/** The East Gardens' pond — no jetty or ducks, just a pretty bank to sit by. */
+/** The East Gardens' pond — ducklings circle it while cats patrol its banks. */
 export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
 
