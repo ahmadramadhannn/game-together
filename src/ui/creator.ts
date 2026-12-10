@@ -11,6 +11,8 @@ import {
   SHOES,
   SHOE_COLORS,
   SKIN_TONES,
+  VEHICLES,
+  vehicleDef,
   normalizeLook,
   randomLook,
   randomName,
@@ -24,7 +26,7 @@ export interface CreatorEvents {
   onEnter?: (payload: { name: string; look: Look; mode: 'online' | 'solo'; pass?: string }) => void;
 }
 
-type ThumbKind = 'hair' | 'hat' | 'outfit' | 'shoes' | 'accessory';
+type ThumbKind = 'hair' | 'hat' | 'outfit' | 'shoes' | 'accessory' | 'vehicle';
 
 export class Creator {
   private look: Look;
@@ -65,6 +67,7 @@ export class Creator {
     this.buildThumbs('outfits', OUTFITS, 'outfit', 'outfit');
     this.buildThumbs('shoes', SHOES, 'shoes', 'shoes');
     this.buildThumbs('accessories', ACCESSORIES, 'accessory', 'accessory');
+    this.buildVehicles();
 
     this.nameInput.value = this.name;
     this.applyNameLock();
@@ -136,7 +139,43 @@ export class Creator {
   private refreshAll(): void {
     this.refreshName();
     this.syncActive();
+    const note = document.getElementById('vehicle-note');
+    if (note) {
+      const def = vehicleDef(this.look.vehicle);
+      note.textContent = def.icon + ' ' + t(def.label) + ' — ' + t(def.blurb);
+    }
     if (this.sheetPreview) paintThumbnail(this.sheetPreview, this.look);
+  }
+
+  /** Ride picker: thumbnails are painted in profile so each vehicle reads at a glance. */
+  private buildVehicles(): void {
+    const box = document.getElementById('vehicles');
+    if (!box) return;
+    box.textContent = '';
+    const entries: { kind: ThumbKind; id: string; el: HTMLButtonElement }[] = [];
+    for (const def of VEHICLES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'thumb vehicle-thumb';
+      btn.dataset.value = def.id;
+      btn.dataset.key = 'vehicle';
+      btn.title = t(def.blurb);
+      btn.setAttribute('aria-label', t(def.label));
+      const canvas = document.createElement('canvas');
+      canvas.width = 192;
+      canvas.height = 192;
+      const label = document.createElement('span');
+      label.textContent = def.icon + ' ' + t(def.label);
+      const pace = document.createElement('span');
+      pace.className = 'vehicle-pace';
+      pace.textContent =
+        def.id === 'none' ? t('Walking pace') : def.cruise >= 500 ? t('Very fast') : def.cruise >= 360 ? t('Fast') : def.cruise >= 320 ? t('Quicker') : t('Gentle roll');
+      btn.append(canvas, label, pace);
+      btn.addEventListener('click', () => this.setLook({ vehicle: def.id }));
+      box.appendChild(btn);
+      entries.push({ kind: 'vehicle', id: def.id, el: btn });
+    }
+    this.thumbs.set('vehicle', entries);
   }
 
   private buildSwatches(containerId: string, palette: Palette, key: keyof Look): void {
@@ -223,10 +262,13 @@ export class Creator {
           preview.outfit = id;
         } else if (kind === 'shoes') {
           preview.shoes = id;
+        } else if (kind === 'vehicle') {
+          preview.vehicle = id;
         } else {
           preview.accessory = id;
         }
-        paintThumbnail(canvas, preview, 'down');
+        // Vehicles are thumbed in profile — a bike from the front is just a wheel.
+        paintThumbnail(canvas, preview, kind === 'vehicle' ? 'right' : 'down');
       });
     });
   }
@@ -248,6 +290,7 @@ export class Creator {
         else if (el.closest('#outfits')) active = this.look.outfit === id;
         else if (el.closest('#shoes')) active = this.look.shoes === id;
         else if (el.closest('#accessories')) active = this.look.accessory === id;
+        else if (el.closest('#vehicles')) active = (this.look.vehicle ?? 'none') === id;
         el.classList.toggle('is-active', active);
         el.setAttribute('aria-pressed', String(active));
       });
