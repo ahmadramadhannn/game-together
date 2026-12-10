@@ -71,6 +71,16 @@ export interface ParkHooks {
   onPrompt: (prompt: ActionPrompt | null) => void;
   onAct: (action: ActionKind, detail: string) => void;
   onState: (state: ParkState) => void;
+  onGame: (state: GameHudState | null) => void;
+}
+
+/** Live scoreboard the HUD shows while a park game is running. */
+export interface GameHudState {
+  title: string;
+  big: string;
+  sub: string;
+  /** 0..1 race progress for the bar. */
+  pct: number;
 }
 
 /** What the visitor could do right now, shown by the HUD action button. */
@@ -98,6 +108,7 @@ export interface ParkHandle {
   act: (kind: ActionKind) => void;
   setStick: (x: number, y: number) => void;
   setChatting: (open: boolean) => void;
+  quitGame: () => void;
   snapshot: () => ParkSnapshot[];
   leave: () => void;
 }
@@ -154,7 +165,7 @@ class ParkScene extends Phaser.Scene {
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0 };
   private myItems: Item[] = [];
   private fishUntil = 0;
   private fishTimer?: Phaser.Time.TimerEvent;
@@ -1310,6 +1321,15 @@ class ParkScene extends Phaser.Scene {
     if (open) this.self.moving = false;
   }
 
+  /** Leaves any running park game (if any) and hands control back. */
+  quitGame(): void {
+    this.endGame(false);
+  }
+
+  private endGame(_finished: boolean): void {
+    this.hooks.onGame(null);
+  }
+
   snapshot(): ParkSnapshot[] {
     const out: ParkSnapshot[] = [];
     for (const a of this.actors.values()) out.push({ x: a.x, y: a.y, dir: a.dir, self: a.self, npc: a.npc, seated: Boolean(a.seated) });
@@ -1339,6 +1359,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     act: (kind) => scene.act(kind),
     setStick: (x, y) => scene.setStick(x, y),
     setChatting: (open) => scene.setChatting(open),
+    quitGame: () => scene.quitGame(),
     snapshot: () => scene.snapshot(),
     leave: () => {
       scene.leave();

@@ -3,7 +3,9 @@ import { PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
 import { isModalOpen } from './modal';
 import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look } from '../shared/protocol';
-import type { ActionPrompt } from '../game/park';
+import type { ActionPrompt, GameHudState } from '../game/park';
+
+export type { GameHudState };
 
 export interface HudOptions {
   name: string;
@@ -17,6 +19,7 @@ export interface HudOptions {
   onSound: () => boolean;
   onHelp: () => void;
   onAct: (kind: ActionKind) => void;
+  onGameQuit: () => void;
   snapshot: () => ParkSnapshot[];
 }
 
@@ -27,6 +30,7 @@ const ACTION_ICONS: Record<string, string> = {
   pick: '🧺',
   feed: '🦆',
   balloon: '🎈',
+  play: '🎮',
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -152,6 +156,12 @@ export class ParkHud {
   private readonly pack: HTMLElement;
   private readonly packItems: HTMLElement;
   private readonly packStats: HTMLElement;
+  private readonly gamePanel: HTMLElement;
+  private readonly gameTitle: HTMLElement;
+  private readonly gameBig: HTMLElement;
+  private readonly gameSub: HTMLElement;
+  private readonly gameBar: HTMLElement;
+  private gameActive = false;
   private actionKind: ActionKind | null = null;
   private open = false;
   private soundOn = true;
@@ -187,6 +197,12 @@ export class ParkHud {
     this.pack = el('hud-pack');
     this.packItems = el('hud-pack-items');
     this.packStats = el('hud-pack-stats');
+    this.gamePanel = el('game-panel');
+    this.gameTitle = el('game-title');
+    this.gameBig = el('game-big');
+    this.gameSub = el('game-sub');
+    this.gameBar = el('game-progress-bar');
+    el<HTMLButtonElement>('game-quit').addEventListener('click', () => this.opts.onGameQuit());
     this.actionBtn.addEventListener('click', () => {
       if (this.actionKind) this.opts.onAct(this.actionKind);
     });
@@ -280,6 +296,11 @@ export class ParkHud {
     if (e.key === 'Enter' || e.key === '/') {
       e.preventDefault();
       this.openChat();
+      return;
+    }
+    if (e.key === 'Escape' && this.gameActive) {
+      e.preventDefault();
+      this.opts.onGameQuit();
       return;
     }
     if (e.key === 'Escape' && this.open) {
@@ -423,10 +444,21 @@ export class ParkHud {
     if (seats) bits.push('sat ' + seats + '×');
     if (state.tally.feed) bits.push('fed ' + state.tally.feed + '×');
     if (state.tally.balloon) bits.push('balloons ' + state.tally.balloon + '×');
+    if (state.tally.play) bits.push('games ' + state.tally.play + '×');
     this.packStats.textContent = bits.length ? bits.join(' · ') : 'Nothing yet — go play';
-    const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon;
+    const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
     this.pack.hidden = empty;
     this.pack.classList.toggle('is-empty', empty);
+  }
+
+  setGame(state: GameHudState | null): void {
+    this.gameActive = state !== null;
+    this.gamePanel.hidden = state === null;
+    if (!state) return;
+    this.gameTitle.textContent = state.title;
+    this.gameBig.textContent = state.big;
+    this.gameSub.textContent = state.sub;
+    this.gameBar.style.width = Math.max(0, Math.min(100, state.pct * 100)).toFixed(1) + '%';
   }
 
   setZone(zone: Zone): void {

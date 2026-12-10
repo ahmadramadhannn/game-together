@@ -168,6 +168,15 @@
             <button class="hud-btn hud-leave" id="hud-leave" type="button" title="Leave the park" aria-label="Leave the park">↩</button>
           </div>
           <div class="minimap-wrap"><canvas id="minimap" class="minimap" width="180" height="144"></canvas><span class="minimap-label">PARK MAP</span></div>
+          <div class="game-panel" id="game-panel" hidden>
+            <div class="game-panel-main">
+              <span class="game-panel-title" id="game-title">Game</span>
+              <span class="game-panel-big" id="game-big">Ready?</span>
+              <span class="game-panel-sub" id="game-sub"></span>
+              <div class="game-progress"><i id="game-progress-bar"></i></div>
+            </div>
+            <button class="game-quit" id="game-quit" type="button" title="Leave game (Esc)" aria-label="Leave game">✕</button>
+          </div>
           <div class="online-badge" id="online-badge"><span class="status-dot"></span><span id="online-label">Solo</span></div>
           <div class="hud-controls-hint" id="controls-hint">WASD move · Enter chat · 1–5 emote</div>
           <div class="joystick" id="joystick" aria-hidden="true"><div class="joystick-knob" id="joystick-knob"></div></div>

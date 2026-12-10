@@ -265,6 +265,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onPrompt: (prompt) => hud?.setPrompt(prompt),
       onAct: (_kind, detail) => hud?.toast(detail),
       onState: (state) => hud?.setState(state),
+      onGame: (state) => hud?.setGame(state),
     });
 
     const active = handle;
@@ -275,6 +276,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onChat: (text) => active.say(text),
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
+      onGameQuit: () => active.quitGame(),
       onChatOpen: (open) => active.setChatting(open),
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
