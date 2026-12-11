@@ -137,6 +137,16 @@ export interface GameHudState {
   stopLabel?: string;
 }
 
+/** Pippa the guide's opening lines (feedback 9), built per spawn so
+ *  the language is current. */
+function guideLines(): string[] {
+  return [
+    t("Hi! I'm Pippa, your guide 👋"),
+    t('Welcome to Togetherland! 🎟️'),
+    t('The ticket booth by the gates tops up your tickets — follow me!'),
+  ];
+}
+
 /** A playable ride: a timing game with a paid prize ride and a free ride. */
 export type RideId = 'ferris' | 'coaster';
 
@@ -836,6 +846,10 @@ class ParkScene extends Phaser.Scene {
   private remoteParkedTransient = new Set<string>();
   private lastZone: Zone | 'none' = 'none';
   private zoneTimer = 0;
+  /** Pippa, the first-visit guide NPC (feedback 9). */
+  private guide?: { view: CharacterView; actor: Actor; phase: 'approach' | 'talk' | 'lead' | 'bye' | 'leave'; timer: number; lineIdx: number; saidHalf: boolean };
+  private guideWait = 0; // ms of park time before Pippa appears
+  private guideDone = false;
   private offlineToast = false;
   private booted = false;
   /** Post-ready build queue: ambience/game paintwork runs a slice per frame
@@ -1427,6 +1441,120 @@ class ParkScene extends Phaser.Scene {
     if (sound) parkAudio.sfx('pop');
     const img = b.img;
     this.tweens.add({ targets: img, scale: img.scaleX * 1.8, alpha: 0, duration: sound ? 160 : 220, ease: 'Quad.out', onComplete: () => img.destroy() });
+  }
+
+  /**
+   * Pippa the guide (feedback 9): on a first-ever visit she walks up,
+   * says hello, leads you to the ticket booth by the gates, waves
+   * goodbye and strolls off. View-only and local — she never touches
+   * the shared simulation. Shown once (persisted flag).
+   */
+  private updateGuide(time: number, dt: number): void {
+    if (!this.self || (this.guideDone && !this.guide)) return;
+    const met = localStorage.getItem('togetherland-met-guide-v1') === '1';
+    if (met && !this.guide) {
+      this.guideDone = true;
+      return;
+    }
+    if (!this.guide) {
+      this.guideWait += dt;
+      if (this.guideWait < 1400) return;
+      const actor: Actor = {
+        id: 'pippa-guide',
+        name: t('Pippa · Guide'),
+        look: { ...DEFAULT_LOOK, skin: 1, hairStyle: 'buns', hairColor: 2, hat: 'cap', hatColor: 0, outfit: 'uniform', outfitColor: 5, shoes: 'sneakers', shoeColor: 4, accessory: 'none', vehicle: 'none' },
+        npc: true,
+        self: false,
+        x: this.self.x + 260,
+        y: this.self.y + 60,
+        dir: 'left',
+        moving: true,
+        speed: 165,
+        waitUntil: 0,
+        view: null as unknown as CharacterView,
+      };
+      const view = new CharacterView(this, actor);
+      actor.view = view;
+      this.guide = { view, actor, phase: 'approach', timer: 0, lineIdx: 0, saidHalf: false };
+      return;
+    }
+    const g = this.guide;
+    const a = g.actor;
+    const BOOTH = { x: 1300, y: 2020 };
+    const walkTo = (tx: number, ty: number): boolean => {
+      const dx = tx - a.x;
+      const dy = ty - a.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 14) {
+        a.moving = false;
+        return true;
+      }
+      const step = Math.min(dist, (165 * dt) / 1000);
+      a.x += (dx / dist) * step;
+      a.y += (dy / dist) * step;
+      a.moving = true;
+      g.view.setDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down');
+      return false;
+    };
+    const faceSelf = (): void => {
+      const dx = this.self!.x - a.x;
+      const dy = this.self!.y - a.y;
+      a.moving = false;
+      g.view.setDir(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down');
+    };
+    g.timer += dt;
+    if (g.phase === 'approach') {
+      // Come to a spot beside the visitor, wherever they are now.
+      const near = Math.hypot(this.self.x - a.x, this.self.y - a.y) < 95;
+      if (near || walkTo(this.self.x - 70, this.self.y + 10)) {
+        g.phase = 'talk';
+        g.timer = 0;
+        g.lineIdx = 0;
+        faceSelf();
+        g.view.say(guideLines()[0], 3400);
+      }
+    } else if (g.phase === 'talk') {
+      faceSelf();
+      if (g.timer > 3600) {
+        g.lineIdx += 1;
+        g.timer = 0;
+        if (g.lineIdx >= guideLines().length) {
+          g.phase = 'lead';
+          g.view.emote('wave');
+        } else {
+          g.view.say(guideLines()[g.lineIdx], 3400);
+        }
+      }
+    } else if (g.phase === 'lead') {
+      if (!g.saidHalf && Math.hypot(a.x - BOOTH.x, a.y - BOOTH.y) < 420) {
+        g.saidHalf = true;
+        g.view.say(t('Almost there — see the 🎟️ booth?'), 3200);
+      }
+      const arrived = walkTo(BOOTH.x, BOOTH.y);
+      const playerNear = Math.hypot(this.self.x - BOOTH.x, this.self.y - BOOTH.y) < 260;
+      if ((arrived && playerNear) || g.timer > 60000) {
+        g.phase = 'bye';
+        g.timer = 0;
+        faceSelf();
+        g.view.emote('wave');
+        g.view.say(t('That\'s the ticket booth! Have the best day 👋'), 3800);
+        localStorage.setItem('togetherland-met-guide-v1', '1');
+        this.guideDone = true;
+      }
+    } else if (g.phase === 'bye') {
+      faceSelf();
+      if (g.timer > 4200) {
+        g.phase = 'leave';
+        g.timer = 0;
+      }
+    } else if (g.phase === 'leave') {
+      if (walkTo(1300, 2420) || g.timer > 9000) {
+        g.view.destroy();
+        this.guide = undefined;
+        return; // view is gone — no final update this frame
+      }
+    }
+    g.view.update(time, dt);
   }
 
   private updateBubbles(dt: number): void {
@@ -2423,6 +2551,7 @@ class ParkScene extends Phaser.Scene {
     this.updateDayNight(time, dt);
     this.updateWeather(dt, time);
     this.updateBubbles(dt);
+    this.updateGuide(time, dt * 1000); // guide logic works in milliseconds
     this.updateGuideBeacon(time);
     // Sitting together suggests a chat (feedback 8): a bobbing 💬 over
     // the visitor whenever a neighbour shares the bench.

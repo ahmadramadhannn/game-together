@@ -762,4 +762,10 @@ export const ID: Record<string, string> = {
   'Large': 'Besar',
   'Normal': 'Biasa',
   '🔠 Text size updated — name tags and bubbles follow too.': '🔠 Ukuran teks diperbarui — label nama dan gelembung chat ikut membesar.',
+  'Pippa · Guide': 'Pippa · Pemandu',
+  "Hi! I'm Pippa, your guide 👋": 'Hai! Aku Pippa, pemandumu 👋',
+  'Welcome to Togetherland! 🎟️': 'Selamat datang di Togetherland! 🎟️',
+  'The ticket booth by the gates tops up your tickets — follow me!': 'Loket tiket dekat gerbang buat isi ulang tiketmu — ikut aku!',
+  'Almost there — see the 🎟️ booth?': 'Sebentar lagi — lihat loket 🎟️ itu?',
+  "That's the ticket booth! Have the best day 👋": 'Itu loket tiketnya! Selamat bersenang-senang ya 👋',
 };
