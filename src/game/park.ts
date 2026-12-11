@@ -339,27 +339,7 @@ import { unlockItem } from './unlocks';
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-/**
- * Day/night keyframes over the local clock: `[hour, tintColor, tintAlpha,
- * lampGlow]`. The park is tinted toward the visitor's real time of day —
- * warm dawn, clear midday, golden late afternoon, blue dusk, lamp-lit
- * night — so returning at a different hour shows a different park.
- * Append `?time=<hour>` (0–24, fractions allowed) to preview a moment.
- */
-const DAY_KEYS: [number, number, number, number][] = [
-  [0, 0x16224a, 0.52, 1],
-  [5, 0x16224a, 0.52, 1],
-  [6, 0x2a3468, 0.42, 0.8],
-  [7, 0xff9e57, 0.2, 0.25],
-  [8.5, 0xffffff, 0, 0],
-  [16.5, 0xffffff, 0, 0],
-  [17.5, 0xffb03a, 0.2, 0.15],
-  [18.5, 0xff8a4a, 0.28, 0.45],
-  [19.5, 0x4a3f78, 0.4, 0.9],
-  [20.5, 0x16224a, 0.52, 1],
-  [24, 0x16224a, 0.52, 1],
-];
-
+/** `?time=<hour>` (0–24) pins the park clock to preview scheduled events and routines. */
 const DAY_OVERRIDE: number | null = ((): number | null => {
   if (typeof window === 'undefined') return null;
   const raw = Number(new URLSearchParams(window.location.search).get('time'));
@@ -393,24 +373,6 @@ export function batterySaverInitial(): boolean {
   } catch {
     return false;
   }
-}
-
-/** Interpolated day/night state for a local hour: tint, its alpha, lamp glow 0–1. */
-function dayStateAt(hour: number): { color: number; alpha: number; lamp: number } {
-  const h = ((hour % 24) + 24) % 24;
-  let i = 0;
-  while (i < DAY_KEYS.length - 2 && h >= DAY_KEYS[i + 1][0]) i += 1;
-  const [h0, c0, a0, l0] = DAY_KEYS[i];
-  const [h1, c1, a1, l1] = DAY_KEYS[i + 1];
-  const t = h1 > h0 ? Math.min(1, Math.max(0, (h - h0) / (h1 - h0))) : 0;
-  const mix = (x: number, y: number): number => x + (y - x) * t;
-  const mixColor = (x: number, y: number): number => {
-    const r = Math.round(mix((x >> 16) & 255, (y >> 16) & 255));
-    const g = Math.round(mix((x >> 8) & 255, (y >> 8) & 255));
-    const b = Math.round(mix(x & 255, y & 255));
-    return (r << 16) | (g << 8) | b;
-  };
-  return { color: mixColor(c0, c1), alpha: mix(a0, a1), lamp: mix(l0, l1) };
 }
 
 /**
@@ -755,14 +717,10 @@ class ParkScene extends Phaser.Scene {
   private fishShadow?: Phaser.GameObjects.Image;
   private itemSeq = 0;
   private petals: { img: Phaser.GameObjects.Image; phase: number; speed: number; drift: number }[] = [];
-  /** Full-screen day/night tint (scrollFactor 0, under name tags) and the
-   *  additive glows that light up at every park lamp after dusk. */
-  private dayTint?: Phaser.GameObjects.Rectangle;
-  private lampGlows: Phaser.GameObjects.Image[] = [];
-  private dayTarget = { color: 0xffffff, alpha: 0, lamp: 0 };
-  private dayLampNow = 0;
-  private lastDayCheck = 0;
-  /** Local hour cached for the HUD/minimap badge (`?time=` overrides it). */
+  /** Full-screen rain tint (scrollFactor 0, under name tags). */
+  private rainTint?: Phaser.GameObjects.Rectangle;
+  private lastTintCheck = 0;
+  /** Local hour cached for scheduled events and routines (`?time=` overrides it). */
   parkHour = 12;
   /** Scheduled-event state (concert on the hour, parade 19:00, fireworks 20:00). */
   private concertActive = false;
@@ -928,7 +886,7 @@ class ParkScene extends Phaser.Scene {
     this.buildFence();
     this.buildArch();
     this.buildStringLights();
-    this.buildDayNight();
+    this.buildRainTint();
     if (batterySaverInitial()) this.setBatterySaver(true);
     if (!WEATHER_OVERRIDE) this.weather = rollWeather();
     this.buildWeatherDrops();
@@ -1286,54 +1244,36 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  /** The day/night tint overlay plus a glow sprite at every lamp head.
-   *  The tint sits above the world but below name tags/bubbles (depth
-   *  90000+), so faces stay readable at night; lamp glows sit above the
-   *  tint and turn on as the sky darkens. */
-  private buildDayNight(): void {
+  /** The rain tint sits above the world but below name tags/bubbles
+   *  (depth 90000+), so faces stay readable. */
+  private buildRainTint(): void {
     const cam = this.cameras.main;
-    this.dayTint = this.add
-      .rectangle(0, 0, cam.width, cam.height, 0xffffff, 0)
+    this.rainTint = this.add
+      .rectangle(0, 0, cam.width, cam.height, 0x93a7bd, 0)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(85000);
-    if (!this.textures.exists('ambient-dot')) this.textures.addCanvas('ambient-dot', softDot('rgba(255,246,230,0.85)', 18));
-    for (const p of PROPS) {
-      if (p.kind !== 'lamp') continue;
-      // Lamp head sits ~94px above its ground point (see props.lamp).
-      const glow = this.add
-        .image(p.x, p.y - 94, 'ambient-dot')
-        .setTint(0xffd98a)
-        .setDisplaySize(150, 105)
-        .setAlpha(0)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(86000)
-        .setVisible(false);
-      this.lampGlows.push(glow);
-    }
+    this.refreshParkHour();
+  }
+
+  private refreshParkHour(): void {
     const now = new Date();
     this.parkHour = DAY_OVERRIDE ?? now.getHours() + now.getMinutes() / 60;
-    this.dayTarget = dayStateAt(this.parkHour);
-    this.dayTint.setFillStyle(this.dayTarget.color, this.dayTarget.alpha);
-    this.dayLampNow = this.dayTarget.lamp;
-    for (const glow of this.lampGlows) glow.setAlpha(this.dayLampNow * 0.55).setVisible(!this.batterySaver && this.dayLampNow > 0.03);
   }
 
   /** Sizes the tint to cover the screen exactly. A scrollFactor-0 shape
    *  is still scaled by the camera zoom around the viewport centre, so
    *  at zoom 0.8 a viewport-sized rectangle would leave a bright frame
    *  around the picture; invert that transform instead. */
-  private layoutDayTint(): void {
-    if (!this.dayTint) return;
+  private layoutRainTint(): void {
+    if (!this.rainTint) return;
     const cam = this.cameras.main;
     const z = cam.zoom || 1;
-    this.dayTint
+    this.rainTint
       .setSize(cam.width / z, cam.height / z)
       .setPosition((cam.width * (1 - 1 / z)) / 2, (cam.height * (1 - 1 / z)) / 2);
   }
 
-  /** Re-aims the tint at the current local time (checked ~1/s) and eases
-   *  toward it every frame, so dawn/dusk transitions glide. */
   /** (Re)builds the screen-space weather particles for the current
    *  weather: rain streaks, drifting snow, or wind-blown leaves. */
   private buildWeatherDrops(): void {
@@ -1702,36 +1642,17 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  private updateDayNight(time: number, dt: number): void {
-    if (!this.dayTint) return;
-    if (time - this.lastDayCheck >= 1000) {
-      this.lastDayCheck = time;
-      this.layoutDayTint();
-      const now = new Date();
-      this.parkHour = DAY_OVERRIDE ?? now.getHours() + now.getMinutes() / 60;
-      this.dayTarget = dayStateAt(this.parkHour);
+  private updateRainTint(time: number, dt: number): void {
+    if (time - this.lastTintCheck >= 1000) {
+      this.lastTintCheck = time;
+      this.refreshParkHour();
+      this.layoutRainTint();
     }
+    if (!this.rainTint) return;
     const k = 1 - Math.exp(-dt * 1.5);
-    const cur = this.dayTint.fillColor;
-    const mixColor = (x: number, y: number): number => {
-      const r = Math.round(((x >> 16) & 255) + (((y >> 16) & 255) - ((x >> 16) & 255)) * k);
-      const g = Math.round(((x >> 8) & 255) + (((y >> 8) & 255) - ((x >> 8) & 255)) * k);
-      const b = Math.round((x & 255) + ((y & 255) - (x & 255)) * k);
-      return (r << 16) | (g << 8) | b;
-    };
-    const color = mixColor(cur, this.dayTarget.color);
-    const alpha = this.dayTint.fillAlpha + (this.dayTarget.alpha - this.dayTint.fillAlpha) * k;
-    this.dayTint.setFillStyle(color, alpha);
-    // Weather mood: rain greys the sky a little, snow softens it.
-    if (this.weather === 'rain') this.dayTint.setFillStyle(0x93a7bd, Math.min(0.4, alpha + 0.17));
-    else if (this.weather === 'snow') this.dayTint.setFillStyle(color, alpha * 0.5);
-    this.dayLampNow += (this.dayTarget.lamp - this.dayLampNow) * k;
-    const glowAlpha = this.dayLampNow * 0.55;
-    const visible = !this.batterySaver && this.dayLampNow > 0.03;
-    for (const glow of this.lampGlows) {
-      if (glow.visible !== visible) glow.setVisible(visible);
-      if (visible) glow.setAlpha(glowAlpha);
-    }
+    const target = this.weather === 'rain' ? 0.17 : 0;
+    const alpha = this.rainTint.fillAlpha + (target - this.rainTint.fillAlpha) * k;
+    this.rainTint.setFillStyle(0x93a7bd, alpha);
   }
 
   /**
@@ -2234,8 +2155,8 @@ class ParkScene extends Phaser.Scene {
     const zoom = w < 620 ? 0.68 : w < 980 ? 0.8 : w < 1500 ? 1 : 1.05;
     this.baseZoom = zoom;
     this.cameras.main.setZoom(zoom * PIXEL_RATIO * this.seatedZoomK);
-    // Day/night tint covers the (device-pixel) viewport.
-    this.layoutDayTint();
+    // Rain tint covers the (device-pixel) viewport.
+    this.layoutRainTint();
   }
 
   private setupInput(): void {
@@ -2632,7 +2553,7 @@ class ParkScene extends Phaser.Scene {
     }
     const dt = Math.min(delta, 50) / 1000;
 
-    this.updateDayNight(time, dt);
+    this.updateRainTint(time, dt);
     this.updateWeather(dt, time);
     this.updateBubbles(dt);
     this.updateGuide(time, dt * 1000); // guide logic works in milliseconds
@@ -5107,7 +5028,6 @@ class ParkScene extends Phaser.Scene {
       // Private-mode storage failures just mean "don't remember".
     }
     this.game.loop.targetFps = on ? 30 : 60;
-    for (const glow of this.lampGlows) glow.setVisible(!on && this.dayLampNow > 0.03);
     if (on) {
       for (const d of this.weatherDrops) d.destroy();
       this.weatherDrops = [];
