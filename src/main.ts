@@ -141,44 +141,91 @@ function wireSound(): void {
 }
 
 const HELP_BODY_EN = `
-  <p><strong>Stroll the park.</strong> When friends are online you'll meet real visitors here — and friendly park regulars either way. Wave, chat, or just wander together.</p>
-  <ul>
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
-    <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is big, and <kbd>Shift</kbd> hurries on any of them — on a phone or tablet, pushing the joystick all the way also hurries. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
-    <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
-    <li>On a phone or tablet: steer with the left joystick, tap 💬 to chat, and tap the floating button for everything else.</li>
-    <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
-    <li><kbd>Space</kbd> for a little hop</li>
-    <li><strong>🚁 The mini copter really flies:</strong> hop on and it lifts off to a hover — roll forward to cruise over the trees and stalls. Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to land (it refuses to land on ponds, stalls or trunks — fly to clear ground first). Touch screens get ▲▼ hold-buttons.</li>
-    <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon, buy a snack or board a ride</li>
-    <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
-  </ul>
-  <p><strong>Ride the rides:</strong> the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are both playable. Each has two ways to ride — a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride just for the view. Ride the ticket ride for the prize, or take the free ride to practise the timing.</p>
-  <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, pick whatever is ripe — apples and oranges on the trees, strawberries and blueberries on the bushes, flowers in the patches, and whatever the old seasonal tree is bearing this season — and take a balloon from the cart by the gate. Mira, Theo and Pim push snack carts around the park — flag one down for an ice cream, lemonade or popcorn, or order at a food truck on the lawns. Whatever you do, everyone else can see it.</p>
-  <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
-  <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
+  <div class="help-tabs">
+    <button type="button" class="help-tab active" data-tab="move">🚶 Move</button>
+    <button type="button" class="help-tab" data-tab="rides">🎡 Rides</button>
+    <button type="button" class="help-tab" data-tab="chat">💬 Chat &amp; fun</button>
+    <button type="button" class="help-tab" data-tab="coins">⭐ Coins &amp; exploring</button>
+  </div>
+  <div class="help-panel" data-panel="move">
+    <p><strong>Stroll the park.</strong> When friends are online you'll meet real visitors here — and friendly park regulars either way. Wave, chat, or just wander together.</p>
+    <ul>
+      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
+      <li>On a phone or tablet: steer with the left joystick, tap 💬 to chat, and tap the floating button for everything else.</li>
+      <li><strong>🚁 The mini copter really flies:</strong> hop on and it lifts off to a hover — roll forward to cruise over the trees and stalls. Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to land (it refuses to land on ponds, stalls or trunks — fly to clear ground first). Touch screens get ▲▼ hold-buttons.</li>
+    </ul>
+    <p>Your look is saved on this device, so the park remembers you next time. 🌷</p>
+  </div>
+  <div class="help-panel" data-panel="rides" hidden>
+    <ul>
+      <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is big, and <kbd>Shift</kbd> hurries on any of them — on a phone or tablet, pushing the joystick all the way also hurries. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
+      <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
+    </ul>
+    <p><strong>Ride the rides:</strong> the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are both playable. Each has two ways to ride — a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride just for the view. Ride the ticket ride for the prize, or take the free ride to practise the timing.</p>
+  </div>
+  <div class="help-panel" data-panel="chat" hidden>
+    <ul>
+      <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
+      <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
+      <li><kbd>Space</kbd> for a little hop</li>
+      <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon, buy a snack or board a ride</li>
+    </ul>
+  </div>
+  <div class="help-panel" data-panel="coins" hidden>
+    <p><strong>Make the park yours:</strong> sit on the benches and picnic blankets, drop crumbs for the ducks from the pond bank, walk the jetty and fish, pick whatever is ripe — apples and oranges on the trees, strawberries and blueberries on the bushes, flowers in the patches, and whatever the old seasonal tree is bearing this season — and take a balloon from the cart by the gate. Mira, Theo and Pim push snack carts around the park — flag one down for an ice cream, lemonade or popcorn, or order at a food truck on the lawns. Whatever you do, everyone else can see it.</p>
+    <p><strong>Things to find:</strong> the Sky Wheel on the west lawn, the carousel and bandstand east of the fountain, snack lane to the south-east, and the duck pond via the garden path. The Skyline Run coaster loops behind the north fence.</p>
+  </div>
 `;
 
 const HELP_BODY_ID = `
-  <p><strong>Keliling taman yuk.</strong> Pas teman-teman lagi online kamu bakal ketemu pemain asli di sini — dan warga taman yang ramah kapan pun juga ada. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
-  <ul>
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah buat jalan (tahan <kbd>Shift</kbd> buat jalan lebih cepat)</li>
-    <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya gede banget, dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun — di HP atau tablet, dorong joystick-nya sampai mentok juga ngebut. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman. Pencet <kbd>V</kbd> (atau tombol 🚲) buat parkir kendaraanmu terus jalan kaki — dia nungguin tepat di tempat kamu ninggalin, dan <kbd>V</kbd> di sebelahnya bikin kamu naik lagi.</li>
-    <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
-    <li>Di HP atau tablet: jalan pakai joystick kiri, ketuk 💬 buat ngobrol, dan ketuk tombol melayang buat yang lainnya.</li>
-    <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
-    <li><kbd>Spasi</kbd> buat lompat dikit</li>
-    <li><strong>🚁 Helikopter mininya beneran terbang:</strong> naik dan dia langsung ngangkat ke posisi melayang — jalanin ke depan buat terbang ngelewatin pohon sama stan. Tahan <kbd>Spasi</kbd> buat naik, <kbd>C</kbd> buat turun (dia nggak mau mendarat di kolam, stan, atau batang pohon — terbang dulu ke tanah lapang). Di layar sentuh ada tombol ▲▼ yang ditahan.</li>
-    <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, beli jajan, atau naik wahana</li>
-    <li>Pas naik wahana, berhentiin penandanya pas di garis emas pakai <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
-  </ul>
-  <p><strong>Naik wahana:</strong> Bianglala di padang rumput barat sama kereta Skyline Run di pagar utara bisa dinaikin beneran. Tiap wahana ada dua cara naik — pakai 🎟️ tiket, bisa dapet hadiah + 10 koin, atau gratis cuma buat nikmatin pemandangan. Pakai tiket kalau mau hadiahnya, gratisan buat latihan timing-nya.</p>
-  <p><strong>Bikin tamannya serasa punya kamu:</strong> duduk di bangku sama alas piknik, taburin remah roti buat bebek dari pinggir kolam, jalan ke dermaga buat mancing, metik apa aja yang udah mateng — apel sama jeruk di pohon, stroberi sama blueberry di semak, bunga-bunga di kebun, sama buah apa aja yang lagi keluar dari pohon musimannya — terus ambil balon dari gerobak deket gerbang. Mira, Theo, sama Pim dorong gerobak jajanan keliling taman — panggil salah satu buat es krim, limun, atau popcorn, atau pesan di food truck yang parkir di padang rumput. Apa pun yang kamu lakuin, orang lain bisa liat kok.</p>
-  <p><strong>Tempat-tempat yang bisa dicari:</strong> Bianglala di padang rumput barat, komidi putar sama panggung musik sebelah timur air mancur, jalan jajanan di tenggara, sama kolam bebek lewat jalur taman. Kereta Skyline Run muter di balik pagar utara.</p>
-  <p>Tampilan kamu kesimpan di perangkat ini, jadi pas balik lagi tamannya bakal inget kamu. 🌷</p>
+  <div class="help-tabs">
+    <button type="button" class="help-tab active" data-tab="move">🚶 Jalan-jalan</button>
+    <button type="button" class="help-tab" data-tab="rides">🎡 Wahana</button>
+    <button type="button" class="help-tab" data-tab="chat">💬 Ngobrol &amp; seru-seruan</button>
+    <button type="button" class="help-tab" data-tab="coins">⭐ Koin &amp; menjelajah</button>
+  </div>
+  <div class="help-panel" data-panel="move">
+    <p><strong>Keliling taman yuk.</strong> Pas teman-teman lagi online kamu bakal ketemu pemain asli di sini — dan warga taman yang ramah kapan pun juga ada. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
+    <ul>
+      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah buat jalan (tahan <kbd>Shift</kbd> buat jalan lebih cepat)</li>
+      <li>Di HP atau tablet: jalan pakai joystick kiri, ketuk 💬 buat ngobrol, dan ketuk tombol melayang buat yang lainnya.</li>
+      <li><strong>🚁 Helikopter mininya beneran terbang:</strong> naik dan dia langsung ngangkat ke posisi melayang — jalanin ke depan buat terbang ngelewatin pohon sama stan. Tahan <kbd>Spasi</kbd> buat naik, <kbd>C</kbd> buat turun (dia nggak mau mendarat di kolam, stan, atau batang pohon — terbang dulu ke tanah lapang). Di layar sentuh ada tombol ▲▼ yang ditahan.</li>
+    </ul>
+    <p>Tampilan kamu kesimpan di perangkat ini, jadi pas balik lagi tamannya bakal inget kamu. 🌷</p>
+  </div>
+  <div class="help-panel" data-panel="rides" hidden>
+    <ul>
+      <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya gede banget, dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun — di HP atau tablet, dorong joystick-nya sampai mentok juga ngebut. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman. Pencet <kbd>V</kbd> (atau tombol 🚲) buat parkir kendaraanmu terus jalan kaki — dia nungguin tepat di tempat kamu ninggalin, dan <kbd>V</kbd> di sebelahnya bikin kamu naik lagi.</li>
+      <li>Pas naik wahana, berhentiin penandanya pas di garis emas pakai <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
+    </ul>
+    <p><strong>Naik wahana:</strong> Bianglala di padang rumput barat sama kereta Skyline Run di pagar utara bisa dinaikin beneran. Tiap wahana ada dua cara naik — pakai 🎟️ tiket, bisa dapet hadiah + 10 koin, atau gratis cuma buat nikmatin pemandangan. Pakai tiket kalau mau hadiahnya, gratisan buat latihan timing-nya.</p>
+  </div>
+  <div class="help-panel" data-panel="chat" hidden>
+    <ul>
+      <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
+      <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
+      <li><kbd>Spasi</kbd> buat lompat dikit</li>
+      <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, beli jajan, atau naik wahana</li>
+    </ul>
+  </div>
+  <div class="help-panel" data-panel="coins" hidden>
+    <p><strong>Bikin tamannya serasa punya kamu:</strong> duduk di bangku sama alas piknik, taburin remah roti buat bebek dari pinggir kolam, jalan ke dermaga buat mancing, metik apa aja yang udah mateng — apel sama jeruk di pohon, stroberi sama blueberry di semak, bunga-bunga di kebun, sama buah apa aja yang lagi keluar dari pohon musimannya — terus ambil balon dari gerobak deket gerbang. Mira, Theo, sama Pim dorong gerobak jajanan keliling taman — panggil salah satu buat es krim, limun, atau popcorn, atau pesan di food truck yang parkir di padang rumput. Apa pun yang kamu lakuin, orang lain bisa liat kok.</p>
+    <p><strong>Tempat-tempat yang bisa dicari:</strong> Bianglala di padang rumput barat, komidi putar sama panggung musik sebelah timur air mancur, jalan jajanan di tenggara, sama kolam bebek lewat jalur taman. Kereta Skyline Run muter di balik pagar utara.</p>
+  </div>
 `;
 
 const helpBody = (): string => pick(HELP_BODY_EN, HELP_BODY_ID);
+
+/** Tab switching for the help screen (feedback 9), delegated once. */
+document.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest('.help-tab');
+  if (!btn) return;
+  document.querySelectorAll('#modal-layer .help-tab').forEach((b) => b.classList.toggle('active', b === btn));
+  const tab = btn.getAttribute('data-tab');
+  document.querySelectorAll<HTMLElement>('#modal-layer .help-panel').forEach((p) => {
+    p.hidden = p.getAttribute('data-panel') !== tab;
+  });
+});
 function wireHelp(): void {
   document.getElementById('help-button')?.addEventListener('click', () => {
     setCloset(false, false);
