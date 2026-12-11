@@ -1493,6 +1493,7 @@ class ParkScene extends Phaser.Scene {
 
   private updateEvents(time: number, dt: number): void {
     this.friendTick(time);
+    this.updateRoutines();
     const minutes = (this.parkHour % 1) * 60;
     const hour = Math.floor(this.parkHour) % 24;
     const now = new Date();
@@ -1558,6 +1559,92 @@ class ParkScene extends Phaser.Scene {
     ];
     candidates.sort((a, b) => a[0] - b[0]);
     return candidates[0][1];
+  }
+
+  /** Daily routines (feedback 4.4): named residents keep park hours —
+   *  joggers in the morning, rivals rallying at the pitch in the
+   *  afternoon, Finn fishing at dusk, a couple taking the evening
+   *  stroll. Solo cast only (the server runs its own residents online);
+   *  each routine is assigned once per day-window. */
+  private updateRoutines(): void {
+    if (!this.soloCast || this.soloCast.length === 0) return;
+    const hour = ((Math.floor(this.parkHour) % 24) + 24) % 24;
+    const day = Math.floor(this.parkHour / 24);
+    const byName = (name: string): Actor | undefined => this.soloCast?.find((a) => a.name === name);
+    const steer = (npc: Actor | undefined, key: string, plan: LifeStep[], speed?: number): void => {
+      if (!npc) return;
+      const rec = npc as Actor & { routineKey?: string };
+      if (rec.routineKey === key) return;
+      rec.routineKey = key;
+      npc.plan = plan;
+      npc.stepIdx = 0;
+      npc.stepKey = undefined;
+      npc.planSeq = (npc.planSeq ?? 0) + 1;
+      npc.sceneId = undefined;
+      npc.activity = undefined;
+      npc.partnerId = undefined;
+      npc.mode = 'plan';
+      npc.moving = false;
+      npc.seated = false;
+      if (speed) {
+        const rec2 = npc as Actor & { baseSpeed?: number };
+        if (rec2.baseSpeed === undefined) rec2.baseSpeed = npc.speed;
+        npc.speed = speed;
+      }
+    };
+    // Routine speeds (jogging, strolling) are restored off-hours.
+    const unboost = (name: string, active: boolean): void => {
+      if (active) return;
+      const npc = byName(name);
+      const rec = npc as (Actor & { baseSpeed?: number }) | undefined;
+      if (npc && rec?.baseSpeed !== undefined) npc.speed = rec.baseSpeed;
+    };
+    unboost('Tomas', hour >= 6 && hour < 10);
+    unboost('Kenji', hour >= 6 && hour < 10);
+    unboost('Alba', hour >= 18 && hour < 21);
+    unboost('Milo', hour >= 18 && hour < 21);
+    const go = (x: number, y: number): LifeStep => ({ k: 'go', x, y, timeoutMs: 120000 });
+    // Morning joggers: Tomas & Kenji loop the fountain plaza, 6–10h.
+    if (hour >= 6 && hour < 10) {
+      const loop: LifeStep[] = [
+        go(950, 920), go(1650, 920), go(1650, 1480), go(950, 1480), go(950, 920),
+        { k: 'wait', ms: 3 * 3600 * 1000, lines: ['Morning laps! Best way to start the day.'] },
+      ];
+      steer(byName('Tomas'), `jog-t-${day}`, loop, 185);
+      steer(byName('Kenji'), `jog-k-${day}`, loop, 185);
+    }
+    // Rivals at the pitch lawn: Clover vs Suki, 14–18h, with Rafa watching.
+    if (hour >= 14 && hour < 18) {
+      const rally: LifeStep[] = [
+        go(5450, 1250),
+        { k: 'face', dir: 'right' },
+        { k: 'wait', ms: 3.5 * 3600 * 1000, lines: ['Nice rally last time. This time I win.', 'I have been practising my backhand!', 'Loser buys lemonade after this!', 'Rematch? Best of three. Loser admits it!'], chatEveryMs: 9000, emote: 'laugh', emoteEveryMs: 7000 },
+      ];
+      steer(byName('Clover'), `rally-c-${day}`, rally);
+      const rally2: LifeStep[] = [
+        go(5600, 1250),
+        { k: 'face', dir: 'left' },
+        { k: 'wait', ms: 3.5 * 3600 * 1000, lines: ['Bring it on. I have water AND snacks.', 'My serve today is unstoppable.', 'Loser buys lemonade after this!', 'That was luck last time. Pure luck!'], chatEveryMs: 9000, emote: 'laugh', emoteEveryMs: 7000 },
+      ];
+      steer(byName('Suki'), `rally-s-${day}`, rally2);
+    }
+    // Finn fishes at dusk, 17–20h, from the pond's east shore.
+    if (hour >= 17 && hour < 20) {
+      steer(byName('Finn'), `fish-${day}`, [
+        go(830, 1560),
+        { k: 'face', dir: 'left' },
+        { k: 'wait', ms: 2.5 * 3600 * 1000, lines: ['Dusk bite is the best bite.', 'Quiet… the big ones come at dusk.', 'One more cast. Then snacks.', 'Patience, Finn. Patience.'], chatEveryMs: 14000 },
+      ]);
+    }
+    // Alba & Milo take the evening stroll together, 18–21h.
+    if (hour >= 18 && hour < 21) {
+      const stroll = (dx: number, dy: number): LifeStep[] => [
+        go(1300 + dx, 1180 + dy), go(2150 + dx, 2560 + dy), go(900 + dx, 1500 + dy), go(620 + dx, 1000 + dy),
+        { k: 'wait', ms: 3600 * 1000, lines: ['Evening walks are the best walks.', 'Same time tomorrow?', 'The park looks lovely at this hour.'] },
+      ];
+      steer(byName('Alba'), `stroll-a-${day}`, stroll(0, 0), 92);
+      steer(byName('Milo'), `stroll-m-${day}`, stroll(34, 18), 92);
+    }
   }
 
   /** Sends every solo resident to the bandstand audience spots. Called
