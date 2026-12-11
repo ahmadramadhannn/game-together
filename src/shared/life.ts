@@ -380,11 +380,32 @@ const LINES: Record<string, string[]> = {
     'Left, right, left — companionable.',
     'The long way round is the short way.',
   ],
-  kite: ['Higher… higher… that is the stuff.'],
-  fish: ['Patience, fish. Patience.'],
-  pick: ['Come on, you ripe little beauty.'],
-  bin: ['In you go. Nearly. There we go.'],
-  balloon: ['A balloon makes any walk better.'],
+  kite: [
+    'Higher… higher… that is the stuff.',
+    'Higher still — the kite believes in us.',
+    'Up, up — best view in the park.',
+  ],
+  fish: [
+    'Patience, fish. Patience.',
+    'One more cast. The pond owes me.',
+    'Quiet now… they are listening.',
+  ],
+  pick: [
+    'Come on, you ripe little beauty.',
+    'Just a little twist… there you are.',
+    'Ripe, sweet, and headed for my pocket.',
+  ],
+  bin: [
+    'In you go. Nearly. There we go.',
+    'Nearly missed. Nearly counts.',
+    'Bin: beaten. Next.',
+    'In you go — the park thanks you.',
+  ],
+  balloon: [
+    'A balloon makes any walk better.',
+    'Balloon logic: up is a mood.',
+    'Hold on tight, little sky-friend.',
+  ],
 };
 
 function splitLines(kind: string, role: number, solo: boolean): string[] {
@@ -720,6 +741,46 @@ function emitAction(env: LifeEnv, npc: LifeNpc, fx: Extract<LifeFx, { t: 'action
   env.emit(npc, fx);
 }
 
+/**
+ * Park-wide recent-lines memory, keyed by the env's NPC array (stable for
+ * the life of a park in the server, the worker and the solo client).
+ * Without it, several residents in the same kind of scene at once would
+ * speak the same line in the same second — "In you go. Nearly. There we
+ * go." from three mouths at once was the giveaway that broke the spell.
+ */
+const recentLinesByNpcs = new WeakMap<LifeNpc[], Map<string, number>>();
+const LINE_COOLDOWN_MS = 60_000;
+
+/**
+ * Picks the next line from `pool` (starting after the npc's last one) that
+ * nobody in the park has said within the cooldown window, and remembers
+ * it park-wide. Returns undefined when every line is on cooldown — the
+ * caller stays silent this beat and retries shortly.
+ */
+function pickFreshLine(env: LifeEnv, npc: LifeNpc, pool: string[], now: number): string | undefined {
+  let recent = recentLinesByNpcs.get(env.npcs);
+  if (!recent) {
+    recent = new Map();
+    recentLinesByNpcs.set(env.npcs, recent);
+  }
+  if (recent.size > 300) {
+    for (const [line, at] of recent) if (now - at >= LINE_COOLDOWN_MS) recent.delete(line);
+  }
+  const start = npc.lineIdx ?? 0;
+  for (let i = 0; i < pool.length; i += 1) {
+    const idx = start + i;
+    const line = pool[idx % pool.length];
+    const lastAt = recent.get(line);
+    if (lastAt === undefined || now - lastAt >= LINE_COOLDOWN_MS) {
+      recent.set(line, now);
+      npc.lineIdx = idx + 1;
+      return line;
+    }
+  }
+  npc.lineIdx = start + pool.length;
+  return undefined;
+}
+
 function endPlan(npc: LifeNpc, now: number): void {
   const wasGreet = npc.activity === 'greet';
   npc.plan = undefined;
@@ -753,7 +814,9 @@ function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void
       npc.nextChatAt = now + 1100 + (npc.role ?? 0) * 1600;
       npc.nextFxAt = now + 650;
       npc.nextEmoteAt = now + 900 + (npc.role ?? 0) * ((step.emoteEveryMs ?? 6000) / 2);
-      npc.lineIdx = 0;
+      // Start at a random line in the pool: two residents beginning the same
+      // scene at the same moment no longer open with the identical line.
+      npc.lineIdx = step.lines?.length ? Math.floor(Math.random() * step.lines.length) : 0;
       break;
     case 'sync':
       // Not ready until this resident actually stands on its spot: a `go`
@@ -915,17 +978,21 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
       case 'wait': {
         npc.moving = false;
         if (step.lines?.length && now >= (npc.nextChatAt ?? 0)) {
-          const idx = npc.lineIdx ?? 0;
           const partner = partnerOf(env, npc);
-          const line = step.lines[idx % step.lines.length];
-          env.emit(
-            npc,
-            line.includes('{name}')
-              ? { t: 'chat', text: line, partner: partner?.name ?? npc.name }
-              : { t: 'chat', text: line },
-          );
-          npc.lineIdx = idx + 1;
-          npc.nextChatAt = now + (step.chatEveryMs ?? 5000) * (0.8 + Math.random() * 0.45);
+          const line = pickFreshLine(env, npc, step.lines, now);
+          if (line !== undefined) {
+            env.emit(
+              npc,
+              line.includes('{name}')
+                ? { t: 'chat', text: line, partner: partner?.name ?? npc.name }
+                : { t: 'chat', text: line },
+            );
+            npc.nextChatAt = now + (step.chatEveryMs ?? 5000) * (0.8 + Math.random() * 0.45);
+          } else {
+            // Every line in this pool was said park-wide moments ago:
+            // stay quiet and retry soon instead of echoing someone else.
+            npc.nextChatAt = now + Math.min(3000, (step.chatEveryMs ?? 5000) / 2);
+          }
         }
         if (step.fx && now >= (npc.nextFxAt ?? 0)) {
           let item: Item | undefined;
