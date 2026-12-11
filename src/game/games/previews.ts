@@ -106,11 +106,11 @@ const PREVIEWS: Record<GameId, Painter> = {
     ctx.fillRect(0, 0, PREVIEW_W, 30);
     ctx.fillStyle = '#a9dc8a';
     ctx.fillRect(0, 30, PREVIEW_W, PREVIEW_H - 30);
+    petals(ctx, [[14, 40], [28, 70], [160, 44], [18, 88], [164, 84]], '#ffb3c7');
+    fillAt(ctx, 'rgba(40, 60, 30, 0.22)', () => ellipse(ctx, 76, 93, 60, 5));
+    standOn(ctx, cowTexture(false), 76, 95, 84);
+    standOn(ctx, bucketTexture(), 152, 95, 30);
     bunting(ctx, accent);
-    fillAt(ctx, 'rgba(40, 60, 30, 0.22)', () => ellipse(ctx, 72, 90, 52, 5));
-    standOn(ctx, cowTexture(false), 70, 90, 74);
-    standOn(ctx, bucketTexture(), 146, 90, 28);
-    petals(ctx, [[18, 44], [34, 62], [158, 48], [24, 84], [162, 84]], '#ffb3c7');
   },
 
   'game-splash': (ctx, accent) => {
