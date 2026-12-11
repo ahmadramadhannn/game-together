@@ -265,6 +265,8 @@ export interface ParkHandle {
   toggleVehicle: () => ParkVehicleState;
   vehicleState: () => ParkVehicleState;
   snapshot: () => ParkSnapshot[];
+  /** Sleep/wake the render loop (phone turned back to portrait mid-visit). */
+  setLoopSleep: (sleep: boolean) => void;
   leave: () => void;
 }
 
@@ -3284,6 +3286,18 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     toggleVehicle: () => scene.toggleVehicle(),
     vehicleState: () => scene.vehicleState(),
     snapshot: () => scene.snapshot(),
+    setLoopSleep: (sleepOn) => {
+      // Stops the rAF loop (and the music scheduler) while the rotate gate
+      // covers the screen, so a portrait phone burns no battery on a park
+      // nobody can see or touch. Wake is seamless: no giant delta jump.
+      if (sleepOn) {
+        game.loop.sleep();
+        parkAudio.stopMusic();
+      } else {
+        game.loop.wake(true);
+        parkAudio.startMusic();
+      }
+    },
     leave: () => {
       scene.leave();
       game.destroy(true);

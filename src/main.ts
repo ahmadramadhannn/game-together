@@ -11,6 +11,51 @@ document.documentElement.classList.add('js-ready');
 translateDom();
 wireModal();
 
+/* ---------------------------------------------------------- */
+/* Landscape gate: phones play sideways (joystick + action). */
+/* ---------------------------------------------------------- */
+
+/** Same query as the `.rotate-device` media rule in style.css. */
+const PORTRAIT_PHONE_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
+
+function isPortraitPhone(): boolean {
+  return window.matchMedia(PORTRAIT_PHONE_QUERY).matches;
+}
+
+/**
+ * Best-effort native landscape: fullscreen + orientation lock (Android
+ * Chrome). iOS Safari has neither API — the CSS gate still covers the
+ * screen and tells the visitor to turn, which is the part that matters.
+ * Must be called from a user-gesture handler chain to be allowed.
+ */
+async function lockLandscape(): Promise<void> {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen?.();
+    }
+    const orientation = screen.orientation as ScreenOrientation & {
+      lock?: (value: string) => Promise<void>;
+    };
+    await orientation.lock?.('landscape');
+  } catch {
+    /* denied/not supported — the rotate gate takes over */
+  }
+}
+
+function wireRotateGate(): void {
+  const lockBtn = document.getElementById('rotate-lock');
+  const orientation = screen.orientation as ScreenOrientation & {
+    lock?: (value: string) => Promise<void>;
+  };
+  if (typeof orientation.lock !== 'function') lockBtn?.remove();
+  lockBtn?.addEventListener('click', () => {
+    void lockLandscape();
+  });
+  const query = window.matchMedia(PORTRAIT_PHONE_QUERY);
+  const apply = (): void => handle?.setLoopSleep(query.matches);
+  query.addEventListener('change', apply);
+}
+
 const SOUND_KEY = 'togetherland.sound';
 
 function readSound(): boolean {
@@ -269,7 +314,10 @@ function finishBoot(): void {
 }
 
 async function enterPark(payload: { name: string; pass?: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
-  if (booting || handle) return;
+  // The rotate gate covers the screen in portrait, but never trust a tap
+  // alone (programmatic clicks, switch devices): refuse to boot sideways.
+  if (booting || handle || isPortraitPhone()) return;
+  void lockLandscape();
   booting = true;
   parkAudio.unlock();
   parkAudio.setEnabled(soundOn);
@@ -319,6 +367,8 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onHelp: () => openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the park'), primary: true }] }),
       snapshot: () => active.snapshot(),
     });
+    // Rotated mid-boot? Start asleep behind the gate instead of rendering.
+    active.setLoopSleep(isPortraitPhone());
     hud.setVehicle(active.vehicleState());
     hud.setSound(soundOn);
     hud.setNet(payload.mode === 'online' ? 'connecting' : 'solo');
@@ -371,6 +421,7 @@ function leavePark(): void {
 }
 
 creator.mount();
+wireRotateGate();
 wireLang();
 wireSound();
 wireHelp();

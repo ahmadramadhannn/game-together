@@ -596,4 +596,8 @@ export const ID: Record<string, string> = {
   'First to five on the matchday pitch — the crowd loves a comeback.': 'Siapa cepat sampai lima di lapangan — penonton suka comeback.',
   'Scarves are on the kiosk. Goals are on the grass.': 'Syal ada di kios. Gol ada di rumput.',
   '⚽ Goal! The park regulars are loving this kickabout.': '⚽ Gol! Warga taman lagi seru banget main bola.',
+  'Turn your phone sideways': 'Putar HP kamu menyamping',
+  'Togetherland is made for landscape — rotate your device and the gates will open.': 'Togetherland paling enak dimainkan menyamping — putar HP kamu, gerbangnya langsung buka.',
+  'Turn & play full screen': 'Putar & main layar penuh',
+  'Tip: lock the rotation on your phone, then turn it.': 'Tips: kunci rotasi layar di HP kamu, lalu putar HP-nya.',
 };

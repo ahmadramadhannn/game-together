@@ -1663,6 +1663,97 @@ h1 {
   font-weight: 700;
 }
 
+/* Phone-portrait gate: the park needs a landscape phone (joystick left,
+   action right). Shown only on coarse-pointer devices in portrait with a
+   phone-width short side — desktop windows and tablets are never gated.
+   The same query drives the JS loop-sleep in main.ts. */
+.rotate-device {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(700px 500px at 20% 10%, rgba(255, 200, 87, 0.35), transparent 60%),
+    radial-gradient(700px 500px at 85% 85%, rgba(255, 107, 107, 0.2), transparent 60%),
+    rgba(255, 246, 230, 0.98);
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  .rotate-device { display: grid; }
+}
+
+.rotate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 320px;
+  animation: fade-up 0.5s ease both;
+}
+
+.rotate-phone {
+  width: 52px;
+  height: 92px;
+  margin-bottom: 10px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: rgba(255, 250, 240, 0.9);
+  box-shadow: 0 5px 0 rgba(52, 38, 63, 0.18);
+  display: grid;
+  place-items: end center;
+  padding-bottom: 8px;
+  animation: rotate-phone 2.2s ease-in-out infinite;
+}
+
+.rotate-phone span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+@keyframes rotate-phone {
+  0%, 18% { transform: rotate(0deg); }
+  52%, 82% { transform: rotate(90deg); }
+  100% { transform: rotate(90deg); }
+}
+
+.rotate-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+.rotate-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.rotate-lock {
+  margin-top: 8px;
+  padding: 13px 22px;
+  border-radius: 15px;
+  border: 1.5px solid var(--coral-deep);
+  background: var(--coral);
+  color: #fffaf4;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--coral-deep), 0 14px 22px -16px rgba(225, 77, 77, 0.9);
+}
+
+.rotate-lock:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--coral-deep); }
+
+.rotate-card .rotate-note { font-size: 12px; }
+
 .modal-layer {
   position: fixed;
   inset: 0;
