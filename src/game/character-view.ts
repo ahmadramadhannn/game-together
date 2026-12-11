@@ -201,6 +201,23 @@ function makeBubble(text: string): HTMLCanvasElement {
 
 const PENDING_KEY = 'visitor-pending';
 
+/** Soft ground shadow blob every actor stands on. Created once per game —
+ *  without it Phaser draws the green missing-texture placeholder. */
+function shadowTexture(scene: Phaser.Scene): string {
+  if (!scene.textures.exists('actor-shadow')) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 24;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(32, 12, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    scene.textures.addCanvas('actor-shadow', c);
+  }
+  return 'actor-shadow';
+}
+
 /** Shared stand-in worn until a far-off actor's real pose set is painted. */
 function pendingTexture(scene: Phaser.Scene): string {
   if (!scene.textures.exists(PENDING_KEY)) {
@@ -259,7 +276,7 @@ export class CharacterView {
     // on the shared placeholder and builds for real when the camera nears.
     if (actor.self) this.ensureCurrentSet();
 
-    this.shadow = scene.add.image(actor.x, actor.y + 3, 'actor-shadow').setAlpha(0.28).setDepth(actor.y - 1);
+    this.shadow = scene.add.image(actor.x, actor.y + 3, shadowTexture(scene)).setAlpha(0.28).setDepth(actor.y - 1);
     this.sprite = scene.add.sprite(actor.x, actor.y, actor.self ? this.texKey(actor.dir, 0) : pendingTexture(scene)).setOrigin(0.5, FEET_Y / SPRITE_H);
     this.sprite.setDepth(actor.y);
 
