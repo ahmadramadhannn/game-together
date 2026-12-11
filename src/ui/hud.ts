@@ -1,7 +1,16 @@
 import { paintAvatar } from '../game/painter';
 import { EAST_POND, LAKE, PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import type { ParkSnapshot } from '../game/park';
-import { isModalOpen } from './modal';
+import { isModalOpen, openModal } from './modal';
+import {
+  FRIEND_STAMP_TOTAL,
+  STAMP_DEFS,
+  friendStamps,
+  hasStamp,
+  stampCount,
+  stampTotal,
+  type StampDef,
+} from '../game/passport';
 import { t } from '../i18n';
 import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look, type ParkState } from '../shared/protocol';
 import type { ActionPrompt, GameHudState, ParkVehicleState } from '../game/park';
@@ -280,6 +289,16 @@ export class ParkHud {
     });
     el('hud-leave').addEventListener('click', () => this.opts.onLeave());
     el('hud-help').addEventListener('click', () => this.opts.onHelp());
+    // Passport button, injected beside Help (the static HUD markup is
+    // hand-maintained elsewhere; this keeps the book next to ?).
+    const passportBtn = document.createElement('button');
+    passportBtn.className = 'hud-btn';
+    passportBtn.type = 'button';
+    passportBtn.textContent = '🎫';
+    passportBtn.title = t('Park passport');
+    passportBtn.setAttribute('aria-label', t('Park passport'));
+    passportBtn.addEventListener('click', () => this.showPassport());
+    el('hud-help').parentElement?.appendChild(passportBtn);
     this.soundBtns.forEach((btn) => btn.addEventListener('click', () => this.toggleSound()));
 
     this.bindJoystick();
@@ -613,6 +632,31 @@ export class ParkHud {
       wrap.appendChild(this.eventBadge);
     }
     this.eventBadge.textContent = text;
+  }
+
+  /** The park passport: every ride, game, snack, picking and friend. */
+  private showPassport(): void {
+    const groups = new Map<string, StampDef[]>();
+    for (const def of STAMP_DEFS) {
+      const list = groups.get(def.group) ?? [];
+      list.push(def);
+      groups.set(def.group, list);
+    }
+    const chip = (got: boolean, label: string): string =>
+      got ? label : `<span style="opacity:0.45">⬜ ${label}</span>`;
+    let body = `<p><strong>${t('🎫 {got} of {total} stamps collected!', { got: stampCount(), total: stampTotal() })}</strong> ${t('Rides, games, snacks, pickings and friends — the whole park in stickers.')}</p>`;
+    for (const [group, defs] of groups) {
+      body += `<p><strong>${t(group)}.</strong></p><p>${defs.map((d) => chip(hasStamp(d.id), `${d.icon} ${t(d.name)}`)).join(' · ')}</p>`;
+    }
+    const friends = friendStamps();
+    const unknown = Array.from({ length: Math.max(0, FRIEND_STAMP_TOTAL - friends.length) }, () => '???');
+    body += `<p><strong>${t('Friends')}.</strong> ${t('Befriend a resident (friend level) to earn their stamp.')}</p>`;
+    body += `<p>${[...friends.map((f) => `💛 ${f.name}`), ...unknown.map((u) => chip(false, u))].join(' · ')}</p>`;
+    openModal({
+      title: t('🎫 Park passport'),
+      body,
+      actions: [{ label: t('Close'), primary: true }],
+    });
   }
 
   addChat(name: string, text: string, self: boolean): void {

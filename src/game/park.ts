@@ -305,6 +305,7 @@ import {
   recordLastWin,
   registerMeet,
 } from './friendship';
+import { addStamp, stampDef } from './passport';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -1209,7 +1210,10 @@ class ParkScene extends Phaser.Scene {
     const level = friendLevel(friendRecord(actor.id).points);
     const name = actor.name;
     if (level === 1) this.hooks.onToast(t('💛 {name} remembers you now!', { name }));
-    else if (level === 2) this.hooks.onToast(t('💛 {name} is now your friend!', { name }));
+    else if (level === 2) {
+      this.hooks.onToast(t('💛 {name} is now your friend!', { name }));
+      this.grantStamp('friend-' + actor.id, name);
+    }
     else if (level >= 3) this.hooks.onToast(t('💛⭐ {name} is your best friend now!', { name }));
     actor.view.hop();
   }
@@ -1219,6 +1223,7 @@ class ParkScene extends Phaser.Scene {
   private friendTick(time: number): void {
     if (!this.self || time - this.lastFriendAt < 1000) return;
     this.lastFriendAt = time;
+    this.stampHeldItems();
     const now = Date.now();
     for (const actor of this.actors.values()) {
       if (!actor.npc || actor.self) continue;
@@ -2460,6 +2465,7 @@ class ParkScene extends Phaser.Scene {
     const g = this.rideGame;
     if (!g) return;
     g.locked = true;
+    this.grantStamp('ride-' + g.ride);
     const won = g.hits >= 2;
     let result: string;
     if (g.mode === 'paid' && won) {
@@ -2865,7 +2871,7 @@ class ParkScene extends Phaser.Scene {
       name: this.visitor.name,
       look: this.visitor.look,
       hud: (state: GameHudState | null) => this.hooks.onGame(state),
-      done: (result: RoomResult) => this.endRoom(result),
+      done: (result: RoomResult) => this.endRoom(result, id),
       toast: (text: string) => this.hooks.onToast(text),
     });
     this.scene.pause();
@@ -2875,7 +2881,27 @@ class ParkScene extends Phaser.Scene {
     this.roomScene?.quit();
   }
 
-  private endRoom(result: RoomResult): void {
+  /** Award a passport stamp the first time something is done. */
+  private grantStamp(id: string, displayName?: string): void {
+    const def = stampDef(id);
+    const name = displayName ?? (def ? t(def.name) : id);
+    if (addStamp(id, displayName)) {
+      this.hooks.onToast(t('🎫 Passport stamp: {name}!', { name }));
+    }
+  }
+
+  /** Snacks, picked crops, fish and the scarf stamp themselves when the
+   *  item lands in the visitor's bag (checked with the friend tick). */
+  private stampHeldItems(): void {
+    for (const item of this.myItems) {
+      if ((ALL_SNACKS as string[]).includes(item.kind)) this.grantStamp('food-' + item.kind);
+      else if (item.kind === 'fish') this.grantStamp('fish');
+      else if (item.kind === 'scarf') this.grantStamp('scarf');
+      else if (item.kind in HARVEST) this.grantStamp('fruit-' + item.kind);
+    }
+  }
+
+  private endRoom(result: RoomResult, gameId?: string): void {
     this.roomScene = undefined;
     this.scene.resume();
     this.hooks.onGame(null);
@@ -2895,6 +2921,7 @@ class ParkScene extends Phaser.Scene {
       this.earnCoins(result.coins);
     }
     this.bumpTally('play', 1);
+    if (gameId && (result.prize || result.coins > 0)) this.grantStamp('game-' + gameId);
     if (result.prize) recordLastWin(result.message);
     this.hooks.onToast(result.message);
     this.refreshPrompt();
