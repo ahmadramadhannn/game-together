@@ -696,6 +696,8 @@ class ParkScene extends Phaser.Scene {
   private concertKey = '';
   private batterySaver = false;
   private guideTarget: { x: number; y: number; name: string } | null = null;
+  private frameCount = 0;
+  private cullTimer = 0;
   private guidePin: Phaser.GameObjects.Text | null = null;
   private guideRing: Phaser.GameObjects.Image | null = null;
   private paradeKey = '';
@@ -1974,7 +1976,10 @@ class ParkScene extends Phaser.Scene {
       }
       this.easeFly(actor, dt);
       actor.view.setFocus(this.self.x, this.self.y);
-      actor.view.update(time, delta);
+      // Far-away actors animate at quarter rate: nobody can see the
+      // walk cycle from three screens away (feedback 2.3).
+      const farAway = Math.abs(actor.x - this.self.x) > 1500 || Math.abs(actor.y - this.self.y) > 1100;
+      if (!farAway || (this.frameCount & 3) === 0) actor.view.update(time, delta);
     }
 
     this.ferris.update(delta, time);
@@ -1988,6 +1993,12 @@ class ParkScene extends Phaser.Scene {
     this.updateAmbient(time, dt);
     this.sendMove(time);
 
+    this.frameCount += 1;
+    this.cullTimer += delta;
+    if (this.cullTimer > 500) {
+      this.cullTimer = 0;
+      this.cullOffscreen();
+    }
     this.zoneTimer += delta;
     if (this.zoneTimer > 400) {
       this.zoneTimer = 0;
@@ -4060,6 +4071,32 @@ class ParkScene extends Phaser.Scene {
     }
     this.game.loop.targetFps = on ? 30 : 60;
     for (const glow of this.lampGlows) glow.setVisible(!on && this.dayLampNow > 0.03);
+  }
+
+  /** Hides static decor images outside the camera (+margin) so Phaser
+   *  skips drawing most of the ~875 scene objects each frame. Only
+   *  objects this pass hid are ever shown again, so game systems that
+   *  toggle visibility themselves are never fought. */
+  private cullOffscreen(): void {
+    const view = this.cameras.main.worldView;
+    const margin = 500;
+    for (const obj of this.children.list) {
+      if (!(obj instanceof Phaser.GameObjects.Image)) continue;
+      if (obj.depth >= 80000) continue;
+      const b = obj.getBounds();
+      const inside =
+        b.right > view.x - margin &&
+        b.left < view.x + view.width + margin &&
+        b.bottom > view.y - margin &&
+        b.top < view.y + view.height + margin;
+      if (!inside && obj.visible) {
+        obj.setVisible(false);
+        obj.setData('culled', true);
+      } else if (inside && obj.getData('culled') === true) {
+        obj.setVisible(true);
+        obj.setData('culled', false);
+      }
+    }
   }
 
   /** Destination beacon from the park map: a bouncing pin + pulse ring. */
