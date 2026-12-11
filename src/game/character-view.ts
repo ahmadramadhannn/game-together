@@ -263,6 +263,7 @@ export class CharacterView {
   private hopStart = 0;
   private lookStart = 0;
   private lookUntil = 0;
+  private gestureAt = 0;
   private trickStart = 0;
   private trickUntil = 0;
   private trickKind: 'spin' | 'wheelie' | null = null;
@@ -296,6 +297,7 @@ export class CharacterView {
 
     this.blinkAt = scene.time.now + 1800 + Math.random() * 3800;
     this.idleAt = scene.time.now + 4000 + Math.random() * 6000;
+    this.gestureAt = scene.time.now + 5000 + Math.random() * 9000;
   }
 
   /**
@@ -419,6 +421,16 @@ export class CharacterView {
     const now = this.scene.time.now;
     this.lookStart = now;
     this.lookUntil = now + 1300;
+  }
+
+  /** A soft yawn drifting up — idle body language (feedback 4.7). */
+  private yawnIcon(): void {
+    const t = this.scene.add
+      .text(this.actor.x, this.actor.y - 104 - (this.actor.flyAlt ?? 0), '🥱', { fontSize: '22px' })
+      .setOrigin(0.5, 1)
+      .setDepth(90002)
+      .setAlpha(0.9);
+    this.scene.tweens.add({ targets: t, y: t.y - 16, alpha: 0, duration: 1400, ease: 'Quad.out', onComplete: () => t.destroy() });
   }
 
   /** A ride trick (feedback 5): a full spin or a bike wheelie, with a hop. */
@@ -573,6 +585,14 @@ export class CharacterView {
       const tex = blink ? this.keyFor('blink', a.dir) : this.keyFor('idle', a.dir);
       if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
       if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
+      // Idle body language: glance around, bounce, or yawn now and then.
+      if (time > this.gestureAt && !(a.flyAlt ?? 0)) {
+        this.gestureAt = time + 6000 + Math.random() * 9000;
+        const r = Math.random();
+        if (r < 0.4) this.lookAround();
+        else if (r < 0.62) this.hop();
+        else this.yawnIcon();
+      }
       // A passenger leans with the vehicle's sway instead of snapping upright.
       this.sprite.setAngle((a.riding ? (a.rideAngle ?? 0) * 0.85 : 0) + extraAngle);
     }
