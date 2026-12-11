@@ -71,7 +71,17 @@ import {
 } from '../shared/protocol';
 import { initLife, stepLife, type LifeFx, type LifeNpc } from '../shared/life';
 import { loadProfile, saveWallet } from '../data/profile';
-import { DEFAULT_LOOK, vehicleDef, vehicleSpeed, vehicleWanderSpeed } from '../data/customization';
+import {
+  DEFAULT_LOOK,
+  FLY_CRUISE_ALT,
+  FLY_HOVER_ALT,
+  FLY_MAX_ALT,
+  FLY_SAFE_ALT,
+  vehicleDef,
+  vehicleFlies,
+  vehicleSpeed,
+  vehicleWanderSpeed,
+} from '../data/customization';
 import { paintParkedVehicle, SPRITE_H, SPRITE_W } from './painter';
 import {
   COIN_REWARDS,
@@ -259,6 +269,9 @@ export interface ParkHandle {
   emote: (kind: EmoteKind) => void;
   act: (kind: ActionKind | 'mount') => void;
   setStick: (x: number, y: number) => void;
+  /** Touch climb/descend buttons for the copter (held = true). */
+  setFlyClimb: (held: boolean) => void;
+  setFlyDescend: (held: boolean) => void;
   setChatting: (open: boolean) => void;
   quitGame: () => void;
   /** Space/E/button press during a game: stop a ride marker, squeeze, … */
@@ -545,7 +558,7 @@ class ParkScene extends Phaser.Scene {
   private readonly soloNpcs = new Set<string>();
   private self!: Actor;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private keys!: Record<'up' | 'left' | 'down' | 'right' | 'run', Phaser.Input.Keyboard.Key>;
+  private keys!: Record<'up' | 'left' | 'down' | 'right' | 'run' | 'descend', Phaser.Input.Keyboard.Key>;
   private chatting = false;
   private stickX = 0;
   private stickY = 0;
@@ -605,6 +618,15 @@ class ParkScene extends Phaser.Scene {
   private lastMounted: boolean | undefined = undefined;
   /** True while the visitor is riding their chosen vehicle (vs parked + on foot). */
   private selfMounted = true;
+  /** Copter engine on: hold a hover when no climb/descend input is given
+   *  instead of settling back to the grass. Set on mount/takeoff, cleared
+   *  once a landing actually touches down. */
+  private heliAirborne = false;
+  /** Dismount was asked for mid-air: land first, then park the copter. */
+  private landingToPark = false;
+  /** Touch climb/descend buttons (HUD), held states. */
+  private touchClimb = false;
+  private touchDescend = false;
   /** Where the dismounted ride stands until it is mounted again. */
   private parkedSpot: { x: number; y: number; dir: Dir } | null = null;
   /** Where the ride was left while the visitor sits/swims/rides a park ride. */
@@ -717,6 +739,9 @@ class ParkScene extends Phaser.Scene {
     });
     this.selfMounted = this.visitor.look.vehicle !== 'none';
     this.self.mounted = this.selfMounted;
+    // Arriving on a copter means arriving airborne-in-a-moment: spool up
+    // to a hover right away instead of taxiing like a bicycle.
+    this.heliAirborne = this.selfMounted && vehicleFlies(this.visitor.look.vehicle);
     this.hooks.onVehicle?.(this.vehicleState());
     this.spawnVendors();
     bootMark('actors');
@@ -1059,7 +1084,9 @@ class ParkScene extends Phaser.Scene {
       down: Phaser.Input.Keyboard.KeyCodes.S,
       right: Phaser.Input.Keyboard.KeyCodes.D,
       run: Phaser.Input.Keyboard.KeyCodes.SHIFT,
-    }) as Record<'up' | 'left' | 'down' | 'right' | 'run', Phaser.Input.Keyboard.Key>;
+      // Copter descend/land. Space (hold) climbs; Shift stays hurry.
+      descend: Phaser.Input.Keyboard.KeyCodes.C,
+    }) as Record<'up' | 'left' | 'down' | 'right' | 'run' | 'descend', Phaser.Input.Keyboard.Key>;
   }
 
   private addActor(opts: {
@@ -1294,6 +1321,9 @@ class ParkScene extends Phaser.Scene {
           if (!mounted && actor.look.vehicle !== 'none') this.spawnRemoteParked(actor, actor.x, actor.y, dir);
           if (mounted) this.removeRemoteParked(id);
         }
+        // No altitude in this packet (older client / resident NPC): fly by
+        // derivation — moving copters cruise, stopped ones hold a hover.
+        actor.flyTarget = this.derivedFlyTarget(actor);
       },
       onChat: (id, name, text, _at, partner) => {
         if (id === this.net?.selfId) return;
@@ -1442,6 +1472,7 @@ class ParkScene extends Phaser.Scene {
       } else {
         actor.moving = false;
       }
+      this.easeFly(actor, dt);
       actor.view.setFocus(this.self.x, this.self.y);
       actor.view.update(time, delta);
     }
@@ -1468,8 +1499,84 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Helicopter flight for the visitor: ease `flyAlt` toward this frame's
+   * target height. Mounting spools up to a hover; rolling forward climbs
+   * to cruise; holding Space (or the touch ⬆) climbs to the ceiling;
+   * holding C (or touch ⬇) lands — but never onto ground you could not
+   * stand on (a pond, a stall, a tree trunk): over an obstacle the copter
+   * holds a safe height until you fly clear.
+   */
+  private updateFlight(dt: number): void {
+    const a = this.self;
+    a.flyAlt ??= 0;
+    const ridden = this.selfMounted && vehicleFlies(a.look.vehicle) && !this.rideGame && !this.seat && !a.swimming;
+    if (!ridden) {
+      // On foot, parked, seated, swimming or aboard a park ride the copter
+      // is on the grass (its parked sprite shows it there) — no easing, snap.
+      if (a.flyAlt !== 0) a.flyAlt = 0;
+      a.flyTarget = 0;
+      this.heliAirborne = false;
+      this.landingToPark = false;
+      return;
+    }
+    const vx = (this.keys.right.isDown ? 1 : 0) - (this.keys.left.isDown ? 1 : 0) + this.stickX;
+    const vy = (this.keys.down.isDown ? 1 : 0) - (this.keys.up.isDown ? 1 : 0) + this.stickY;
+    const wantMove = Math.hypot(vx, vy) > 0.08 && !this.chatting && !this.games?.isMovementLocked();
+    const climb = !this.chatting && (this.cursors.space.isDown || this.touchClimb);
+    const descend = !this.chatting && (this.keys.descend.isDown || this.touchDescend);
+    let target: number;
+    if (this.landingToPark) {
+      target = 0;
+    } else if (descend) {
+      target = 0;
+    } else if (climb) {
+      target = FLY_MAX_ALT;
+      this.heliAirborne = true;
+    } else if (wantMove) {
+      target = FLY_CRUISE_ALT;
+      this.heliAirborne = true;
+    } else {
+      target = this.heliAirborne ? FLY_HOVER_ALT : 0;
+    }
+    // A landing needs ground that can hold the skids.
+    if (target < FLY_SAFE_ALT && !isWalkable(a.x, a.y, 13)) target = FLY_SAFE_ALT + 10;
+    a.flyTarget = target;
+    const rate = target > a.flyAlt ? 120 : 150;
+    const d = target - a.flyAlt;
+    a.flyAlt += Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+    if (a.flyAlt <= 0.5 && target === 0) {
+      a.flyAlt = 0;
+      this.heliAirborne = false;
+      if (this.landingToPark) this.parkSelfVehicle();
+    }
+  }
+
+  /** Eases another rider's altitude toward its target (copter only). */
+  private easeFly(actor: Actor, dt: number): void {
+    actor.flyAlt ??= 0;
+    const bare = Boolean(actor.mounted === false || actor.seated || actor.swimming || actor.riding);
+    if (bare || !vehicleFlies(actor.look.vehicle)) {
+      actor.flyAlt = 0;
+      actor.flyTarget = 0;
+      return;
+    }
+    const target = Math.max(0, Math.min(FLY_MAX_ALT + 30, actor.flyTarget ?? 0));
+    const rate = target > actor.flyAlt ? 120 : 150;
+    const d = target - actor.flyAlt;
+    actor.flyAlt += Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+  }
+
+  /** The height a copter rider settles at without an explicit altitude report. */
+  private derivedFlyTarget(actor: Actor): number {
+    if (!vehicleFlies(actor.look.vehicle) || actor.mounted === false || actor.seated || actor.swimming || actor.riding) return 0;
+    if (actor.moving) return FLY_CRUISE_ALT;
+    return (actor.flyAlt ?? 0) > 4 ? FLY_HOVER_ALT : 0;
+  }
+
   private updateSelf(dt: number, time: number): void {
     this.refreshPrompt();
+    this.updateFlight(dt);
     if (this.rideGame) {
       // The visitor is parked (or being walked by a boarding tween) —
       // `rideWalk` keeps the walk animation alive during those tweens.
@@ -1491,18 +1598,22 @@ class ParkScene extends Phaser.Scene {
     this.frameInput = { vx, vy, len, sprint: this.keys.run.isDown };
 
     // The mini-game layer may lock the visitor's legs (milking) or own the
-    // movement outright (swimming, the Flag Dash). Either way it wins.
+    // movement outright (swimming, the Flag Dash). Either way it wins —
+    // unless the copter is airborne, when ground games cannot reach you.
+    const flyAltNow = this.self.flyAlt ?? 0;
+    const airborne = flyAltNow >= FLY_SAFE_ALT;
     if (this.games?.isMovementLocked()) {
       this.self.moving = false;
       return;
     }
-    if (this.games?.handleMovement()) return;
+    if (!airborne && this.games?.handleMovement()) return;
 
     if (len > 0.08 && this.seat) this.toggleSeat({ x: vx, y: vy });
     // Safety net: never try to walk from inside a collider (a seat sits
     // inside the bench's collider by design) — step out to walkable ground
     // first, in the direction the visitor is pushing, then move normally.
-    if (len > 0.08 && !isWalkable(this.self.x, this.self.y, 13)) {
+    // In the air there is no collider to be inside.
+    if (len > 0.08 && !airborne && !isWalkable(this.self.x, this.self.y, 13)) {
       const out = this.nearestWalkable(this.self.x, this.self.y, vx, vy);
       this.self.x = out.x;
       this.self.y = out.y;
@@ -1522,7 +1633,14 @@ class ParkScene extends Phaser.Scene {
       const hurry = this.keys.run.isDown || stickFull;
       const speed =
         (this.seat ? (hurry ? 215 : 175) : vehicleSpeed(this.selfMounted ? this.self.look.vehicle : 'none', hurry)) * intensity;
-      const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
+      // Airborne, the copter flies over the park: no ground colliders,
+      // just the park bounds (with a little sky to spare at the north).
+      const moved = airborne
+        ? {
+            x: Math.max(46, Math.min(WORLD.w - 46, this.self.x + vx * speed * dt)),
+            y: Math.max(500, Math.min(WORLD.h - 40, this.self.y + vy * speed * dt)),
+          }
+        : moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;
       this.self.y = moved.y;
@@ -1534,7 +1652,9 @@ class ParkScene extends Phaser.Scene {
       this.self.moving = false;
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.cursors.space)) this.playerEmote('jump');
+    // Space is climb on a ridden copter, a hop everywhere else.
+    if (Phaser.Input.Keyboard.JustDown(this.cursors.space) && !(this.selfMounted && vehicleFlies(this.self.look.vehicle)))
+      this.playerEmote('jump');
     if (Phaser.Input.Keyboard.JustDown(this.cursors.shift) && this.seat) this.act('sit');
   }
 
@@ -1554,6 +1674,9 @@ class ParkScene extends Phaser.Scene {
     const x = this.self.x;
     const y = this.self.y;
     if (this.rideGame) return null;
+    // Airborne, benches and snack carts are scenery below — no prompts
+    // from up here. (Low hover under ~26px still counts as ground level.)
+    if ((this.self.flyAlt ?? 0) > 26) return null;
     if (this.seat) return { kind: 'stand', label: t('Stand up'), target: this.seat.spotId };
     if (this.fishUntil !== 0) return null;
     // Mini-game prompts: priority ones (climbing out of the water) win at
@@ -2595,7 +2718,10 @@ class ParkScene extends Phaser.Scene {
       Math.min(delta, 50),
       time,
     );
-    for (const npc of npcs) npc.view.setDir(npc.dir);
+    for (const npc of npcs) {
+      npc.view.setDir(npc.dir);
+      npc.flyTarget = this.derivedFlyTarget(npc);
+    }
   }
 
   private soloAvoid(actor: Actor): { x: number; y: number } {
@@ -3070,6 +3196,25 @@ class ParkScene extends Phaser.Scene {
    * are standing next to where you left it. The ride never teleports: it
    * stays visible, parked, exactly where you got off.
    */
+  /** Touches the ride down parked beside the visitor (grounded dismount). */
+  private parkSelfVehicle(): void {
+    const def = vehicleDef(this.self.look.vehicle);
+    this.landingToPark = false;
+    this.heliAirborne = false;
+    this.selfMounted = false;
+    this.self.mounted = false;
+    this.self.flyAlt = 0;
+    this.self.flyTarget = 0;
+    this.parkedSpot = { x: this.self.x, y: this.self.y, dir: this.self.dir };
+    this.transientSpot = null;
+    this.prevBare = false;
+    this.showParked(this.parkedSpot);
+    parkAudio.sfx('pop');
+    this.hooks.onToast(t('Parked your {name} here — press V next to it to hop back on.', { name: t(def.label) }));
+    this.sendMoveNow();
+    this.hooks.onVehicle?.(this.vehicleState());
+  }
+
   toggleVehicle(): ParkVehicleState {
     const def = vehicleDef(this.self.look.vehicle);
     if (def.id === 'none') return this.vehicleState();
@@ -3078,14 +3223,15 @@ class ParkScene extends Phaser.Scene {
       return this.vehicleState();
     }
     if (this.selfMounted) {
-      this.selfMounted = false;
-      this.self.mounted = false;
-      this.parkedSpot = { x: this.self.x, y: this.self.y, dir: this.self.dir };
-      this.transientSpot = null;
-      this.prevBare = false;
-      this.showParked(this.parkedSpot);
-      parkAudio.sfx('pop');
-      this.hooks.onToast(t('Parked your {name} here — press V next to it to hop back on.', { name: t(def.label) }));
+      // Mid-air in the copter: come in to land first (still steerable, so
+      // you can pick clear ground), then the parked sprite appears.
+      if ((this.self.flyAlt ?? 0) > 2) {
+        this.landingToPark = true;
+        this.hooks.onToast(t('Coming in to land…'));
+        return this.vehicleState();
+      }
+      this.parkSelfVehicle();
+      return this.vehicleState();
     } else {
       const d = this.parkedSpot ? Math.hypot(this.parkedSpot.x - this.self.x, this.parkedSpot.y - this.self.y) : Infinity;
       if (!this.parkedSpot || d > 95) {
@@ -3102,7 +3248,13 @@ class ParkScene extends Phaser.Scene {
       this.hideParked();
       this.parkedSpot = null;
       parkAudio.sfx('go');
-      this.hooks.onToast(t('On your {name}! Hold Shift to hurry.', { name: t(def.label) }));
+      if (vehicleFlies(def.id)) {
+        // Spool straight up to a hover — flying is the whole point.
+        this.heliAirborne = true;
+        this.hooks.onToast(t('Rotor spinning — up you go! Hold Space to climb, C to land, Shift to hurry.'));
+      } else {
+        this.hooks.onToast(t('On your {name}! Hold Shift to hurry.', { name: t(def.label) }));
+      }
     }
     this.sendMoveNow();
     this.hooks.onVehicle?.(this.vehicleState());
@@ -3204,9 +3356,22 @@ class ParkScene extends Phaser.Scene {
     this.roomScene?.setStick(this.stickX, this.stickY);
   }
 
+  /** Touch altitude buttons (also cleared when chat opens). */
+  setFlyClimb(held: boolean): void {
+    this.touchClimb = held;
+  }
+
+  setFlyDescend(held: boolean): void {
+    this.touchDescend = held;
+  }
+
   setChatting(open: boolean): void {
     this.chatting = open;
-    if (open) this.setStick(0, 0);
+    if (open) {
+      this.setStick(0, 0);
+      this.touchClimb = false;
+      this.touchDescend = false;
+    }
     if (this.input.keyboard) this.input.keyboard.enabled = !open;
     if (open) this.self.moving = false;
   }
@@ -3319,6 +3484,8 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     emote: (kind) => scene.playerEmote(kind),
     act: (kind) => scene.act(kind),
     setStick: (x, y) => scene.setStick(x, y),
+    setFlyClimb: (held) => scene.setFlyClimb(held),
+    setFlyDescend: (held) => scene.setFlyDescend(held),
     setChatting: (open) => scene.setChatting(open),
     quitGame: () => scene.quitGame(),
     pressGameAction: () => scene.pressGameAction(),
