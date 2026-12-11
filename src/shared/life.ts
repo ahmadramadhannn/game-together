@@ -842,7 +842,7 @@ function tryStartActivity(env: LifeEnv, now: number): void {
   if (!free.length) return;
   const leader = free[Math.floor(Math.random() * free.length)];
   const busyScenes = new Set(env.npcs.map((n) => n.sceneId).filter(Boolean));
-  const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 18);
+  const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 20);
   let best: { scene: SceneDef; partner?: LifeNpc; score: number } | null = null;
   for (const scene of shuffled) {
     if (busyScenes.has(scene.id)) continue;
@@ -862,7 +862,11 @@ function tryStartActivity(env: LifeEnv, now: number): void {
       if (!partner && !scene.pairOk) continue;
     }
     const dLeader = Math.hypot(leader.x - scene.x, leader.y - scene.y);
-    const score = dLeader + (partner ? Math.hypot(partner.x - scene.x, partner.y - scene.y) : 0) + Math.random() * 700;
+    // Paired lawn games (badminton/frisbee/dance) should feel like fixtures of
+    // the park, not rare sightings — give them a strong home advantage when a
+    // partner is available, or the courts sit empty most of the time.
+    const lawnBonus = partner && physical ? 650 : 0;
+    const score = dLeader + (partner ? Math.hypot(partner.x - scene.x, partner.y - scene.y) : 0) + Math.random() * 700 - lawnBonus;
     if (!best || score < best.score) best = { scene, partner, score };
   }
   if (!best) return;
