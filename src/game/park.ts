@@ -294,6 +294,17 @@ export interface ParkHandle {
 }
 
 import { STAFF } from '../shared/staff';
+import {
+  chatExchange,
+  emoteExchange,
+  friendLevel,
+  friendRecord,
+  greetReady,
+  lastWinFact,
+  markGreeted,
+  recordLastWin,
+  registerMeet,
+} from './friendship';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -673,6 +684,7 @@ class ParkScene extends Phaser.Scene {
   private nextFireworkAt = 0;
   private lastBadgeAt = 0;
   private lastBadgeText: string | null = null;
+  private lastFriendAt = 0;
   private wildlife!: Wildlife;
   /** The mini-game booths layer (swimming, races, cow, hide & seek…). */
   private games!: MiniGames;
@@ -1193,7 +1205,49 @@ class ParkScene extends Phaser.Scene {
    * to the concert and ride the parade floats; online-mode residents are
    * server-simulated, so there the badge, toasts and fireworks carry it.
    */
+  private friendLevelToast(actor: Actor): void {
+    const level = friendLevel(friendRecord(actor.id).points);
+    const name = actor.name;
+    if (level === 1) this.hooks.onToast(t('💛 {name} remembers you now!', { name }));
+    else if (level === 2) this.hooks.onToast(t('💛 {name} is now your friend!', { name }));
+    else if (level >= 3) this.hooks.onToast(t('💛⭐ {name} is your best friend now!', { name }));
+    actor.view.hop();
+  }
+
+  /** Resident memory: proximity meets, remembered greetings, and the
+   *  occasional "you're back!" from someone who knows you (checked ~1/s). */
+  private friendTick(time: number): void {
+    if (!this.self || time - this.lastFriendAt < 1000) return;
+    this.lastFriendAt = time;
+    const now = Date.now();
+    for (const actor of this.actors.values()) {
+      if (!actor.npc || actor.self) continue;
+      const d = Math.hypot(actor.x - this.self.x, actor.y - this.self.y);
+      if (d >= 115) continue;
+      let firstEver = false;
+      if (d < 70) {
+        const meet = registerMeet(actor.id);
+        firstEver = meet.firstEver;
+        if (meet.leveledUp) this.friendLevelToast(actor);
+      }
+      if (!greetReady(actor.id, now)) continue;
+      const level = friendLevel(friendRecord(actor.id).points);
+      const fact = level >= 2 && Math.random() < 0.4 ? lastWinFact() : null;
+      let line: string | null = null;
+      if (firstEver) line = t("Oh! Hi — I'm {name}.", { name: actor.name });
+      else if (fact) line = fact;
+      else if (level >= 3) line = t('{name}! Come and sit with me a while.', { name: this.visitor.name });
+      else if (level === 2) line = t('{name}! My favourite park person.', { name: this.visitor.name });
+      else if (level === 1) line = t("You're back! Good to see you, {name}.", { name: this.visitor.name });
+      if (line) {
+        actor.view.say(line);
+        markGreeted(actor.id, now);
+      }
+    }
+  }
+
   private updateEvents(time: number, dt: number): void {
+    this.friendTick(time);
     const minutes = (this.parkHour % 1) * 60;
     const hour = Math.floor(this.parkHour) % 24;
     const now = new Date();
@@ -2427,6 +2481,7 @@ class ParkScene extends Phaser.Scene {
       result = won ? t('A smooth free ride — the view was the prize.') : t('A bumpy free ride — try again!');
     }
     g.result = result;
+    if (won) recordLastWin(result);
     this.hooks.onToast(result);
     // The ride is not over until the vehicle brings the visitor back to
     // the loading point and lets them step out again.
@@ -2840,6 +2895,7 @@ class ParkScene extends Phaser.Scene {
       this.earnCoins(result.coins);
     }
     this.bumpTally('play', 1);
+    if (result.prize) recordLastWin(result.message);
     this.hooks.onToast(result.message);
     this.refreshPrompt();
   }
@@ -3803,12 +3859,54 @@ class ParkScene extends Phaser.Scene {
     parkAudio.sfx('chat');
     this.hooks.onChat(this.self.name, clean, true);
     this.net?.sendChat(clean);
+    // Chatting beside a resident quietly builds the friendship.
+    const near = this.nearestNpc(130);
+    if (near && chatExchange(near.id, Date.now()).leveledUp) this.friendLevelToast(near);
+  }
+
+  private nearestNpc(maxDist: number): Actor | null {
+    if (!this.self) return null;
+    let best: Actor | null = null;
+    let bestD = maxDist;
+    for (const actor of this.actors.values()) {
+      if (!actor.npc || actor.self) continue;
+      const d = Math.hypot(actor.x - this.self.x, actor.y - this.self.y);
+      if (d < bestD) {
+        bestD = d;
+        best = actor;
+      }
+    }
+    return best;
   }
 
   playerEmote(kind: EmoteKind): void {
     this.self.view.emote(kind);
     parkAudio.sfx(kind === 'jump' ? 'hop' : 'emote');
     this.net?.sendEmote(kind);
+    // Residents copy your emote — a little friendliness goes a long way.
+    // Dance invites the whole nearby group to join in.
+    const now = Date.now();
+    if (kind === 'dance') {
+      let joined = 0;
+      for (const actor of this.actors.values()) {
+        if (joined >= 4 || !actor.npc || actor.self) continue;
+        if (Math.hypot(actor.x - this.self.x, actor.y - this.self.y) > 170) continue;
+        const r = emoteExchange(actor.id, now);
+        if (!r.ok) continue;
+        actor.view.emote('dance');
+        if (r.leveledUp) this.friendLevelToast(actor);
+        joined += 1;
+      }
+    } else {
+      const near = this.nearestNpc(120);
+      if (near) {
+        const r = emoteExchange(near.id, now);
+        if (r.ok) {
+          near.view.emote(kind);
+          if (r.leveledUp) this.friendLevelToast(near);
+        }
+      }
+    }
   }
 
   setStick(x: number, y: number): void {
