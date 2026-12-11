@@ -1088,6 +1088,13 @@ class ParkScene extends Phaser.Scene {
       // Copter descend/land. Space (hold) climbs; Shift stays hurry.
       descend: Phaser.Input.Keyboard.KeyCodes.C,
     }) as Record<'up' | 'left' | 'down' | 'right' | 'run' | 'descend', Phaser.Input.Keyboard.Key>;
+    // Phaser's addKey/addKeys/createCursorKeys CAPTURE every key they
+    // create by default: the game-level manager then preventDefault()s
+    // those keydowns — even while this plugin is disabled for chat — so
+    // W/A/S/D, Space, C, Shift and the arrows could never be TYPED into
+    // the chat box. We never need the capture (the app shell is a fixed,
+    // overflow-hidden viewport), so clear them all.
+    kb.clearCaptures();
   }
 
   private addActor(opts: {

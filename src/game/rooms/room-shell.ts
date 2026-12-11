@@ -104,6 +104,10 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
         right: kb.addKey('D'),
       };
       this.runKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+      // Same capture trap as the park scene: captured keys get
+      // preventDefault()ed by Phaser's manager and can no longer be
+      // typed into the chat box (WASD, Space, arrows…). Clear globally.
+      kb.clearCaptures();
     }
 
     this.room.hudState();
