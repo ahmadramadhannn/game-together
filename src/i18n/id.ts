@@ -686,4 +686,9 @@ export const ID: Record<string, string> = {
   'Ticket booth': 'Loket tiket',
   'Duck pond': 'Kolam bebek',
   'Food truck': 'Truk makanan',
+  'Battery saver': 'Hemat baterai',
+  'On': 'Nyala',
+  'Off': 'Mati',
+  '🔋 Battery saver on — 30 fps, fewer effects.': '🔋 Hemat baterai nyala — 30 fps, efek dikurangin.',
+  '🔋 Battery saver off.': '🔋 Hemat baterai mati.',
 };

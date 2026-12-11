@@ -3210,6 +3210,22 @@ kbd {
   .closet .enter-note { display: none; }
 }
 
+/* Hidden FPS meter (?fps or F3) for testing on real phones. */
+.fps-overlay {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  z-index: 80;
+  background: rgba(52, 38, 63, 0.82);
+  color: #fff6e6;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
 /* Zone entry banner: big friendly announcement when crossing areas. */
 .zone-banner {
   position: fixed;

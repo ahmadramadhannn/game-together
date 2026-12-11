@@ -290,6 +290,8 @@ export interface ParkHandle {
   snapshot: () => ParkSnapshot[];
   /** Shows (or clears with null) the destination guide beacon. */
   setGuide: (guide: { x: number; y: number; name: string } | null) => void;
+  /** Caps the loop at 30 fps and drops particle/glow effects. */
+  setBatterySaver: (on: boolean) => void;
   /** Sleep/wake the render loop (phone turned back to portrait mid-visit). */
   setLoopSleep: (sleep: boolean) => void;
   leave: () => void;
@@ -338,6 +340,19 @@ const DAY_OVERRIDE: number | null = ((): number | null => {
   const raw = Number(new URLSearchParams(window.location.search).get('time'));
   return Number.isFinite(raw) && raw >= 0 && raw < 24 ? raw : null;
 })();
+
+/** Battery saver preference: ?battery=1/0 wins, else the saved toggle. */
+export function batterySaverInitial(): boolean {
+  if (typeof window === 'undefined') return false;
+  const param = new URLSearchParams(window.location.search).get('battery');
+  if (param === '1') return true;
+  if (param === '0') return false;
+  try {
+    return window.localStorage.getItem('togetherland-battery') === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** Interpolated day/night state for a local hour: tint, its alpha, lamp glow 0–1. */
 function dayStateAt(hour: number): { color: number; alpha: number; lamp: number } {
@@ -679,6 +694,7 @@ class ParkScene extends Phaser.Scene {
   /** Scheduled-event state (concert on the hour, parade 19:00, fireworks 20:00). */
   private concertActive = false;
   private concertKey = '';
+  private batterySaver = false;
   private guideTarget: { x: number; y: number; name: string } | null = null;
   private guidePin: Phaser.GameObjects.Text | null = null;
   private guideRing: Phaser.GameObjects.Image | null = null;
@@ -785,6 +801,7 @@ class ParkScene extends Phaser.Scene {
     this.buildArch();
     this.buildStringLights();
     this.buildDayNight();
+    if (batterySaverInitial()) this.setBatterySaver(true);
     bootMark('fence/arch/lights');
 
     this.ferris = new FerrisWheel(this);
@@ -1157,7 +1174,7 @@ class ParkScene extends Phaser.Scene {
     this.dayTarget = dayStateAt(this.parkHour);
     this.dayTint.setFillStyle(this.dayTarget.color, this.dayTarget.alpha);
     this.dayLampNow = this.dayTarget.lamp;
-    for (const glow of this.lampGlows) glow.setAlpha(this.dayLampNow * 0.55).setVisible(this.dayLampNow > 0.03);
+    for (const glow of this.lampGlows) glow.setAlpha(this.dayLampNow * 0.55).setVisible(!this.batterySaver && this.dayLampNow > 0.03);
   }
 
   /** Sizes the tint to cover the screen exactly. A scrollFactor-0 shape
@@ -1463,6 +1480,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   private spawnFirework(): void {
+    if (this.batterySaver) return;
     if (!this.textures.exists('ambient-dot')) return;
     const view = this.cameras.main.worldView;
     const x = view.x + view.width * (0.15 + Math.random() * 0.7);
@@ -2937,6 +2955,7 @@ class ParkScene extends Phaser.Scene {
   private celebrateWin(): void {
     if (!this.self) return;
     this.self.view.hop();
+    if (this.batterySaver) return;
     if (!this.textures.exists('ambient-dot')) return;
     const colors = [0xff6b81, 0xffd93d, 0x6bcbef, 0x95e06c, 0xc39bff, 0xffa26b];
     const cx = this.self.x;
@@ -4031,6 +4050,18 @@ class ParkScene extends Phaser.Scene {
     this.refreshPrompt();
   }
 
+  /** Battery saver: 30 fps cap, no lamp glows / fireworks / confetti. */
+  setBatterySaver(on: boolean): void {
+    this.batterySaver = on;
+    try {
+      window.localStorage.setItem('togetherland-battery', on ? '1' : '0');
+    } catch {
+      // Private-mode storage failures just mean "don't remember".
+    }
+    this.game.loop.targetFps = on ? 30 : 60;
+    for (const glow of this.lampGlows) glow.setVisible(!on && this.dayLampNow > 0.03);
+  }
+
   /** Destination beacon from the park map: a bouncing pin + pulse ring. */
   setGuide(guide: { x: number; y: number; name: string } | null): void {
     this.guideTarget = guide;
@@ -4151,6 +4182,36 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     });
   });
 
+  // Be a good guest: sleep the loop (and music) while the tab is hidden
+  // so no battery/CPU is spent on a park nobody can see. Waking is
+  // seamless (no giant delta jump).
+  const onVisibility = (): void => {
+    if (document.hidden) {
+      game.loop.sleep();
+      parkAudio.stopMusic();
+    } else {
+      game.loop.wake(true);
+      parkAudio.startMusic();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  // Hidden FPS meter for testing on real phones (?fps or F3).
+  const fpsEl = document.createElement('div');
+  fpsEl.className = 'fps-overlay';
+  fpsEl.hidden = !new URLSearchParams(window.location.search).has('fps');
+  document.body.appendChild(fpsEl);
+  const onFpsKey = (e: KeyboardEvent): void => {
+    if (e.key === 'F3') {
+      e.preventDefault();
+      fpsEl.hidden = !fpsEl.hidden;
+    }
+  };
+  document.addEventListener('keydown', onFpsKey);
+  const fpsTimer = window.setInterval(() => {
+    if (!fpsEl.hidden) fpsEl.textContent = `${Math.round(game.loop.actualFps)} fps`;
+  }, 500);
+
   return {
     say: (text) => scene.playerSay(text),
     emote: (kind) => scene.playerEmote(kind),
@@ -4168,6 +4229,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     vehicleState: () => scene.vehicleState(),
     snapshot: () => scene.snapshot(),
     setGuide: (guide) => scene.setGuide(guide),
+    setBatterySaver: (on) => scene.setBatterySaver(on),
     setLoopSleep: (sleepOn) => {
       // Stops the rAF loop (and the music scheduler) while the rotate gate
       // covers the screen, so a portrait phone burns no battery on a park
@@ -4182,6 +4244,10 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     },
     leave: () => {
       if (hires) window.removeEventListener('resize', onWindowResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('keydown', onFpsKey);
+      window.clearInterval(fpsTimer);
+      fpsEl.remove();
       scene.leave();
       game.destroy(true);
     },

@@ -186,6 +186,7 @@ const creator = new Creator({
 
 let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
+let batterySaverNow = false;
 let booting = false;
 
 /** On phones the wardrobe lives in a bottom sheet over the dressing room. */
@@ -389,7 +390,8 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
   await waitForFonts();
 
   try {
-    const { createPark: freshPark } = await import('./game/park');
+    const { createPark: freshPark, batterySaverInitial } = await import('./game/park');
+    batterySaverNow = batterySaverInitial();
     handle = freshPark({ name: payload.name, look: payload.look, pass: payload.pass }, payload.mode, {
       onReady: () => {
         if (!handle) return;
@@ -428,7 +430,22 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
       onSound: () => toggleSound(),
-      onHelp: () => openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the park'), primary: true }] }),
+      onHelp: () =>
+        openModal({
+          title: t('How to play'),
+          body: helpBody(),
+          actions: [
+            {
+              label: `${t('Battery saver')}: ${batterySaverNow ? t('On') : t('Off')}`,
+              onClick: () => {
+                batterySaverNow = !batterySaverNow;
+                active.setBatterySaver(batterySaverNow);
+                hud?.toast(batterySaverNow ? t('🔋 Battery saver on — 30 fps, fewer effects.') : t('🔋 Battery saver off.'));
+              },
+            },
+            { label: t('Back to the park'), primary: true },
+          ],
+        }),
       snapshot: () => active.snapshot(),
       onGuide: (x, y, name) => active.setGuide({ x, y, name }),
       onGuideClear: () => active.setGuide(null),
