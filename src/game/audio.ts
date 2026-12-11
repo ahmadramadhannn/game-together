@@ -27,6 +27,8 @@ const MELODY = [
 
 export type Sfx = 'chat' | 'emote' | 'join' | 'hop' | 'sit' | 'cast' | 'catch' | 'oops' | 'pluck' | 'splash' | 'beep' | 'go' | 'win' | 'coin' | 'pop' | 'tick';
 
+export type ZoneMood = 'calm' | 'bright' | 'lively';
+
 class ParkAudio {
   private ctx?: AudioContext;
   private master?: GainNode;
@@ -39,6 +41,7 @@ class ParkAudio {
   private timer?: number;
   private nextBeat = 0;
   private step = 0;
+  private mood: ZoneMood = 'bright';
 
   unlock(): void {
     if (!this.ctx) {
@@ -91,7 +94,7 @@ class ParkAudio {
       const horizon = this.ctx.currentTime + 0.8;
       while (this.nextBeat < horizon) {
         this.scheduleBeat(this.nextBeat, this.step);
-        this.nextBeat += BEAT;
+        this.nextBeat += this.beatLen();
         this.step = (this.step + 1) % STEPS;
       }
     };
@@ -125,22 +128,33 @@ class ParkAudio {
     const bar = Math.floor(step / 3) % 8;
     const beat = step % 3;
 
+    const k = this.mood === 'calm' ? 0.891 : this.mood === 'lively' ? 1.122 : 1;
     if (beat === 0) {
-      this.note(BASS[bar], at, 1.35, 'triangle', 0.055, music);
+      this.note(BASS[bar] * k, at, 1.35, 'triangle', 0.055, music);
       const chord = CHORDS[bar];
-      chord.forEach((freq, i) => this.note(freq, at + i * 0.025, 1.5, 'sine', 0.022, music));
+      chord.forEach((freq, i) => this.note(freq * k, at + i * 0.025, 1.5, 'sine', 0.022, music));
     }
 
     const melody = MELODY[step];
-    if (melody > 0) {
-      this.note(melody, at, 0.48, 'triangle', 0.038, music);
-      this.note(melody * 2, at + 0.01, 0.3, 'sine', 0.012, music);
+    if (melody > 0 && !(this.mood === 'calm' && step % 2 === 1)) {
+      this.note(melody * k, at, 0.48, 'triangle', 0.038, music);
+      this.note(melody * 2 * k, at + 0.01, 0.3, 'sine', 0.012, music);
     }
 
     if (beat === 2 && bar % 2 === 0) {
-      const twinkle = CHORDS[bar][2] * 2;
-      this.note(twinkle, at + BEAT * 0.55, 0.6, 'sine', 0.012, music);
+      const twinkle = CHORDS[bar][2] * 2 * k;
+      this.note(twinkle, at + this.beatLen() * 0.55, 0.6, 'sine', 0.012, music);
     }
+  }
+
+  private beatLen(): number {
+    return BEAT * (this.mood === 'calm' ? 1.16 : this.mood === 'lively' ? 0.93 : 1);
+  }
+
+  /** Zone flavour for the music (feedback 11): the gardens slow and
+   *  soften the waltz, the Far East hurries it along. */
+  setZoneMood(mood: ZoneMood): void {
+    this.mood = mood;
   }
 
   get musicVolume(): number { return this.musicVol; }

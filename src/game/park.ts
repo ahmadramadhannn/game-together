@@ -2529,6 +2529,14 @@ class ParkScene extends Phaser.Scene {
       if (zone !== this.lastZone) {
         this.lastZone = zone;
         this.hooks.onZone(zone);
+        // The music follows you around the park (feedback 11).
+        parkAudio.setZoneMood(
+          zone === 'pond' || zone === 'gardens' || zone === 'bandstand' || zone === 'south' || zone === 'deepsouth'
+            ? 'calm'
+            : zone === 'fareast'
+              ? 'lively'
+              : 'bright',
+        );
       }
     }
   }
