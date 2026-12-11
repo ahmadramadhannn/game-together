@@ -17,7 +17,7 @@ export interface NetEvents {
   onJoin: (person: Person) => void;
   onLeave: (id: string, name: string) => void;
   onMove: (id: string, x: number, y: number, dir: Dir, moving: boolean, mounted?: boolean, activity?: string, partnerId?: string) => void;
-  onChat: (id: string, name: string, text: string, at: number) => void;
+  onChat: (id: string, name: string, text: string, at: number, partner?: string) => void;
   onEmote: (id: string, emote: EmoteKind) => void;
   onCount: (people: number) => void;
   onAction: (id: string, action: ActionKind, target: string, item?: Item) => void;
@@ -120,7 +120,7 @@ export class ParkNet {
         this.events.onMove(msg.id, msg.x, msg.y, msg.dir, msg.moving, msg.mounted, msg.activity, msg.partnerId);
         break;
       case 'chat':
-        this.events.onChat(msg.id, msg.name, msg.text, msg.at);
+        this.events.onChat(msg.id, msg.name, msg.text, msg.at, msg.partner);
         break;
       case 'emote':
         this.events.onEmote(msg.id, msg.emote);

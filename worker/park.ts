@@ -271,7 +271,8 @@ export class Park extends DurableObject<ParkEnv> {
 
   private emitLifeFx(npc: LifeNpc, fx: LifeFx): void {
     const g = npc as Guest;
-    if (fx.t === 'chat') this.broadcast({ t: 'chat', id: g.id, name: g.name, text: fx.text, at: Date.now() });
+    if (fx.t === 'chat')
+      this.broadcast({ t: 'chat', id: g.id, name: g.name, text: fx.text, at: Date.now(), ...(fx.partner ? { partner: fx.partner } : {}) });
     else if (fx.t === 'emote') this.broadcast({ t: 'emote', id: g.id, emote: fx.emote });
     else this.broadcast({ t: 'action', id: g.id, action: fx.action, target: fx.target, item: fx.item });
   }

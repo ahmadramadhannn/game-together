@@ -133,7 +133,8 @@ function broadcastNpcMove(g: Guest): void {
 
 function emitLifeFx(npc: LifeNpc, fx: LifeFx): void {
   const g = npc as Guest;
-  if (fx.t === 'chat') broadcast({ t: 'chat', id: g.id, name: g.name, text: fx.text, at: Date.now() });
+  if (fx.t === 'chat')
+    broadcast({ t: 'chat', id: g.id, name: g.name, text: fx.text, at: Date.now(), ...(fx.partner ? { partner: fx.partner } : {}) });
   else if (fx.t === 'emote') broadcast({ t: 'emote', id: g.id, emote: fx.emote });
   else broadcast({ t: 'action', id: g.id, action: fx.action, target: fx.target, item: fx.item });
 }

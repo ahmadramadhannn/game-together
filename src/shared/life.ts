@@ -19,7 +19,10 @@ import { FOOD_TRUCKS, NPC_WAYPOINTS, PROPS, isWalkable, moveWithCollision } from
  */
 
 export type LifeFx =
-  | { t: 'chat'; text: string }
+  /** `text` keeps its `{name}` placeholder; `partner` is the name to fill it
+   *  with. Clients localize via the shared dictionary — the planner stays
+   *  language-agnostic and never bakes a translation (or a name) in. */
+  | { t: 'chat'; text: string; partner?: string }
   | { t: 'emote'; emote: EmoteKind }
   | { t: 'action'; action: ActionKind; target: string; item?: Item };
 
@@ -732,8 +735,13 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
         if (step.lines?.length && now >= (npc.nextChatAt ?? 0)) {
           const idx = npc.lineIdx ?? 0;
           const partner = partnerOf(env, npc);
-          const text = step.lines[idx % step.lines.length].replace('{name}', partner?.name ?? npc.name);
-          env.emit(npc, { t: 'chat', text });
+          const line = step.lines[idx % step.lines.length];
+          env.emit(
+            npc,
+            line.includes('{name}')
+              ? { t: 'chat', text: line, partner: partner?.name ?? npc.name }
+              : { t: 'chat', text: line },
+          );
           npc.lineIdx = idx + 1;
           npc.nextChatAt = now + (step.chatEveryMs ?? 5000) * (0.8 + Math.random() * 0.45);
         }

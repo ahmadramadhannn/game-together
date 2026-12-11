@@ -1139,16 +1139,20 @@ class ParkScene extends Phaser.Scene {
           if (mounted) this.removeRemoteParked(id);
         }
       },
-      onChat: (id, name, text) => {
+      onChat: (id, name, text, _at, partner) => {
         if (id === this.net?.selfId) return;
         const actor = this.actors.get(id);
+        // NPC planner lines arrive as English templates ({name} + partner);
+        // render them in this visitor's language. Player-typed chat has no
+        // dictionary entry and passes through unchanged.
+        const shown = partner ? t(text, { name: partner }) : t(text);
         // Bubbles are canvas textures: only paint them for neighbours you can
         // actually see (the chat log still records everything park-wide).
         if (actor && this.nearSelf(actor.x, actor.y)) {
-          actor.view.say(text);
+          actor.view.say(shown);
           parkAudio.sfx('chat');
         }
-        this.hooks.onChat(name, text, false);
+        this.hooks.onChat(name, shown, false);
       },
       onCount: () => this.reportPeople(),
       onState: (tally) => {
@@ -2416,8 +2420,9 @@ class ParkScene extends Phaser.Scene {
   private emitSoloFx(actor: Actor, fx: LifeFx): void {
     if (!this.actors.has(actor.id)) return;
     if (fx.t === 'chat') {
-      if (this.nearSelf(actor.x, actor.y)) actor.view.say(fx.text);
-      this.hooks.onChat(actor.name, fx.text, false);
+      const shown = fx.partner ? t(fx.text, { name: fx.partner }) : t(fx.text);
+      if (this.nearSelf(actor.x, actor.y)) actor.view.say(shown);
+      this.hooks.onChat(actor.name, shown, false);
     } else if (fx.t === 'emote') {
       if (this.nearSelf(actor.x, actor.y)) actor.view.emote(fx.emote);
     } else {

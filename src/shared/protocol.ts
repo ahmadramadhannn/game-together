@@ -161,7 +161,9 @@ export type ServerMessage =
   | { t: 'join'; person: Person }
   | { t: 'leave'; id: string; name: string }
   | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean; activity?: string; partnerId?: string }
-  | { t: 'chat'; id: string; name: string; text: string; at: number }
+  /** NPC planner lines keep `{name}` in `text` with the fill in `partner`,
+   *  so each client can render them in the visitor's own language. */
+  | { t: 'chat'; id: string; name: string; text: string; at: number; partner?: string }
   | { t: 'emote'; id: string; emote: EmoteKind }
   | { t: 'count'; people: number }
   | { t: 'action'; id: string; action: ActionKind; target: string; item?: Item }
