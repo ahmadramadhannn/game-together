@@ -775,4 +775,13 @@ export const ID: Record<string, string> = {
   '🎡 Carnival': '🎡 Karnaval',
   '⭐ Star': '⭐ Bintang',
   '📸 Photo saved — share the fun!': '📸 Foto tersimpan — bagikan keseruannya!',
+  'a cyclist': 'pesepeda',
+  'a fancy hat': 'topi fancy',
+  'a scarf': 'syal',
+  'a balloon': 'balon',
+  'a fellow sitter': 'teman sebangku',
+  'a swimmer': 'perenang',
+  '🪑 Bingo card': '🪑 Kartu bingo',
+  '🪑 Bingo: {what} — {n}/{total}!': '🪑 Bingo: {what} — {n}/{total}!',
+  '🪑 Bingo complete! People-watching champion 🪑 +40 ⭐': '🪑 Bingo lengkap! Juara nonton orang 🪑 +40 ⭐',
 };

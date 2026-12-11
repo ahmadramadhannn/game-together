@@ -297,6 +297,36 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('photo-mode')) setPhotoMode(false);
 });
 
+type BingoCardItem = { id: string; emoji: string; label: string; found: boolean };
+let bingoCardEl: HTMLDivElement | null = null;
+
+/** People-watching bingo card (feedback 6.4), shown while seated. */
+function renderBingoCard(card: BingoCardItem[] | null): void {
+  if (!card) {
+    bingoCardEl?.remove();
+    bingoCardEl = null;
+    return;
+  }
+  const hudEl = document.getElementById('hud');
+  if (!hudEl) return;
+  if (!bingoCardEl) {
+    bingoCardEl = document.createElement('div');
+    bingoCardEl.className = 'bingo-card';
+    hudEl.appendChild(bingoCardEl);
+  }
+  bingoCardEl.replaceChildren();
+  const title = document.createElement('div');
+  title.className = 'bingo-title';
+  title.textContent = t('🪑 Bingo card');
+  bingoCardEl.appendChild(title);
+  for (const item of card) {
+    const row = document.createElement('div');
+    row.className = 'bingo-item' + (item.found ? ' found' : '');
+    row.textContent = `${item.found ? '✅' : item.emoji} ${item.label}`;
+    bingoCardEl.appendChild(row);
+  }
+}
+
 let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
 let batterySaverNow = false;
@@ -524,6 +554,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onGame: (state) => hud?.setGame(state),
       onEventBadge: (text) => hud?.setEventBadge(text),
       onHudIdle: (idle) => hud?.setIdleDim(idle),
+      onBingo: (card) => renderBingoCard(card),
       onQuestGuide: (guide) => hud?.setGuide(guide),
       onVehicle: (state) => hud?.setVehicle(state),
     });
@@ -630,6 +661,7 @@ function askLeave(): void {
 
 function leavePark(): void {
   setPhotoMode(false);
+  renderBingoCard(null);
   parkAudio.stopMusic();
   hud?.destroy();
   hud = null;

@@ -120,6 +120,8 @@ export interface ParkHooks {
   onQuestGuide?: (guide: { x: number; y: number; name: string } | null) => void;
   /** Seated-and-still people-watching: fade the HUD back (feedback 6.4). */
   onHudIdle?: (idle: boolean) => void;
+  /** People-watching bingo card while seated (null hides it). */
+  onBingo?: (card: { id: string; emoji: string; label: string; found: boolean }[] | null) => void;
 }
 
 /** Live scoreboard the HUD shows while a park game is running. */
@@ -852,6 +854,11 @@ class ParkScene extends Phaser.Scene {
   private guide?: { view: CharacterView; actor: Actor; phase: 'approach' | 'talk' | 'lead' | 'bye' | 'leave'; timer: number; lineIdx: number; saidHalf: boolean };
   private guideWait = 0; // ms of park time before Pippa appears
   private guideDone = false;
+  /** People-watching bingo (feedback 6.4): today's spotted categories. */
+  private bingoFound = new Set<string>();
+  private bingoLoaded = false;
+  private bingoTimer = 0;
+  private bingoShown = false;
   private offlineToast = false;
   private booted = false;
   /** Post-ready build queue: ambience/game paintwork runs a slice per frame
@@ -1557,6 +1564,65 @@ class ParkScene extends Phaser.Scene {
       }
     }
     g.view.update(time, dt);
+  }
+
+  /**
+   * People-watching bingo (feedback 6.4): while you sit on a bench,
+   * spot passers-by in six gentle categories. Today's card persists;
+   * completing it pays 40⭐ once. All detection is local/ cosmetic.
+   */
+  private bingoCats(): { id: string; emoji: string; label: string; test: (a: Actor) => boolean }[] {
+    return [
+      { id: 'cyclist', emoji: '🚲', label: t('a cyclist'), test: (a) => Boolean(a.riding) && (a.look.vehicle === 'bicycle' || a.look.vehicle === 'longbike') },
+      { id: 'fancyhat', emoji: '🎩', label: t('a fancy hat'), test: (a) => ['tophat', 'crown', 'sunhat', 'cowboy', 'party'].includes(a.look.hat) },
+      { id: 'scarf', emoji: '🧣', label: t('a scarf'), test: (a) => a.look.accessory === 'scarf' },
+      { id: 'balloon', emoji: '🎈', label: t('a balloon'), test: (a) => a.look.accessory === 'balloon' || a.look.accessory === 'balloonBlue' },
+      { id: 'sitter', emoji: '🪑', label: t('a fellow sitter'), test: (a) => Boolean(a.seated) },
+      { id: 'swimmer', emoji: '🏊', label: t('a swimmer'), test: (a) => Boolean(a.swimming) },
+    ];
+  }
+
+  private updateBingo(dt: number): void {
+    if (!this.bingoLoaded) {
+      this.bingoLoaded = true;
+      try {
+        const raw = localStorage.getItem('togetherland-bingo-v1');
+        if (raw) {
+          const saved = JSON.parse(raw) as { date: string; found: string[] };
+          if (saved.date === new Date().toDateString()) this.bingoFound = new Set(saved.found);
+        }
+      } catch { /* fresh card */ }
+    }
+    if (!this.self?.seated) {
+      if (this.bingoShown) {
+        this.bingoShown = false;
+        this.hooks.onBingo?.(null);
+      }
+      return;
+    }
+    this.bingoTimer += dt;
+    if (this.bingoTimer < 1.1) return;
+    this.bingoTimer = 0;
+    const cats = this.bingoCats();
+    for (const a of this.actors.values()) {
+      if (a.self || Math.hypot(a.x - this.self.x, a.y - this.self.y) > 340) continue;
+      for (const c of cats) {
+        if (!this.bingoFound.has(c.id) && c.test(a)) {
+          this.bingoFound.add(c.id);
+          localStorage.setItem('togetherland-bingo-v1', JSON.stringify({ date: new Date().toDateString(), found: [...this.bingoFound] }));
+          if (this.bingoFound.size >= cats.length) {
+            this.setWallet(addCoins(this.wallet, 40));
+            this.self.view.hop();
+            parkAudio.blip(1.5);
+            this.hooks.onToast(t('🪑 Bingo complete! People-watching champion 🪑 +40 ⭐'));
+          } else {
+            this.hooks.onToast(t('🪑 Bingo: {what} — {n}/{total}!', { what: c.label, n: this.bingoFound.size, total: cats.length }));
+          }
+        }
+      }
+    }
+    this.bingoShown = true;
+    this.hooks.onBingo?.(cats.map((c) => ({ id: c.id, emoji: c.emoji, label: c.label, found: this.bingoFound.has(c.id) })));
   }
 
   private updateBubbles(dt: number): void {
@@ -2554,6 +2620,7 @@ class ParkScene extends Phaser.Scene {
     this.updateWeather(dt, time);
     this.updateBubbles(dt);
     this.updateGuide(time, dt * 1000); // guide logic works in milliseconds
+    this.updateBingo(dt);
     this.updateGuideBeacon(time);
     // Sitting together suggests a chat (feedback 8): a bobbing 💬 over
     // the visitor whenever a neighbour shares the bench.
