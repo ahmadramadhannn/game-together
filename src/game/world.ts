@@ -457,7 +457,7 @@ const extras: PropDef[] = [
   // shared/life.ts; keep the court centres in step.)
   { kind: 'badmintoncourt', x: 1810, y: 1840 },
   { kind: 'badmintoncourt', x: 3750, y: 1890 },
-  { kind: 'badmintoncourt', x: 1380, y: 2290 },
+  { kind: 'badmintoncourt', x: 1750, y: 2190 },
   { kind: 'badmintoncourt', x: 6650, y: 2790 },
   { kind: 'badmintoncourt', x: 1850, y: 4490 },
   // Deep South Gardens: signposts at the lane crossings, bins and lawns.
@@ -522,6 +522,7 @@ function inLake(x: number, y: number, padX: number, padY: number): boolean {
 const BLOCKED_RECTS: [number, number, number, number][] = [
   // Lawn-activity clearings in the planted ground: badminton courts,
   // frisbee/kite lawns (see shared/life.ts).
+  [1520, 2060, 1980, 2240],
   [6430, 2660, 6870, 2860],
   [1620, 4360, 2080, 4560],
   [2420, 5040, 2880, 5260],

@@ -74,6 +74,12 @@ export interface LifeNpc {
   freeAt?: number;
   greetAt?: number;
   syncReady?: boolean;
+  syncExtends?: number;
+  sideParity?: number;
+  detourX?: number;
+  detourY?: number;
+  goBest?: number;
+  goCheckAt?: number;
   stuckTicks?: number;
 }
 
@@ -159,12 +165,13 @@ function buildScenes(): SceneDef[] {
   const add = (s: SceneDef) => scenes.push(s);
 
   // Badminton courts (the net props stand in world.ts `extras`).
-  const courts: Pt[] = [[1810, 1800], [3750, 1850], [1380, 2250], [6650, 2750], [1850, 4450]];
+  // Court 2 moved east: its old west spot sat 70px inside the promenade path.
+  const courts: Pt[] = [[1810, 1800], [3750, 1850], [1750, 2150], [6650, 2750], [1850, 4450]];
   courts.forEach(([cx, cy], i) => {
     add({ id: 'badminton-' + i, kind: 'badminton', x: cx, y: cy, need: 2, spots: [[cx - 125, cy], [cx + 125, cy]] });
   });
   // Frisbee lawns.
-  const frisbees: Pt[] = [[900, 2300], [4130, 880], [7600, 1950], [2650, 5150]];
+  const frisbees: Pt[] = [[980, 2240], [4130, 880], [7600, 1950], [2650, 5150]];
   frisbees.forEach(([cx, cy], i) => {
     add({ id: 'frisbee-' + i, kind: 'frisbee', x: cx, y: cy, need: 2, spots: [[cx - 150, cy], [cx + 150, cy]] });
   });
@@ -374,7 +381,7 @@ function buildScene(scene: SceneDef, parts: LifeNpc[]): LifeStep[][] {
   switch (scene.kind) {
     case 'badminton':
     case 'frisbee': {
-      const dur = scene.kind === 'badminton' ? 30000 + Math.random() * 14000 : 24000 + Math.random() * 10000;
+      const dur = scene.kind === 'badminton' ? 42000 + Math.random() * 16000 : 24000 + Math.random() * 10000;
       return parts.map((_, role) => [
         go(scene.spots[role][0], scene.spots[role][1]),
         facePartner(),
@@ -595,9 +602,17 @@ function stepAlong(env: LifeEnv, npc: LifeNpc, tx: number, ty: number, dt: numbe
   if (gained < 0.15) {
     npc.stuckTicks = (npc.stuckTicks ?? 0) + 1;
     if (npc.stuckTicks > 5) {
+      // Wedged against an obstacle: sidestep sideways (alternating) and keep
+      // walking. Giving up here made scene pairs start their activity
+      // wherever they got stuck — often on a path, nowhere near the court.
       npc.stuckTicks = 0;
-      npc.moving = false;
-      return true;
+      npc.sideParity = ((npc.sideParity ?? 0) + 1) % 2;
+      const s = npc.sideParity ? 1 : -1;
+      const m = moveWithCollision(npc.x, npc.y, -vy * s * 46, vx * s * 46, 13);
+      npc.x = m.x;
+      npc.y = m.y;
+      npc.moving = true;
+      return false;
     }
   } else {
     npc.stuckTicks = 0;
@@ -631,6 +646,10 @@ function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void
       const bySpeed = (dist / Math.max(30, npc.speed)) * 1000 + 7000;
       npc.stepUntil = now + (step.timeoutMs ?? Math.min(75000, Math.max(8000, bySpeed)));
       npc.stuckTicks = 0;
+      npc.detourX = undefined;
+      npc.detourY = undefined;
+      npc.goBest = Infinity;
+      npc.goCheckAt = now + 5000;
       break;
     }
     case 'wait':
@@ -642,6 +661,7 @@ function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void
       break;
     case 'sync':
       npc.syncReady = true;
+      npc.syncExtends = 0;
       npc.stepUntil = now + 45000;
       break;
     default:
@@ -674,9 +694,41 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
           advance();
           continue;
         }
-        if (stepAlong(env, npc, step.x, step.y, dt)) advance();
-        else return;
-        break;
+        const detouring = npc.detourX !== undefined;
+        const tx = detouring ? (npc.detourX as number) : step.x;
+        const ty = detouring ? (npc.detourY as number) : step.y;
+        if (stepAlong(env, npc, tx, ty, dt)) {
+          if (!detouring) {
+            advance();
+            continue;
+          }
+          npc.detourX = undefined;
+          npc.detourY = undefined;
+          npc.goBest = Infinity;
+          npc.goCheckAt = now + 5000;
+          return;
+        }
+        if (!detouring) {
+          // Progress watchdog: sliding along an obstacle can keep an NPC
+          // "moving" forever without getting closer. If the distance to the
+          // target stops improving, detour around the obstacle's side.
+          const d = Math.hypot(step.x - npc.x, step.y - npc.y);
+          if (d < (npc.goBest ?? Infinity) - 30) {
+            npc.goBest = d;
+            npc.goCheckAt = now + 5000;
+          } else if (now >= (npc.goCheckAt ?? 0)) {
+            npc.sideParity = ((npc.sideParity ?? 0) + 1) % 2;
+            const s = npc.sideParity ? 1 : -1;
+            const dx = step.x - npc.x;
+            const dy = step.y - npc.y;
+            const len = Math.hypot(dx, dy) || 1;
+            npc.detourX = npc.x + (-dy / len) * s * 230 + (dx / len) * 90;
+            npc.detourY = npc.y + (dx / len) * s * 230 + (dy / len) * 90;
+            npc.goBest = Infinity;
+            npc.goCheckAt = now + 8000;
+          }
+        }
+        return;
       }
       case 'face': {
         const p = partnerOf(env, npc);
@@ -691,8 +743,26 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
         const p = partnerOf(env, npc);
         if (p) npc.dir = dirTo(npc.x, npc.y, p.x, p.y);
         npc.moving = false;
-        if (p?.syncReady || now >= (npc.stepUntil ?? 0) || !p) advance();
-        else return;
+        if (p?.syncReady || !p) advance();
+        else if (now >= (npc.stepUntil ?? 0)) {
+          // Partner still travelling (slow feet, long walk): wait a little
+          // longer instead of starting the scene wherever we happen to be
+          // standing — roadside badminton helps nobody.
+          const far = Math.hypot(p.x - npc.x, p.y - npc.y) > 300;
+          if (far && (npc.syncExtends ?? 0) < 2) {
+            npc.syncExtends = (npc.syncExtends ?? 0) + 1;
+            npc.stepUntil = now + 20000;
+            return;
+          }
+          if (far) {
+            // Partner never made it: dissolve the scene instead of playing
+            // wherever we are standing. Both wander off and re-pick later.
+            endPlan(npc, now);
+            if (p.plan) endPlan(p, now);
+            return;
+          }
+          advance();
+        } else return;
         break;
       }
       case 'sit': {
@@ -865,7 +935,7 @@ function tryStartActivity(env: LifeEnv, now: number): void {
     // Paired lawn games (badminton/frisbee/dance) should feel like fixtures of
     // the park, not rare sightings — give them a strong home advantage when a
     // partner is available, or the courts sit empty most of the time.
-    const lawnBonus = partner && physical ? 650 : 0;
+    const lawnBonus = partner && physical ? 800 : 0;
     const score = dLeader + (partner ? Math.hypot(partner.x - scene.x, partner.y - scene.y) : 0) + Math.random() * 700 - lawnBonus;
     if (!best || score < best.score) best = { scene, partner, score };
   }
