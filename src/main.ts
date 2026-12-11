@@ -13,6 +13,11 @@ import { currentLang, pick, setLang, t, translateDom } from './i18n';
 document.documentElement.classList.add('js-ready');
 translateDom();
 wireModal();
+// A soft pop on UI buttons (the sound toggle's own mute wins: it runs first).
+document.addEventListener('click', (e) => {
+  const el = e.target as HTMLElement;
+  if (el.closest('.hud-btn, .icon-btn, .menu-action, #modal-actions button, .primary-btn')) parkAudio.sfx('pop');
+});
 
 /* ---------------------------------------------------------- */
 /* Landscape gate: phones play sideways (joystick + action). */
@@ -431,10 +436,10 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onStick: (x, y) => active.setStick(x, y),
       onLeave: () => askLeave(),
       onSound: () => toggleSound(),
-      onHelp: () =>
+      onHelp: () => {
         openModal({
           title: t('How to play'),
-          body: helpBody(),
+          body: helpBody() + `<div class="vol-row"><label>🎵 ${t('Music')} <input id="vol-music" type="range" min="0" max="100" value="${Math.round(parkAudio.musicVolume * 100)}"></label><label>🔊 ${t('Sound effects')} <input id="vol-sfx" type="range" min="0" max="100" value="${Math.round(parkAudio.sfxVolume * 100)}"></label></div>`,
           actions: [
             {
               label: `${t('Battery saver')}: ${batterySaverNow ? t('On') : t('Off')}`,
@@ -446,7 +451,14 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
             },
             { label: t('Back to the park'), primary: true },
           ],
-        }),
+        });
+        requestAnimationFrame(() => {
+          const m = document.getElementById('vol-music') as HTMLInputElement | null;
+          const s = document.getElementById('vol-sfx') as HTMLInputElement | null;
+          m?.addEventListener('input', () => parkAudio.setMusicVolume(Number(m.value) / 100));
+          s?.addEventListener('input', () => { parkAudio.setSfxVolume(Number(s.value) / 100); if (Number(s.value) > 0) parkAudio.sfx('pop'); });
+        });
+      },
       snapshot: () => active.snapshot(),
       onGuide: (x, y, name) => active.setGuide({ x, y, name }),
       onGuideClear: () => active.setGuide(null),

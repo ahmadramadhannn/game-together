@@ -31,6 +31,9 @@ class ParkAudio {
   private ctx?: AudioContext;
   private master?: GainNode;
   private musicGain?: GainNode;
+  private sfxGain?: GainNode;
+  private musicVol = ((): number => { const v = localStorage.getItem('togetherland-vol-music'); return v === null ? 0.5 : Math.min(1, Math.max(0, Number.parseFloat(v) || 0)); })();
+  private sfxVol = ((): number => { const v = localStorage.getItem('togetherland-vol-sfx'); return v === null ? 1 : Math.min(1, Math.max(0, Number.parseFloat(v) || 0)); })();
   private enabled = true;
   private playing = false;
   private timer?: number;
@@ -46,8 +49,11 @@ class ParkAudio {
       this.master.gain.value = this.enabled ? 0.9 : 0;
       this.master.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.5;
+      this.musicGain.gain.value = this.musicVol;
       this.musicGain.connect(this.master);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVol;
+      this.sfxGain.connect(this.master);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -137,10 +143,40 @@ class ParkAudio {
     }
   }
 
+  get musicVolume(): number { return this.musicVol; }
+  get sfxVolume(): number { return this.sfxVol; }
+
+  setMusicVolume(v: number): void {
+    this.musicVol = Math.min(1, Math.max(0, v));
+    localStorage.setItem('togetherland-vol-music', String(this.musicVol));
+    if (this.musicGain && this.ctx) this.musicGain.gain.setTargetAtTime(this.musicVol, this.ctx.currentTime, 0.05);
+  }
+
+  setSfxVolume(v: number): void {
+    this.sfxVol = Math.min(1, Math.max(0, v));
+    localStorage.setItem('togetherland-vol-sfx', String(this.sfxVol));
+    if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.05);
+  }
+
+  /** A tiny gibberish voice — a few quick notes around a pitch, like an
+   *  Animal-Crossing murmur when a resident speaks nearby. */
+  blip(pitch = 1): void {
+    if (!this.enabled || !this.ctx || !this.sfxGain) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    const now = this.ctx.currentTime + 0.005;
+    const dest = this.sfxGain;
+    const n = 2 + Math.floor(Math.random() * 3);
+    let f = 340 * pitch * (0.9 + Math.random() * 0.25);
+    for (let i = 0; i < n; i += 1) {
+      this.note(f, now + i * 0.065, 0.07, 'sine', 0.03, dest);
+      f *= 0.8 + Math.random() * 0.45;
+    }
+  }
+
   sfx(kind: Sfx): void {
     if (!this.enabled || !this.ctx || !this.master) return;
     const now = this.ctx.currentTime + 0.005;
-    const master = this.master;
+    const master = this.sfxGain ?? this.master;
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     if (kind === 'chat') {
       this.note(659.25, now, 0.12, 'sine', 0.05, master);

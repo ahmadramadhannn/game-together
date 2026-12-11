@@ -718,4 +718,6 @@ export const ID: Record<string, string> = {
   'the far lake': 'danau jauh',
   'Helping hand': 'Tangan penolong',
   'Help a friend': 'Bantu teman',
+  'Music': 'Musik',
+  'Sound effects': 'Efek suara',
 };

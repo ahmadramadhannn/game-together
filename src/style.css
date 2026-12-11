@@ -3252,3 +3252,8 @@ kbd {
   78% { opacity: 1; }
   100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
 }
+
+/* Help-modal volume sliders (feedback 11.1). */
+.vol-row { display: flex; gap: 18px; margin-top: 14px; flex-wrap: wrap; }
+.vol-row label { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; font-size: 14px; font-weight: 600; }
+.vol-row input[type='range'] { flex: 1; accent-color: #ff8a5c; }

@@ -1482,6 +1482,7 @@ class ParkScene extends Phaser.Scene {
       else if (level === 1) line = t("You're back! Good to see you, {name}.", { name: this.visitor.name });
       if (line) {
         actor.view.say(line);
+        this.blipFor(actor.id);
         markGreeted(actor.id, now);
       }
     }
@@ -2042,7 +2043,7 @@ class ParkScene extends Phaser.Scene {
         // actually see (the chat log still records everything park-wide).
         if (actor && this.nearSelf(actor.x, actor.y)) {
           actor.view.say(shown);
-          parkAudio.sfx('chat');
+          this.blipFor(actor.id);
         }
         this.hooks.onChat(name, shown, false);
       },
@@ -3567,11 +3568,18 @@ class ParkScene extends Phaser.Scene {
     return { x: pushX, y: pushY };
   }
 
+  /** Gibberish murmur pitched per resident, so each voice sounds distinct. */
+  private blipFor(id: string): void {
+    let h = 0;
+    for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    parkAudio.blip(0.75 + (h % 50) / 55);
+  }
+
   private emitSoloFx(actor: Actor, fx: LifeFx): void {
     if (!this.actors.has(actor.id)) return;
     if (fx.t === 'chat') {
       const shown = fx.partner ? t(fx.text, { name: fx.partner }) : t(fx.text);
-      if (this.nearSelf(actor.x, actor.y)) actor.view.say(shown);
+      if (this.nearSelf(actor.x, actor.y)) { actor.view.say(shown); this.blipFor(actor.id); }
       this.hooks.onChat(actor.name, shown, false);
     } else if (fx.t === 'emote') {
       if (this.nearSelf(actor.x, actor.y)) actor.view.emote(fx.emote);
