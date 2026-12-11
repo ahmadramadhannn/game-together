@@ -130,9 +130,10 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
 
 function makeBubble(text: string): HTMLCanvasElement {
   const dpr = 2;
-  const font = '600 28px "Nunito", system-ui, sans-serif';
-  const pad = 20;
-  const maxW = 320;
+  const font = '600 21px "Nunito", system-ui, sans-serif';
+  const pad = 12;
+  const maxW = 185;
+  const maxLines = 4;
   const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = font;
   const words = text.split(/\s+/).filter(Boolean);
@@ -149,36 +150,42 @@ function makeBubble(text: string): HTMLCanvasElement {
   }
   if (line) lines.push(line);
   if (!lines.length) lines.push('');
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && measure.measureText(last + '…').width > maxW) last = last.slice(0, -1).trimEnd();
+    lines[maxLines - 1] = last + '…';
+  }
   const textW = Math.max(...lines.map((l) => measure.measureText(l).width));
   const w = Math.ceil(textW + pad * 2);
-  const lh = 35;
-  const h = lines.length * lh + pad * 2 + 12;
+  const lh = 26;
+  const h = lines.length * lh + pad * 2 + 10;
   const canvas = document.createElement('canvas');
   canvas.width = (w + 16) * dpr;
   canvas.height = (h + 16) * dpr;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(dpr, dpr);
   ctx.fillStyle = 'rgba(52, 38, 63, 0.14)';
-  roundRect(ctx, 10, 10, w, h, 26);
+  roundRect(ctx, 9, 9, w, h, 18);
   ctx.fill();
   ctx.fillStyle = '#fffaf0';
-  roundRect(ctx, 8, 6, w, h, 26);
+  roundRect(ctx, 7, 5, w, h, 18);
   ctx.fill();
   ctx.strokeStyle = 'rgba(52, 38, 63, 0.18)';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = '#fffaf0';
   ctx.beginPath();
-  ctx.moveTo(w / 2 - 10, h + 5);
-  ctx.lineTo(w / 2 + 10, h + 5);
-  ctx.lineTo(w / 2, h + 20);
+  ctx.moveTo(w / 2 - 8, h + 4);
+  ctx.lineTo(w / 2 + 8, h + 4);
+  ctx.lineTo(w / 2, h + 16);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#34263f';
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  lines.forEach((l, i) => ctx.fillText(l, w / 2, pad + 8 + lh * (i + 0.5)));
+  lines.forEach((l, i) => ctx.fillText(l, w / 2, pad + 5 + lh * (i + 0.5)));
   return canvas;
 }
 
@@ -191,6 +198,9 @@ export class CharacterView {
   private bubble?: Phaser.GameObjects.Image;
   private bubbleUntil = 0;
   private bubbleKey?: string;
+  /** Resting height of this actor's bubble above their feet. Staggered by id
+   *  so partners chatting side by side don't plaster over each other. */
+  private bubbleLift = 132;
   private tagKey: string;
   private emoteIcon?: Phaser.GameObjects.Text;
   private readonly hash: string;
@@ -337,20 +347,25 @@ export class CharacterView {
     this.hopUntil = now + 650;
   }
 
-  say(text: string, ms = 7000): void {
+  say(text: string, ms?: number): void {
     const canvas = makeBubble(text);
     if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
     this.bubbleKey = 'bubble-' + this.hash + '-' + tagSeed++;
     this.scene.textures.addCanvas(this.bubbleKey, canvas);
     this.bubble?.destroy();
+    const idStagger = [...this.actor.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 2;
+    this.bubbleLift = 132 + idStagger * 26;
     this.bubble = this.scene.add
-      .image(this.actor.x, this.actor.y - 172, this.bubbleKey)
+      .image(this.actor.x, this.actor.y - this.bubbleLift + 8, this.bubbleKey)
       .setOrigin(0.5, 1)
       .setDisplaySize(canvas.width / 2, canvas.height / 2)
       .setDepth(90001)
       .setAlpha(0);
-    this.scene.tweens.add({ targets: this.bubble, alpha: 1, y: this.actor.y - 180, duration: 180, ease: 'Back.out' });
-    this.bubbleUntil = this.scene.time.now + ms;
+    this.scene.tweens.add({ targets: this.bubble, alpha: 1, y: this.actor.y - this.bubbleLift, duration: 180, ease: 'Back.out' });
+    // Short lines linger briefly; long ones get reading time. The chat log
+    // keeps the full text either way.
+    const dur = ms ?? Math.min(6500, Math.max(3200, 2400 + text.length * 60));
+    this.bubbleUntil = this.scene.time.now + dur;
   }
 
   emote(kind: EmoteKind): void {
@@ -458,7 +473,15 @@ export class CharacterView {
           onComplete: () => b.destroy(),
         });
       } else {
-        this.bubble.setPosition(a.x, a.y - 180 + hopY);
+        // Follow the speaker, but keep the bubble inside the camera view so
+        // edge-of-screen speakers don't wear half-clipped bubbles.
+        const view = this.scene.cameras.main.worldView;
+        const halfW = this.bubble.displayWidth / 2;
+        const left = view.x + halfW + 12;
+        const right = view.right - halfW - 12;
+        const x = left <= right ? Math.min(right, Math.max(left, a.x)) : a.x;
+        const y = Math.max(a.y - this.bubbleLift + hopY, view.y + this.bubble.displayHeight + 12);
+        this.bubble.setPosition(x, y);
       }
     }
     if (this.emoteIcon) this.emoteIcon.setX(a.x);
