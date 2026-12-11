@@ -166,7 +166,7 @@ const HELP_BODY_EN = `
   <div class="help-panel" data-panel="chat" hidden>
     <ul>
       <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
-      <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
+      <li><kbd>1</kbd>–<kbd>7</kbd> to wave, send love, dance, laugh, twinkle-hop, high-five or hug — the last three are two-person moves: stand close and someone joins in</li>
       <li><kbd>Space</kbd> for a little hop</li>
       <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon, buy a snack or board a ride</li>
     </ul>
@@ -203,7 +203,7 @@ const HELP_BODY_ID = `
   <div class="help-panel" data-panel="chat" hidden>
     <ul>
       <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
-      <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
+      <li><kbd>1</kbd>–<kbd>7</kbd> buat dadah-dadah, kirim love, joget, ketawa, lompat-lompat, tos, atau peluk — tiga terakhir buat berdua: berdiri dekat dan temanmu ikut</li>
       <li><kbd>Spasi</kbd> buat lompat dikit</li>
       <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, beli jajan, atau naik wahana</li>
     </ul>

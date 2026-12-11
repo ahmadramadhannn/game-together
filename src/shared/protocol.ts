@@ -1,8 +1,8 @@
 /** Messages exchanged between the browser and the park server. */
 
-export type EmoteKind = 'wave' | 'heart' | 'dance' | 'laugh' | 'jump';
+export type EmoteKind = 'wave' | 'heart' | 'dance' | 'laugh' | 'jump' | 'highfive' | 'hug';
 
-export const EMOTES: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump'];
+export const EMOTES: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump', 'highfive', 'hug'];
 
 export const EMOTE_ICONS: Record<EmoteKind, string> = {
   wave: '👋',
@@ -10,6 +10,8 @@ export const EMOTE_ICONS: Record<EmoteKind, string> = {
   dance: '🕺',
   laugh: '😄',
   jump: '✨',
+  highfive: '🙌',
+  hug: '🤗',
 };
 
 export interface Look {

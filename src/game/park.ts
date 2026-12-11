@@ -2530,6 +2530,13 @@ class ParkScene extends Phaser.Scene {
         if (actor && this.nearSelf(actor.x, actor.y)) {
           actor.view.emote(emote);
           parkAudio.sfx('emote');
+          // Two-person moves mirror to the companion beside the sender on
+          // every screen, so a high-five or shared dance lands together.
+          if (emote === 'highfive' || emote === 'hug' || emote === 'dance') {
+            const range = emote === 'hug' ? 105 : emote === 'dance' ? 170 : 140;
+            const partner = this.nearestActorTo(actor.x, actor.y, actor.id, range);
+            if (partner) partner.view.emote(emote);
+          }
         }
       },
     });
@@ -4921,6 +4928,21 @@ class ParkScene extends Phaser.Scene {
     if (near && chatExchange(near.id, Date.now()).leveledUp) this.friendLevelToast(near);
   }
 
+  /** Nearest other actor (resident or visitor) to a point, for two-person emotes. */
+  private nearestActorTo(x: number, y: number, excludeId: string, maxDist: number): Actor | null {
+    let best: Actor | null = null;
+    let bestD = maxDist;
+    for (const actor of this.actors.values()) {
+      if (actor.id === excludeId) continue;
+      const d = Math.hypot(actor.x - x, actor.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = actor;
+      }
+    }
+    return best;
+  }
+
   private nearestNpc(maxDist: number): Actor | null {
     if (!this.self) return null;
     let best: Actor | null = null;
@@ -4950,15 +4972,30 @@ class ParkScene extends Phaser.Scene {
     // Dance invites the whole nearby group to join in.
     const now = Date.now();
     if (kind === 'dance') {
+      // Shared dance (feedback 8): nearby companions — residents and
+      // fellow visitors alike — start dancing on the same beat.
       let joined = 0;
       for (const actor of this.actors.values()) {
-        if (joined >= 4 || !actor.npc || actor.self) continue;
+        if (joined >= 4 || actor.self) continue;
         if (Math.hypot(actor.x - this.self.x, actor.y - this.self.y) > 170) continue;
-        const r = emoteExchange(actor.id, now);
-        if (!r.ok) continue;
+        if (actor.npc) {
+          const r = emoteExchange(actor.id, now);
+          if (!r.ok) continue;
+          if (r.leveledUp) this.friendLevelToast(actor);
+        }
         actor.view.emote('dance');
-        if (r.leveledUp) this.friendLevelToast(actor);
         joined += 1;
+      }
+    } else if (kind === 'highfive' || kind === 'hug') {
+      // Two-person emotes (feedback 5): your nearest companion within arm's
+      // reach joins in — on every screen, via the remote mirror below.
+      const partner = this.nearestActorTo(this.self.x, this.self.y, this.self.id, kind === 'hug' ? 105 : 140);
+      if (partner) {
+        partner.view.emote(kind);
+        if (partner.npc) {
+          const r = emoteExchange(partner.id, now);
+          if (r.ok && r.leveledUp) this.friendLevelToast(partner);
+        }
       }
     } else {
       const near = this.nearestNpc(120);

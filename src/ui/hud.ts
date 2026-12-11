@@ -337,6 +337,20 @@ export class ParkHud {
       }
     });
 
+    // Two-person emotes (feedback 5/8): injected beside the static row so
+    // the markup file stays untouched.
+    const emoteRow = el('emotes');
+    for (const [kind, icon, title] of [
+      ['highfive', '🙌', 'High-five (6)'],
+      ['hug', '🤗', 'Hug (7)'],
+    ] as const) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.emote = kind;
+      btn.title = title;
+      btn.textContent = icon;
+      emoteRow.appendChild(btn);
+    }
     document.querySelectorAll<HTMLButtonElement>('#emotes [data-emote]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const kind = btn.dataset.emote as EmoteKind | undefined;
@@ -505,8 +519,8 @@ export class ParkHud {
       this.opts.onVehicleToggle?.();
       return;
     }
-    if (!this.open && /^[1-5]$/.test(e.key)) {
-      const kinds: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump'];
+    if (!this.open && /^[1-7]$/.test(e.key)) {
+      const kinds: EmoteKind[] = ['wave', 'heart', 'dance', 'laugh', 'jump', 'highfive', 'hug'];
       const kind = kinds[Number(e.key) - 1];
       if (kind) this.opts.onEmote(kind);
     }

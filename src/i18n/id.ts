@@ -396,7 +396,7 @@ export const ID: Record<string, string> = {
   'Just you and the park': 'Cuma kamu sama taman',
   'PARK MAP': 'PETA TAMAN',
   'Game': 'Game',
-  'WASD move · Enter chat · 1–5 emote': 'WASD buat jalan · Enter buat ngobrol · 1–5 buat emote',
+  'WASD move · Enter chat · 1–5 emote': 'WASD buat jalan · Enter buat ngobrol · 1–7 buat emote',
   'Today\'s haul': 'Hasil hari ini',
   'Send': 'Kirim',
   '💬 Press Enter to chat': '💬 Pencet Enter buat ngobrol',
