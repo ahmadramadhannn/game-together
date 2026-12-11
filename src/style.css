@@ -1663,6 +1663,23 @@ h1 {
   font-weight: 700;
 }
 
+/* Shown only if the park takes far too long (or errors) while booting:
+   an honest way out beats an eternal spinner. */
+.loading-reload {
+  margin-top: 12px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--coral-deep);
+  background: var(--coral);
+  color: #fffaf4;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--coral-deep);
+}
+
+.loading-reload:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--coral-deep); }
+
 /* Phone-portrait gate: the park needs a landscape phone (joystick left,
    action right). Shown only on coarse-pointer devices in portrait with a
    phone-width short side — desktop windows and tablets are never gated.

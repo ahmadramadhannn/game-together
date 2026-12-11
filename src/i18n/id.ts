@@ -600,4 +600,6 @@ export const ID: Record<string, string> = {
   'Togetherland is made for landscape — rotate your device and the gates will open.': 'Togetherland paling enak dimainkan menyamping — putar HP kamu, gerbangnya langsung buka.',
   'Turn & play full screen': 'Putar & main layar penuh',
   'Tip: lock the rotation on your phone, then turn it.': 'Tips: kunci rotasi layar di HP kamu, lalu putar HP-nya.',
+  'Still opening… tap to reload': 'Masih membuka… ketuk untuk muat ulang',
+  'This is taking longer than usual — tap reload if the gates stay shut.': 'Ini lebih lama dari biasanya — ketuk muat ulang kalau gerbangnya nggak buka-buka.',
 };

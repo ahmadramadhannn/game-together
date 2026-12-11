@@ -313,9 +313,54 @@ function waitForFonts(): Promise<void> {
 }
 
 function finishBoot(): void {
+  clearBootWatchdog();
   const loading = document.getElementById('loading-screen');
   if (loading) loading.hidden = true;
   document.body.classList.add('game-ready');
+}
+
+/* ---------------------------------------------------------- */
+/* Boot watchdog: never leave a visitor staring at a spinner  */
+/* ---------------------------------------------------------- */
+
+let bootWatchdog = 0;
+
+/** Reveal the reload affordance when the park is taking far too long. */
+function revealStuckBoot(): void {
+  const loading = document.getElementById('loading-screen');
+  if (!loading || loading.hidden || document.body.classList.contains('game-ready')) return;
+  const sub = document.getElementById('loading-sub');
+  if (sub && !sub.dataset.stuck) {
+    sub.dataset.stuck = '1';
+    sub.textContent = t('This is taking longer than usual — tap reload if the gates stay shut.');
+  }
+  const btn = document.getElementById('loading-reload');
+  if (btn) btn.hidden = false;
+}
+
+function armBootWatchdog(): void {
+  clearBootWatchdog();
+  // Slow phones legitimately take a while (chunk fetch + first paint);
+  // 12s is past every healthy boot we measured, short enough to rescue
+  // a genuinely stuck one.
+  bootWatchdog = window.setTimeout(revealStuckBoot, 12000);
+}
+
+function clearBootWatchdog(): void {
+  if (bootWatchdog) {
+    window.clearTimeout(bootWatchdog);
+    bootWatchdog = 0;
+  }
+}
+
+function wireBootWatchdog(): void {
+  document.getElementById('loading-reload')?.addEventListener('click', () => {
+    window.location.reload();
+  });
+  // Errors thrown inside Phaser's async boot never reach enterPark's
+  // try/catch — surface the same way out instead of freezing silently.
+  window.addEventListener('error', revealStuckBoot);
+  window.addEventListener('unhandledrejection', revealStuckBoot);
 }
 
 async function enterPark(payload: { name: string; pass?: string; look: Parameters<typeof createPark>[0]['look']; mode: 'online' | 'solo' }): Promise<void> {
@@ -329,7 +374,13 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
   closeModal();
   showGameScreen();
   const sub = document.getElementById('loading-sub');
-  if (sub) sub.textContent = payload.mode === 'online' ? t('Opening the gates and finding friends…') : t('Opening the gates…');
+  if (sub) {
+    delete sub.dataset.stuck;
+    sub.textContent = payload.mode === 'online' ? t('Opening the gates and finding friends…') : t('Opening the gates…');
+  }
+  const reloadBtn = document.getElementById('loading-reload');
+  if (reloadBtn) reloadBtn.hidden = true;
+  armBootWatchdog();
 
   await waitForFonts();
 
@@ -379,10 +430,9 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
     hud.setSound(soundOn);
     hud.setNet(payload.mode === 'online' ? 'connecting' : 'solo');
 
-    // A safety net in case the first frame never reports back.
-    window.setTimeout(() => {
-      if (handle && !document.body.classList.contains('game-ready')) finishBoot();
-    }, 8000);
+    // No fake-ready fallback: if the first frame never reports back, the
+    // boot watchdog offers a reload instead of hiding the loading screen
+    // over a black canvas.
   } catch (error) {
     showLobby();
     booting = false;
@@ -428,6 +478,7 @@ function leavePark(): void {
 
 creator.mount();
 wireRotateGate();
+wireBootWatchdog();
 wireLang();
 wireSound();
 wireHelp();
