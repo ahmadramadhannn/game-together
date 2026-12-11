@@ -751,4 +751,5 @@ export const ID: Record<string, string> = {
   'Medals': 'Medali',
   '📍 You are here': '📍 Kamu di sini',
   'Follow the wooden signs': 'Ikuti papan kayunya',
+  '🎉 {name} just walked through the gates!': '🎉 {name} baru aja masuk ke taman!',
 };

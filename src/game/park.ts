@@ -788,6 +788,8 @@ class ParkScene extends Phaser.Scene {
   private frameCount = 0;
   private cullTimer = 0;
   private guidePin: Phaser.GameObjects.Text | null = null;
+  private enteredAtMs = 0;
+  private sitChatIcon: Phaser.GameObjects.Text | null = null;
   private guideRing: Phaser.GameObjects.Image | null = null;
   private paradeKey = '';
   private fireworksKey = '';
@@ -876,6 +878,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.enteredAtMs = this.time.now;
     // Boot-phase timings (console) — the loading screen's cost split, so
     // slow-device work stays visible instead of anecdotal.
     const bootT0 = performance.now();
@@ -2266,6 +2269,10 @@ class ParkScene extends Phaser.Scene {
       onJoin: (p) => {
         this.upsertPerson(p);
         parkAudio.sfx('join');
+        // Announce real arrivals (not the roster already here at login).
+        if (!p.npc && this.time.now - this.enteredAtMs > 8000) {
+          this.hooks.onToast(t('🎉 {name} just walked through the gates!', { name: p.name }));
+        }
       },
       onLeave: (id) => this.removeActor(id),
       onMove: (id, x, y, dir, moving, mounted, activity, partnerId, alt) => {
@@ -2414,6 +2421,16 @@ class ParkScene extends Phaser.Scene {
     this.updateWeather(dt, time);
     this.updateBubbles(dt);
     this.updateGuideBeacon(time);
+    // Sitting together suggests a chat (feedback 8): a bobbing 💬 over
+    // the visitor whenever a neighbour shares the bench.
+    if (this.self.seated && [...this.actors.values()].some((a) => !a.self && a.seated && Math.hypot(a.x - this.self.x, a.y - this.self.y) < 150)) {
+      if (!this.sitChatIcon) {
+        this.sitChatIcon = this.add.text(this.self.x, this.self.y - 140, '💬', { fontSize: '26px' }).setOrigin(0.5, 1).setDepth(90002);
+      }
+      this.sitChatIcon.setPosition(this.self.x, this.self.y - 140 + Math.sin(time * 0.004) * 4).setVisible(true);
+    } else {
+      this.sitChatIcon?.setVisible(false);
+    }
     this.updateQuests(dt, time);
     this.updateEvents(time, dt);
     this.updateSelf(dt, time);
