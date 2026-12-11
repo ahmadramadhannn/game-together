@@ -3209,3 +3209,30 @@ kbd {
   .closet .enter-area { margin-top: 7px; padding-top: 8px; }
   .closet .enter-note { display: none; }
 }
+
+/* Zone entry banner: big friendly announcement when crossing areas. */
+.zone-banner {
+  position: fixed;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  font-size: clamp(22px, 4vw, 34px);
+  font-weight: 800;
+  color: #fff6e6;
+  background: rgba(52, 38, 63, 0.82);
+  padding: 10px 26px;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(30, 20, 45, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.zone-banner.show { animation: zone-banner 2.6s ease forwards; }
+@keyframes zone-banner {
+  0% { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.94); }
+  12% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+}

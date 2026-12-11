@@ -288,6 +288,8 @@ export interface ParkHandle {
   toggleVehicle: () => ParkVehicleState;
   vehicleState: () => ParkVehicleState;
   snapshot: () => ParkSnapshot[];
+  /** Shows (or clears with null) the destination guide beacon. */
+  setGuide: (guide: { x: number; y: number; name: string } | null) => void;
   /** Sleep/wake the render loop (phone turned back to portrait mid-visit). */
   setLoopSleep: (sleep: boolean) => void;
   leave: () => void;
@@ -677,6 +679,9 @@ class ParkScene extends Phaser.Scene {
   /** Scheduled-event state (concert on the hour, parade 19:00, fireworks 20:00). */
   private concertActive = false;
   private concertKey = '';
+  private guideTarget: { x: number; y: number; name: string } | null = null;
+  private guidePin: Phaser.GameObjects.Text | null = null;
+  private guideRing: Phaser.GameObjects.Image | null = null;
   private paradeKey = '';
   private fireworksKey = '';
   private paradeFloats: Phaser.GameObjects.Image[] = [];
@@ -1916,6 +1921,7 @@ class ParkScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
 
     this.updateDayNight(time, dt);
+    this.updateGuideBeacon(time);
     this.updateEvents(time, dt);
     this.updateSelf(dt, time);
     this.updateRideGame(delta);
@@ -4025,6 +4031,42 @@ class ParkScene extends Phaser.Scene {
     this.refreshPrompt();
   }
 
+  /** Destination beacon from the park map: a bouncing pin + pulse ring. */
+  setGuide(guide: { x: number; y: number; name: string } | null): void {
+    this.guideTarget = guide;
+    this.guidePin?.destroy();
+    this.guideRing?.destroy();
+    this.guidePin = null;
+    this.guideRing = null;
+    if (!guide) return;
+    if (!this.textures.exists('guide-ring')) {
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 96;
+      const g = c.getContext('2d')!;
+      g.strokeStyle = 'rgba(124, 92, 255, 0.95)';
+      g.lineWidth = 7;
+      g.beginPath();
+      g.arc(48, 48, 40, 0, Math.PI * 2);
+      g.stroke();
+      this.textures.addCanvas('guide-ring', c);
+    }
+    this.guideRing = this.add.image(guide.x, guide.y, 'guide-ring').setDepth(88000).setScale(1.6);
+    this.guidePin = this.add
+      .text(guide.x, guide.y - 140, '🎯', { fontSize: '40px' })
+      .setOrigin(0.5, 1)
+      .setDepth(88001);
+  }
+
+  private updateGuideBeacon(time: number): void {
+    if (!this.guideTarget || !this.guidePin || !this.guideRing) return;
+    const { x, y } = this.guideTarget;
+    this.guidePin.setY(y - 140 + Math.sin(time * 0.006) * 10);
+    const pulse = 1.5 + Math.sin(time * 0.006) * 0.45;
+    this.guideRing.setScale(pulse);
+    if (Math.hypot(this.self.x - x, this.self.y - y) < 90) this.setGuide(null);
+  }
+
   snapshot(): ParkSnapshot[] {
     const out: ParkSnapshot[] = [];
     for (const a of this.actors.values()) out.push({ x: a.x, y: a.y, dir: a.dir, self: a.self, npc: a.npc, seated: Boolean(a.seated) });
@@ -4125,6 +4167,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     toggleVehicle: () => scene.toggleVehicle(),
     vehicleState: () => scene.vehicleState(),
     snapshot: () => scene.snapshot(),
+    setGuide: (guide) => scene.setGuide(guide),
     setLoopSleep: (sleepOn) => {
       // Stops the rAF loop (and the music scheduler) while the rotate gate
       // covers the screen, so a portrait phone burns no battery on a park

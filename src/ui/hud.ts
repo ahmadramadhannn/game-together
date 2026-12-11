@@ -1,7 +1,8 @@
 import { paintAvatar } from '../game/painter';
-import { EAST_POND, LAKE, PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
+import { EAST_POND, FOOD_TRUCKS, LAKE, PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
+import { GAME_BOOTHS } from '../game/games/booths';
 import type { ParkSnapshot } from '../game/park';
-import { isModalOpen, openModal } from './modal';
+import { closeModal, isModalOpen, openModal } from './modal';
 import {
   FRIEND_STAMP_TOTAL,
   STAMP_DEFS,
@@ -37,6 +38,9 @@ export interface HudOptions {
   onGameQuit: () => void;
   onGameStop: () => void;
   snapshot: () => ParkSnapshot[];
+  /** Destination guiding from the full map (null clears the beacon). */
+  onGuide?: (x: number, y: number, name: string) => void;
+  onGuideClear?: () => void;
 }
 
 const ACTION_ICONS: Record<string, string> = {
@@ -71,21 +75,27 @@ function mapY(y: number): number {
   return y * MAP_S + MAP_OFF_Y;
 }
 
-function buildMapBase(): HTMLCanvasElement {
+/** Paints the whole-park map base at any logical size (the small
+ *  minimap crops into it; the full map shows it entire). */
+function buildMapBaseFor(w: number, h: number): HTMLCanvasElement {
   const dpr = 2;
+  const s = Math.min(w / WORLD.w, h / WORLD.h);
+  const offY = (h - WORLD.h * s) / 2;
+  const mx = (x: number): number => x * s;
+  const my = (y: number): number => y * s + offY;
   const canvas = document.createElement('canvas');
-  canvas.width = MAP_W * dpr;
-  canvas.height = MAP_H * dpr;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(dpr, dpr);
   ctx.fillStyle = '#cfe6b4';
-  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  ctx.fillRect(0, 0, w, h);
 
   // Grass mottling.
   for (let i = 0; i < 90; i += 1) {
     ctx.fillStyle = i % 2 ? 'rgba(120, 175, 120, 0.22)' : 'rgba(255, 255, 230, 0.18)';
     ctx.beginPath();
-    ctx.arc(Math.random() * MAP_W, Math.random() * MAP_H, 2 + Math.random() * 7, 0, Math.PI * 2);
+    ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 7, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -93,25 +103,25 @@ function buildMapBase(): HTMLCanvasElement {
   for (const path of PATHS) {
     ctx.beginPath();
     path.points.forEach(([x, y], i) => {
-      const px = mapX(x);
-      const py = mapY(y);
+      const px = mx(x);
+      const py = my(y);
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     });
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#f0dfb6';
-    ctx.lineWidth = path.width * MAP_S;
+    ctx.lineWidth = Math.max(1, path.width * s);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255, 250, 236, 0.65)';
-    ctx.lineWidth = path.width * MAP_S * 0.55;
+    ctx.lineWidth = Math.max(0.6, path.width * s * 0.55);
     ctx.stroke();
   }
 
   // Plaza + entrance.
   ctx.fillStyle = '#f5e6c6';
   ctx.beginPath();
-  ctx.arc(mapX(1300), mapY(1000), 310 * MAP_S, 0, Math.PI * 2);
+  ctx.arc(mx(1300), my(1000), 310 * s, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(216, 185, 138, 0.85)';
   ctx.lineWidth = 1.5;
@@ -121,7 +131,7 @@ function buildMapBase(): HTMLCanvasElement {
   for (const water of [POND, EAST_POND, LAKE]) {
     ctx.fillStyle = '#7ec7e8';
     ctx.beginPath();
-    ctx.ellipse(mapX(water.x), mapY(water.y), water.rx * MAP_S, water.ry * MAP_S, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx(water.x), my(water.y), water.rx * s, water.ry * s, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#a9ddf0';
     ctx.lineWidth = 1.5;
@@ -131,29 +141,69 @@ function buildMapBase(): HTMLCanvasElement {
   // Ride footprints.
   ctx.fillStyle = 'rgba(255, 107, 107, 0.55)';
   ctx.beginPath();
-  ctx.arc(mapX(620), mapY(830), 46 * MAP_S + 3, 0, Math.PI * 2);
+  ctx.arc(mx(620), my(830), 46 * s + 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = 'rgba(167, 139, 250, 0.55)';
   ctx.beginPath();
-  ctx.arc(mapX(1960), mapY(1000), 150 * MAP_S, 0, Math.PI * 2);
+  ctx.arc(mx(1960), my(1000), 150 * s, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffb3a7';
-  ctx.fillRect(mapX(1300) - 4, mapY(1930) - 10, 8, 12);
+  ctx.fillRect(mx(1300) - 4, my(1930) - 10, 8, 12);
 
   // Little trees along the north fence, the full width of the park.
   ctx.fillStyle = 'rgba(71, 140, 96, 0.5)';
   for (let x = 180; x < WORLD.w - 180; x += 220) {
     ctx.beginPath();
-    ctx.arc(mapX(x), mapY(620), 3.5, 0, Math.PI * 2);
+    ctx.arc(mx(x), my(620), 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Border vignette.
   ctx.strokeStyle = 'rgba(52, 38, 63, 0.18)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, MAP_W - 3, MAP_H - 3);
+  ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
   return canvas;
 }
+
+function buildMapBase(): HTMLCanvasElement {
+  return buildMapBaseFor(MAP_W, MAP_H);
+}
+
+/** Places worth finding, marked on both maps. */
+interface Poi {
+  x: number;
+  y: number;
+  icon: string;
+  name: string;
+}
+
+const POIS: Poi[] = [
+  { x: 620, y: 1000, icon: '🎡', name: 'Sky Wheel' },
+  { x: 1960, y: 1000, icon: '🎢', name: 'Skyline Run' },
+  { x: 1960, y: 1090, icon: '🎠', name: 'Carousel' },
+  { x: 1300, y: 1930, icon: '🎟️', name: 'Ticket booth' },
+  { x: POND.x, y: POND.y, icon: '🎣', name: 'Duck pond' },
+  { x: 2150, y: 2500, icon: '🎵', name: 'Bandstand' },
+  { x: 7600, y: 2200, icon: '🎵', name: 'Bandstand' },
+  ...Object.values(GAME_BOOTHS).map((d) => ({ x: d.x, y: d.y, icon: d.icon, name: d.name })),
+  ...FOOD_TRUCKS.map((tr) => ({ x: tr.x, y: tr.y, icon: '🍦', name: 'Food truck' })),
+];
+
+/** Zone label anchor points for the full map (inside each zoneAt region). */
+const ZONE_LABELS: [Zone, number, number][] = [
+  ['plaza', 1300, 620],
+  ['ferris', 450, 700],
+  ['carousel', 2150, 760],
+  ['pond', 730, 1310],
+  ['bandstand', 2060, 1330],
+  ['gardens', 1150, 1500],
+  ['entrance', 1300, 1760],
+  ['snacks', 2100, 1720],
+  ['east', 3400, 1400],
+  ['south', 1400, 2600],
+  ['fareast', 6800, 2200],
+  ['deepsouth', 2000, 4200],
+];
 
 export class ParkHud {
   private readonly opts: HudOptions;
@@ -200,6 +250,9 @@ export class ParkHud {
   private online = 1;
   private mapTimer = 0;
   private lastZone: Zone | 'none' = 'none';
+  private guideTarget: { x: number; y: number; name: string } | null = null;
+  private fullMapBase: HTMLCanvasElement | null = null;
+  private zoneBanner: HTMLElement | null = null;
   private keyHandler: (e: KeyboardEvent) => void;
   private stickId = -1;
   private chatFocusTimer = 0;
@@ -299,6 +352,16 @@ export class ParkHud {
     passportBtn.setAttribute('aria-label', t('Park passport'));
     passportBtn.addEventListener('click', () => this.showPassport());
     el('hud-help').parentElement?.appendChild(passportBtn);
+    // Full park map (phones hide the minimap, so this is their way in).
+    const mapBtn = document.createElement('button');
+    mapBtn.className = 'hud-btn';
+    mapBtn.type = 'button';
+    mapBtn.textContent = '🗺️';
+    mapBtn.title = t('🗺️ Park map');
+    mapBtn.setAttribute('aria-label', t('🗺️ Park map'));
+    mapBtn.addEventListener('click', () => this.showFullMap());
+    el('hud-help').parentElement?.appendChild(mapBtn);
+    this.canvas.addEventListener('click', () => this.showFullMap());
     this.soundBtns.forEach((btn) => btn.addEventListener('click', () => this.toggleSound()));
 
     this.bindJoystick();
@@ -392,6 +455,13 @@ export class ParkHud {
   private onKey(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    // M toggles the full park map (also closes it when open).
+    if ((e.key === 'm' || e.key === 'M') && !this.open) {
+      e.preventDefault();
+      if (isModalOpen()) closeModal();
+      else this.showFullMap();
+      return;
+    }
     if (isModalOpen()) return;
     if (e.key === 'Enter' || e.key === '/') {
       e.preventDefault();
@@ -611,8 +681,141 @@ export class ParkHud {
   }
 
   setZone(zone: Zone): void {
+    const changed = this.lastZone !== zone;
     this.lastZone = zone;
     this.mapLabel.textContent = t('MAP') + ' · ' + t(ZONE_NAMES[zone]).toUpperCase();
+    if (!changed) return;
+    // Big friendly banner announcing the new area.
+    if (!this.zoneBanner) {
+      this.zoneBanner = document.createElement('div');
+      this.zoneBanner.className = 'zone-banner';
+      document.body.appendChild(this.zoneBanner);
+    }
+    this.zoneBanner.textContent = '🌸 ' + t(ZONE_NAMES[zone]);
+    this.zoneBanner.classList.remove('show');
+    void this.zoneBanner.offsetWidth;
+    this.zoneBanner.classList.add('show');
+  }
+
+  /** Sets (or clears, with null) the destination guide beacon. */
+  setGuide(guide: { x: number; y: number; name: string } | null): void {
+    this.guideTarget = guide;
+    if (guide) this.opts.onGuide?.(guide.x, guide.y, guide.name);
+    else this.opts.onGuideClear?.();
+    this.drawMap();
+  }
+
+  private showFullMap(): void {
+    const guide = this.guideTarget;
+    openModal({
+      title: t('🗺️ Park map'),
+      body:
+        `<p>${t('Tap a place to be guided there.')} ${t('Press M to close.')}</p>` +
+        `<canvas id="full-map" width="920" height="600" style="width:100%;border-radius:12px;cursor:pointer"></canvas>` +
+        (guide ? `<p>📍 ${t('Guiding to {name}.', { name: t(guide.name) })}</p>` : ''),
+      actions: [
+        ...(guide ? [{ label: t('Stop guiding'), onClick: () => this.setGuide(null) }] : []),
+        { label: t('Close'), primary: true },
+      ],
+    });
+    requestAnimationFrame(() => {
+      const canvas = document.getElementById('full-map') as HTMLCanvasElement | null;
+      if (!canvas) return;
+      this.drawFullMap(canvas);
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const s = Math.min(460 / WORLD.w, 300 / WORLD.h);
+        const offY = (300 - WORLD.h * s) / 2;
+        const wx = ((e.clientX - rect.left) / rect.width) * 460 / s;
+        const wy = (((e.clientY - rect.top) / rect.height) * 300 - offY) / s;
+        if (wx < 0 || wy < 0 || wx > WORLD.w || wy > WORLD.h) return;
+        let best: Poi | null = null;
+        let bestD = 320;
+        for (const poi of POIS) {
+          const d = Math.hypot(poi.x - wx, poi.y - wy);
+          if (d < bestD) { bestD = d; best = poi; }
+        }
+        const target = best ?? { x: wx, y: wy, icon: '📍', name: 'your destination' };
+        this.setGuide({ x: target.x, y: target.y, name: target.name });
+        closeModal();
+        this.toast(t('📍 Guiding you to {name}.', { name: t(target.name) }));
+      });
+    });
+  }
+
+  private drawFullMap(canvas: HTMLCanvasElement): void {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    if (!this.fullMapBase) this.fullMapBase = buildMapBaseFor(460, 300);
+    ctx.fillStyle = '#cfe6b4';
+    ctx.fillRect(0, 0, 460, 300);
+    ctx.drawImage(this.fullMapBase, 0, 0, 460, 300);
+    const s = Math.min(460 / WORLD.w, 300 / WORLD.h);
+    const offY = (300 - WORLD.h * s) / 2;
+    const mx = (x: number): number => x * s;
+    const my = (y: number): number => y * s + offY;
+    // Zone names.
+    ctx.font = '800 10px Baloo 2, sans-serif';
+    ctx.textAlign = 'center';
+    for (const [zone, zx, zy] of ZONE_LABELS) {
+      const label = t(ZONE_NAMES[zone]);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(52, 38, 63, 0.55)';
+      ctx.strokeText(label, mx(zx), my(zy));
+      ctx.fillStyle = '#fff8ea';
+      ctx.fillText(label, mx(zx), my(zy));
+    }
+    // Places of interest.
+    ctx.font = '13px sans-serif';
+    for (const poi of POIS) {
+      ctx.fillText(poi.icon, mx(poi.x), my(poi.y) + 4);
+    }
+    const people = this.opts.snapshot();
+    for (const person of people) {
+      if (person.self) continue;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mx(person.x), my(person.y), 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(mx(person.x), my(person.y), 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const self = people.find((p) => p.self);
+    if (self) this.drawSelfArrow(ctx, mx(self.x), my(self.y), self.dir, 7);
+    if (this.guideTarget) {
+      const gx = mx(this.guideTarget.x);
+      const gy = my(this.guideTarget.y);
+      ctx.strokeStyle = '#7c5cff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(gx, gy, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '15px sans-serif';
+      ctx.fillText('🎯', gx, gy - 12);
+    }
+  }
+
+  private drawSelfArrow(ctx: CanvasRenderingContext2D, x: number, y: number, dir: string, size: number): void {
+    const angle = dir === 'up' ? -Math.PI / 2 : dir === 'down' ? Math.PI / 2 : dir === 'left' ? Math.PI : 0;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, size * 0.65);
+    ctx.lineTo(-size * 0.7, -size * 0.65);
+    ctx.closePath();
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
   }
 
   private eventBadge: HTMLElement | null = null;
@@ -687,39 +890,96 @@ export class ParkHud {
 
   private drawMap(): void {
     const ctx = this.ctx;
+    const people = this.opts.snapshot();
+    const self = people.find((p) => p.self);
+    // Player-centred window (~2600 world px across, two-to-three screens)
+    // cropped from the full-park base, so the minimap stays readable.
+    const VIEW_W = 2600;
+    const VIEW_H = VIEW_W * (MAP_H / MAP_W);
+    const s = MAP_W / VIEW_W;
+    const cx = self?.x ?? WORLD.w / 2;
+    const cy = self?.y ?? WORLD.h / 2;
+    const srcL = (cx - VIEW_W / 2) * MAP_S;
+    const srcT = (cy - VIEW_H / 2) * MAP_S + MAP_OFF_Y;
+    const cr0 = srcL + VIEW_W * MAP_S;
+    const cb0 = srcT + VIEW_H * MAP_S;
+    const cl = Math.max(0, srcL);
+    const ct = Math.max(0, srcT);
+    const cr = Math.min(MAP_W, cr0);
+    const cb = Math.min(MAP_H, cb0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(this.base, 0, 0);
-
+    ctx.fillStyle = '#cfe6b4';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    if (cr > cl && cb > ct) {
+      ctx.drawImage(
+        this.base,
+        cl * 2, ct * 2, (cr - cl) * 2, (cb - ct) * 2,
+        ((cl - srcL) / MAP_S) * s * 2, ((ct - srcT) / MAP_S) * s * 2,
+        ((cr - cl) / MAP_S) * s * 2, ((cb - ct) / MAP_S) * s * 2,
+      );
+    }
     ctx.save();
     ctx.scale(2, 2);
-    const people = this.opts.snapshot();
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.003);
+    const toMini = (wx: number, wy: number): [number, number] => [
+      (wx - cx) * s + MAP_W / 2,
+      (wy - cy) * s + MAP_H / 2,
+    ];
+    // Places of interest inside the view.
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    for (const poi of POIS) {
+      const [px, py] = toMini(poi.x, poi.y);
+      if (px < -8 || py < -8 || px > MAP_W + 8 || py > MAP_H + 8) continue;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(poi.icon, px, py + 4);
+    }
     for (const p of people) {
       if (p.self) continue;
+      const [x, y] = toMini(p.x, p.y);
+      if (x < -6 || y < -6 || x > MAP_W + 6 || y > MAP_H + 6) continue;
       ctx.fillStyle = p.npc ? '#5fd3ad' : '#80bfff';
       ctx.beginPath();
-      ctx.arc(mapX(p.x), mapY(p.y), p.npc ? 2.4 : 2.8, 0, Math.PI * 2);
+      ctx.arc(x, y, p.npc ? 2.4 : 2.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 250, 240, 0.85)';
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
-    for (const p of people) {
-      if (!p.self) continue;
-      ctx.fillStyle = 'rgba(255, 107, 107, 0.28)';
-      ctx.beginPath();
-      ctx.arc(mapX(p.x), mapY(p.y), 5 + pulse * 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ff6b6b';
-      ctx.beginPath();
-      ctx.arc(mapX(p.x), mapY(p.y), 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fffaf0';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      break;
+    // Destination guide: marker in view, edge arrow + distance when far.
+    if (this.guideTarget && self) {
+      const d = Math.hypot(self.x - this.guideTarget.x, self.y - this.guideTarget.y);
+      if (d < 90) {
+        this.toast(t('📍 Arrived at {name}!', { name: t(this.guideTarget.name) }));
+        this.guideTarget = null;
+        this.opts.onGuideClear?.();
+      } else {
+        let [gx, gy] = toMini(this.guideTarget.x, this.guideTarget.y);
+        gx = Math.max(12, Math.min(MAP_W - 12, gx));
+        gy = Math.max(12, Math.min(MAP_H - 12, gy));
+        const angle = Math.atan2(this.guideTarget.y - self.y, this.guideTarget.x - self.x);
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-5, 5);
+        ctx.lineTo(-5, -5);
+        ctx.closePath();
+        ctx.fillStyle = '#7c5cff';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+        ctx.font = '800 9px Baloo 2, sans-serif';
+        ctx.fillStyle = '#4a3560';
+        ctx.fillText(`${Math.round(d / 10)}m`, gx, gy + 16);
+      }
     }
+    if (self) this.drawSelfArrow(ctx, MAP_W / 2, MAP_H / 2, self.dir, 7);
     ctx.restore();
   }
 

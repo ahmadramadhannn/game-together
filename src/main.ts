@@ -430,6 +430,8 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onSound: () => toggleSound(),
       onHelp: () => openModal({ title: t('How to play'), body: helpBody(), actions: [{ label: t('Back to the park'), primary: true }] }),
       snapshot: () => active.snapshot(),
+      onGuide: (x, y, name) => active.setGuide({ x, y, name }),
+      onGuideClear: () => active.setGuide(null),
     });
     // Rotated mid-boot? Start asleep behind the gate instead of rendering.
     active.setLoopSleep(isPortraitPhone());
