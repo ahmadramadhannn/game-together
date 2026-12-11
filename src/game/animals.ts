@@ -356,6 +356,14 @@ export class Wildlife {
   private readonly birds: { img: Phaser.GameObjects.Image; loop: (typeof BIRD_LOOPS)[number]; angle: number; flap: number; keys: [string, string] }[] = [];
   private readonly butterflies: Floater[] = [];
   private readonly ducklings: { img: Phaser.GameObjects.Image; angle: number; speed: number; squash: number }[] = [];
+  private player: { x: number; y: number; still: number } | null = null;
+  private followCat: Roamer | null = null;
+
+  /** The park passes the visitor's position + how long they've been
+   *  standing still, so the nearest cat can come sit with them. */
+  setPlayer(x: number, y: number, stillSeconds: number): void {
+    this.player = { x, y, still: stillSeconds };
+  }
 
   constructor(scene: Phaser.Scene) {
     addTexture(scene, 'duckling', ducklingTexture());
@@ -455,6 +463,19 @@ export class Wildlife {
   }
 
   update(dt: number, time: number): void {
+    // The closest cat (within calling distance) becomes the follower.
+    this.followCat = null;
+    if (this.player) {
+      let best = 380;
+      for (const a of this.roamers) {
+        if (a.kind !== 'cat') continue;
+        const d = Math.hypot(a.x - this.player.x, a.y - this.player.y);
+        if (d < best) {
+          best = d;
+          this.followCat = a;
+        }
+      }
+    }
     for (const a of this.roamers) this.updateRoamer(a, dt, time);
     for (const s of this.squirrels) this.updateSquirrel(s, dt, time);
     for (const b of this.birds) this.updateBird(b, dt, time);
@@ -478,6 +499,24 @@ export class Wildlife {
 
   private updateRoamer(a: Roamer, dt: number, time: number): void {
     a.timer -= dt;
+    // A cat that has claimed a still visitor pads over and sits with
+    // them for as long as they stay put, then goes back to prowling.
+    if (a === this.followCat && this.player && this.player.still > 2.5) {
+      const tx = this.player.x + 52;
+      const ty = this.player.y + 26;
+      if (Math.hypot(tx - a.x, ty - a.y) > 26) {
+        a.tx = tx;
+        a.ty = ty;
+        a.state = 'walk';
+        a.timer = 30;
+        if (a.sitKey) a.img.setTexture(a.walkKey);
+      } else if (a.state === 'walk') {
+        a.state = 'pause';
+        a.timer = 2;
+      } else {
+        a.timer = Math.max(a.timer, 1.5);
+      }
+    }
     if (a.state === 'pause') {
       if (a.kind === 'cat' && a.sitKey && a.img.texture.key !== a.sitKey) a.img.setTexture(a.sitKey);
       // Dogs stay standing but shift their weight; cats sit and groom.

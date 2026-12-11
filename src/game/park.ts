@@ -713,6 +713,23 @@ class ParkScene extends Phaser.Scene {
   private concertKey = '';
   private batterySaver = false;
   private guideTarget: { x: number; y: number; name: string } | null = null;
+  private stillTime = 0;
+  private pigeons: {
+    img: Phaser.GameObjects.Image;
+    x: number;
+    y: number;
+    hx: number;
+    hy: number;
+    tx: number;
+    ty: number;
+    sx: number;
+    sy: number;
+    t: number;
+    dur: number;
+    fly: boolean;
+    moving: boolean;
+    ph: number;
+  }[] = [];
   private weather: Weather = WEATHER_OVERRIDE ?? 'clear';
   private weatherTimer = 0;
   private weatherDrops: Phaser.GameObjects.Image[] = [];
@@ -846,6 +863,7 @@ class ParkScene extends Phaser.Scene {
       () => {
         this.wildlife = new Wildlife(this);
       },
+      () => this.buildPigeons(),
       () => {
         this.games = new MiniGames(this.gameHost());
         this.games.build();
@@ -2151,12 +2169,20 @@ class ParkScene extends Phaser.Scene {
     this.coaster.update(delta);
     this.fountain.update(delta);
     this.updateDucks(dt);
+    this.updatePigeons(dt, time);
     this.wildlife?.update(dt, time / 1000);
     this.updateBalloon(time);
     this.updateLifeFx(time);
     this.updateAmbient(time, dt);
     this.sendMove(time);
 
+    // Stillness from input intent, not position: server-echo
+    // corrections jitter the visitor's coordinates while idle, but
+    // no-input is unambiguous (cats and ducks notice patience!).
+    const noInput = !this.rideGame && (!this.frameInput || this.frameInput.len < 0.05);
+    const rawDt2 = Math.max(delta / 1000, 0.001);
+    this.stillTime = noInput ? this.stillTime + rawDt2 : Math.max(0, this.stillTime - rawDt2 * 2);
+    this.wildlife?.setPlayer(this.self.x, this.self.y, this.stillTime);
     this.frameCount += 1;
     this.cullTimer += delta;
     if (this.cullTimer > 500) {
@@ -3746,12 +3772,137 @@ class ParkScene extends Phaser.Scene {
     });
   }
 
+  /** Pigeon flocks pecking around the plaza, gates and pond shore.
+   *  Walk (or ride) through one and they burst away, land a little
+   *  further on, and settle back to pecking (feedback 3.4). */
+  private buildPigeons(): void {
+    if (!this.textures.exists('pigeon')) {
+      const c = document.createElement('canvas');
+      c.width = 28;
+      c.height = 24;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#9aa3ad';
+      g.beginPath();
+      g.ellipse(13, 14, 9, 6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#7e8894';
+      g.beginPath();
+      g.ellipse(4, 12, 5, 3.4, 0.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#6d7784';
+      g.beginPath();
+      g.arc(20, 9, 4.2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#e8a33d';
+      g.beginPath();
+      g.moveTo(23.5, 9);
+      g.lineTo(26.5, 10.4);
+      g.lineTo(23.5, 11.4);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#2c2c34';
+      g.beginPath();
+      g.arc(21, 8.4, 1, 0, Math.PI * 2);
+      g.fill();
+      this.textures.addCanvas('pigeon', c);
+    }
+    const flockHomes: [number, number][] = [
+      [1540, 1270],
+      [1450, 1880],
+      [770, 1400],
+      [2380, 1460],
+    ];
+    for (const [hx, hy] of flockHomes) {
+      for (let i = 0; i < 5; i += 1) {
+        const x = hx + (Math.random() - 0.5) * 90;
+        const y = hy + (Math.random() - 0.5) * 60;
+        const img = this.add.image(x, y, 'pigeon').setOrigin(0.5, 0.85);
+        this.pigeons.push({
+          img, x, y, hx, hy, tx: x, ty: y, sx: x, sy: y,
+          t: Math.random() * 2, dur: 1, fly: false, moving: false,
+          ph: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+  }
+
+  private updatePigeons(dt: number, time: number): void {
+    if (this.pigeons.length === 0) return;
+    const grounded = (this.self.flyAlt ?? 0) <= 60;
+    for (const p of this.pigeons) {
+      if (p.fly) {
+        p.t -= dt;
+        const k = Math.max(0, Math.min(1, 1 - p.t / p.dur));
+        const x = p.sx + (p.tx - p.sx) * k;
+        const y = p.sy + (p.ty - p.sy) * k - Math.sin(Math.PI * k) * 74;
+        p.x = x;
+        p.img.setPosition(x, y);
+        p.img.setScale(1, 0.82 + 0.25 * Math.abs(Math.sin(time * 0.045 + p.ph)));
+        p.img.setDepth(y + 500);
+        if (p.t <= 0) {
+          p.fly = false;
+          p.moving = false;
+          p.hx = p.tx;
+          p.hy = p.ty;
+          p.x = p.tx;
+          p.y = p.ty;
+          p.t = 1 + Math.random() * 2;
+          p.img.setPosition(p.x, p.y);
+          p.img.setScale(1, 1);
+        }
+        continue;
+      }
+      p.moving = false;
+      if (grounded && Math.hypot(this.self.x - p.x, this.self.y - p.y) < 85) {
+        // Startled: burst away from the visitor and land further on.
+        const ang = Math.atan2(p.y - this.self.y, p.x - this.self.x) + (Math.random() - 0.5) * 0.9;
+        const dist = 260 + Math.random() * 220;
+        p.sx = p.x;
+        p.sy = p.y;
+        p.tx = Math.max(140, Math.min(WORLD.w - 140, p.x + Math.cos(ang) * dist));
+        p.ty = Math.max(140, Math.min(WORLD.h - 140, p.y + Math.sin(ang) * dist * 0.7));
+        p.dur = 0.8 + Math.random() * 0.5;
+        p.t = p.dur;
+        p.fly = true;
+        p.img.setFlipX(p.tx < p.sx);
+        continue;
+      }
+      p.t -= dt;
+      if (p.t <= 0) {
+        p.t = 1.2 + Math.random() * 2.4;
+        p.tx = p.hx + (Math.random() - 0.5) * 92;
+        p.ty = p.hy + (Math.random() - 0.5) * 62;
+      }
+      const dx = p.tx - p.x;
+      const dy = p.ty - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 4) {
+        const step = (26 * dt) / d;
+        p.x += dx * step;
+        p.y += dy * step;
+        p.moving = true;
+        if (Math.abs(dx) > 3) p.img.setFlipX(dx < 0);
+      }
+      const bob = p.moving ? Math.abs(Math.sin(time * 0.02 + p.ph)) * 1.4 : 0;
+      p.img.setPosition(p.x, p.y - bob);
+      p.img.setDepth(p.y + 2);
+    }
+  }
+
   private updateDucks(dt: number): void {
     this.ducks.forEach((duck, i) => {
       duck.angle += dt * (0.1 + i * 0.012);
-      // Ducks drift back to the middle of the pond after a snack.
-      duck.cx += (POND.x - duck.cx) * Math.min(1, dt * 0.5);
-      duck.cy += (POND.y - duck.cy) * Math.min(1, dt * 0.5);
+      // Ducks drift back to the middle of the pond after a snack —
+      // unless someone is standing still at the shore (fishing!),
+      // in which case they crowd hopefully toward the visitor.
+      const shoreCrowd =
+        this.self &&
+        this.stillTime > 2 &&
+        Math.hypot(this.self.x - POND.x, this.self.y - POND.y) < 560;
+      const wantX = shoreCrowd ? POND.x + (this.self.x - POND.x) * 0.45 : POND.x;
+      const wantY = shoreCrowd ? POND.y + (this.self.y - POND.y) * 0.45 : POND.y;
+      duck.cx += (wantX - duck.cx) * Math.min(1, dt * 0.5);
+      duck.cy += (wantY - duck.cy) * Math.min(1, dt * 0.5);
       const x = duck.cx + Math.cos(duck.angle) * (120 + i * 18);
       const y = duck.cy + Math.sin(duck.angle) * (52 + i * 6);
       duck.img.setPosition(x, y + Math.sin(duck.angle * 3) * 2);
