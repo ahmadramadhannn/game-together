@@ -515,6 +515,7 @@ export class FootballRoom extends RoomGame {
     this.shell.finish(
       {
         coins,
+        score: this.you,
         prize,
         message: won
           ? t('⚽ {score} — you win! {coins} coins and a keepsake for the shelf.', { score: this.you + ' – ' + this.them, coins })

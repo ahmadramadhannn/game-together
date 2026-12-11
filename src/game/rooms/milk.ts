@@ -519,6 +519,7 @@ export class MilkRoom extends RoomGame {
       {
         coins: this.coins,
         prize: this.won ? 'plush' : undefined,
+        score: Math.round(this.fill),
         message: this.won
           ? t('🥛 {fill}% milked — a plush cow and {coins} coins!', { fill: Math.round(this.fill), coins: this.coins })
           : t('🥛 {fill}% — Milly keeps her prize. {coins} coins for the try.', { fill: Math.round(this.fill), coins: this.coins }),

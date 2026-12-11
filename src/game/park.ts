@@ -316,6 +316,7 @@ import {
   registerMeet,
 } from './friendship';
 import { addStamp, stampDef } from './passport';
+import { GAME_LABELS, recordResult } from './bests';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -3387,6 +3388,18 @@ class ParkScene extends Phaser.Scene {
     }
     this.bumpTally('play', 1);
     if (gameId && (result.prize || result.coins > 0)) this.grantStamp('game-' + gameId);
+    // Personal bests, medals and resident records (feedback 6.3).
+    if (gameId) {
+      const res = recordResult(gameId, result.score, result.timeMs, result.prize !== undefined);
+      if (res.newBest) this.hooks.onToast(t('🏆 New personal best!'));
+      if (res.medal) {
+        this.grantStamp(`medal-${gameId}-${res.medal}`);
+        const emoji = res.medal === 'gold' ? '🥇' : res.medal === 'silver' ? '🥈' : '🥉';
+        const tierName = res.medal === 'gold' ? 'Gold' : res.medal === 'silver' ? 'Silver' : 'Bronze';
+        this.hooks.onToast(t('{emoji} {tier} medal in {game}!', { emoji, tier: t(tierName), game: t(GAME_LABELS[gameId] ?? gameId) }));
+      }
+      if (res.beatNpc) this.hooks.onToast(t('🏆 You beat {name}’s record!', { name: res.beatNpc }));
+    }
     if (result.prize) recordLastWin(result.message);
     this.hooks.onToast(result.message);
     this.refreshPrompt();

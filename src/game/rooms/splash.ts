@@ -294,6 +294,7 @@ export class SplashRoom extends RoomGame {
       {
         coins: this.coins,
         prize: this.success ? 'duck' : undefined,
+        timeMs: Math.round(used * 1000),
         message: this.success
           ? t('💦 Splash Dash in {time}s — a rubber duck and 30 coins!', { time: used.toFixed(1) })
           : this.remain <= 0

@@ -378,6 +378,8 @@ export class HideSeekRoom extends RoomGame {
       {
         coins: this.coins,
         prize: won ? 'trophy' : undefined,
+        score: this.found,
+        timeMs: won ? Math.round(this.foundAt - this.startedAt) : undefined,
         message: won
           ? t('🙈 All three found! A trophy and {coins} coins.', { coins: this.coins })
           : t('🙈 You found {found}/3 — {coins} coins for the search.', { found: this.found, coins: this.coins }),

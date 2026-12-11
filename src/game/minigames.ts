@@ -4,6 +4,7 @@ import { BOOTH_LIST, GAME_BOOTHS, SCARF_STAND, standMarkerTexture, boothTexture,
 import { boothPreviewCanvas } from './games/previews';
 import { openModal } from '../ui/modal';
 import { t } from '../i18n';
+import { bestLine, npcRecordLine } from './bests';
 
 /** The slice of the park the booths need: a scene, a toast and the room door. */
 export interface MiniGameHost {
@@ -130,7 +131,7 @@ export class MiniGames {
     }
     openModal({
       title: `${def.icon} ${t(def.name)}`,
-      body: guideBody(def.guide),
+      body: guideBody(def.guide, def.id),
       visual: boothPreviewCanvas(def.id, def.accent),
       actions: [
         { label: t('Not now'), secondary: true },
@@ -155,6 +156,8 @@ export class MiniGames {
         <p>${t('Coach Rafa blows the whistle. “Poppy fancies a 1v1, and Milo and Juniper are looking for two more for a 2v2.”')}</p>
         <p>${t('One minute and a quarter, first to five, and the whole park is watching.')}</p>
         <p style="font-size:1.08em;background:rgba(255,205,90,0.22);border-radius:10px;padding:8px 12px"><strong>🎁 ${t('Prize.')}</strong> ${t(def.guide.prize)}</p>
+        ${bestLine(def.id) ? `<p><strong>${bestLine(def.id)}</strong></p>` : ''}
+        ${npcRecordLine(def.id) ? `<p>${npcRecordLine(def.id)}</p>` : ''}
       `,
       visual: boothPreviewCanvas(def.id, def.accent),
       actions: [
@@ -199,7 +202,7 @@ export class MiniGames {
   }
 }
 
-function guideBody(guide: BoothGuide): string {
+function guideBody(guide: BoothGuide, gameId?: string): string {
   const list = (items: string[]) => `<ul>${items.map((item) => `<li>${t(item)}</li>`).join('')}</ul>`;
   // Prize first (that's why you're here), then the goal, the how-to and
   // controls; the scenery description comes last, small, for flavour.
@@ -210,6 +213,8 @@ function guideBody(guide: BoothGuide): string {
     <p><strong>${t('How to play.')}</strong></p>${list(guide.howToPlay)}
     <p><strong>${t('Controls.')}</strong></p>${list(guide.controls)}
     <p><small><strong>${t('How it looks.')}</strong> ${t(guide.looks)}</small></p>
+    ${gameId && bestLine(gameId) ? `<p><strong>${bestLine(gameId)}</strong></p>` : ''}
+    ${gameId && npcRecordLine(gameId) ? `<p>${npcRecordLine(gameId)}</p>` : ''}
   `;
 }
 

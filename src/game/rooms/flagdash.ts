@@ -364,6 +364,7 @@ export class FlagDashRoom extends RoomGame {
       {
         coins: this.coins,
         prize: this.success ? 'medal' : undefined,
+        timeMs: Math.round(used * 1000),
         message: this.success
           ? t('🏁 Meadow Sprint cleared in {time}s — a medal and 30 coins!', { time: used.toFixed(1) })
           : this.remain <= 0

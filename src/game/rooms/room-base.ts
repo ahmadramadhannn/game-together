@@ -15,6 +15,10 @@ export interface RoomResult {
   coins: number;
   /** A prize item won in the room, if any. */
   prize?: ItemKind;
+  /** Headline score where the game has one (stars, %, goals). */
+  score?: number;
+  /** Course time in ms where the game is against the clock. */
+  timeMs?: number;
   /** Copy the park shows once the visitor is back outside. */
   message: string;
 }

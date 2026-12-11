@@ -12,7 +12,7 @@ export interface StampDef {
   name: string;
 }
 
-const G = { rides: 'Rides', games: 'Mini-games', foods: 'Snacks', fruits: 'Fruits & picking', bits: 'Keepsakes' };
+const G = { rides: 'Rides', games: 'Mini-games', foods: 'Snacks', fruits: 'Fruits & picking', bits: 'Keepsakes', medals: 'Medals' };
 
 export const STAMP_DEFS: StampDef[] = [
   { id: 'ride-ferris', group: G.rides, icon: '🎡', name: 'Sky Wheel' },
@@ -42,6 +42,27 @@ export const STAMP_DEFS: StampDef[] = [
   { id: 'scarf', group: G.bits, icon: '🧣', name: 'Team scarf' },
   { id: 'help', group: G.bits, icon: '🤝', name: 'Helping hand' },
 ];
+
+// Medal stamps (feedback 6.3): bronze/silver/gold per booth game,
+// granted by the bests tracker when a run reaches the threshold.
+const MEDAL_GAMES: [string, string][] = [
+  ['game-stars', '⭐'],
+  ['game-cow', '🥛'],
+  ['game-football', '⚽'],
+  ['game-flag-dash', '🏁'],
+  ['game-splash', '💦'],
+  ['game-hide-seek', '🙈'],
+];
+for (const [gid, icon] of MEDAL_GAMES) {
+  for (const tier of ['bronze', 'silver', 'gold']) {
+    STAMP_DEFS.push({
+      id: `medal-${gid}-${tier}`,
+      group: G.medals,
+      icon,
+      name: `${tier[0].toUpperCase()}${tier.slice(1)} medal`,
+    });
+  }
+}
 
 /** One stamp per park resident befriended (friend level or better). */
 export const FRIEND_STAMP_TOTAL = 26;

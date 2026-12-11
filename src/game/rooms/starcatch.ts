@@ -4,6 +4,7 @@ import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
 import { t } from '../../i18n';
 import { RoomGame, type RoomBlock } from './room-base';
+import { difficultyFor } from '../bests';
 import { addBackdrop, lanternString, nightSky, stoneTile, starDecor, vignette } from './paint';
 
 const W = 1440;
@@ -259,7 +260,9 @@ export class StarCatchRoom extends RoomGame {
     const glow = scene.add.image(x, y - 420, 'room-star').setScale(1.2).setAlpha(0.6).setDepth(y - 420 + 39);
     const image = scene.add.image(x, y - 420, 'room-star').setDepth(y - 420 + 40);
     scene.tweens.add({ targets: glow, alpha: 0.3, scaleX: 1.5, scaleY: 1.5, duration: 480, yoyo: true, repeat: -1 });
-    this.stars.push({ x, groundY: y, born: time, fall: FALL_MIN + Math.random() * (FALL_MAX - FALL_MIN), image, glow, shadow, ring, done: false });
+    // Streak-based difficulty (feedback 6.3): repeated losses slow the
+    // stars, repeated wins hurry them up.
+    this.stars.push({ x, groundY: y, born: time, fall: (FALL_MIN + Math.random() * (FALL_MAX - FALL_MIN)) * difficultyFor('game-stars'), image, glow, shadow, ring, done: false });
   }
 
   private catchStar(s: Falling, time: number): void {
@@ -337,6 +340,7 @@ export class StarCatchRoom extends RoomGame {
       {
         coins: this.coins,
         prize: won ? 'kite' : undefined,
+        score: this.caught,
         message: won
           ? t('⭐ {caught} stars caught — a kite and {coins} coins!', { caught: this.caught, coins: this.coins })
           : t('⭐ {caught}/{target} stars — {coins} coins for the night sky.', { caught: this.caught, target: TARGET, coins: this.coins }),
