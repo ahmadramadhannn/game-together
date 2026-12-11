@@ -838,6 +838,11 @@ export class ParkHud {
     this.eventBadge.textContent = text;
   }
 
+  /** People-watching mode (feedback 6.4): fade chrome while seated still. */
+  setIdleDim(on: boolean): void {
+    document.body.classList.toggle('hud-idle', on);
+  }
+
   /** The park passport: every ride, game, snack, picking and friend. */
   private showPassport(): void {
     const groups = new Map<string, StampDef[]>();
@@ -985,6 +990,7 @@ export class ParkHud {
   }
 
   destroy(): void {
+    document.body.classList.remove('hud-idle');
     this.releaseFlyButtons();
     document.removeEventListener('keydown', this.keyHandler);
     window.clearInterval(this.mapTimer);

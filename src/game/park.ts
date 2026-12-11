@@ -118,6 +118,8 @@ export interface ParkHooks {
   onEventBadge?: (text: string | null) => void;
   /** Favors guide the visitor too: mirror the park beacon in the HUD. */
   onQuestGuide?: (guide: { x: number; y: number; name: string } | null) => void;
+  /** Seated-and-still people-watching: fade the HUD back (feedback 6.4). */
+  onHudIdle?: (idle: boolean) => void;
 }
 
 /** Live scoreboard the HUD shows while a park game is running. */
@@ -750,6 +752,9 @@ class ParkScene extends Phaser.Scene {
   private idleLookAt = 0;
   private wasSelfMoving = false;
   private dustAt = 0;
+  private baseZoom = 1;
+  private seatedZoomK = 1;
+  private hudIdleDim = false;
   private pigeons: {
     img: Phaser.GameObjects.Image;
     x: number;
@@ -1530,6 +1535,13 @@ class ParkScene extends Phaser.Scene {
     for (const actor of this.actors.values()) {
       if (!actor.npc || actor.self) continue;
       const d = Math.hypot(actor.x - this.self.x, actor.y - this.self.y);
+      // Seated people-watchers get a cheery wave as residents pass (6.4).
+      if (this.self.seated && d < 170 && !actor.seated) {
+        if (now - (this.appearAt.get(`${actor.id}|wave`) ?? 0) > 60000) {
+          this.appearAt.set(`${actor.id}|wave`, now);
+          actor.view.emote('wave');
+        }
+      }
       if (d >= 115) continue;
       let firstEver = false;
       if (d < 70) {
@@ -1931,7 +1943,8 @@ class ParkScene extends Phaser.Scene {
     // name tag filled much of a phone's width and only a sliver of the
     // park was visible. ~0.68–0.8 shows roughly 4–5 characters across.
     const zoom = w < 620 ? 0.68 : w < 980 ? 0.8 : w < 1500 ? 1 : 1.05;
-    this.cameras.main.setZoom(zoom * PIXEL_RATIO);
+    this.baseZoom = zoom;
+    this.cameras.main.setZoom(zoom * PIXEL_RATIO * this.seatedZoomK);
     // Day/night tint covers the (device-pixel) viewport.
     this.layoutDayTint();
   }
@@ -2394,6 +2407,18 @@ class ParkScene extends Phaser.Scene {
       this.spawnDust(2);
     }
     this.wasSelfMoving = this.self.moving;
+    // Settled in to people-watch (feedback 6.4): the camera eases out a
+    // little and the HUD fades away after a few still seconds.
+    const seatedTarget = this.self.seated && this.stillTime > 2 ? 0.82 : 1;
+    if (Math.abs(seatedTarget - this.seatedZoomK) > 0.002) {
+      this.seatedZoomK += (seatedTarget - this.seatedZoomK) * Math.min(1, rawDt2 * 0.9);
+      this.cameras.main.setZoom(this.baseZoom * PIXEL_RATIO * this.seatedZoomK);
+    }
+    const idleDim = Boolean(this.self.seated) && this.stillTime > 4;
+    if (idleDim !== this.hudIdleDim) {
+      this.hudIdleDim = idleDim;
+      this.hooks.onHudIdle?.(idleDim);
+    }
     this.frameCount += 1;
     this.cullTimer += delta;
     if (this.cullTimer > 500) {
@@ -4906,6 +4931,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   leave(): void {
+    this.hooks.onHudIdle?.(false);
     this.net?.close();
   }
 }
