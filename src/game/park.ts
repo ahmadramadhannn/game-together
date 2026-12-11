@@ -3,7 +3,7 @@ import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { Wildlife } from './animals';
 import { parkAudio } from './audio';
-import { paintGround } from './ground';
+import { GROUND_COLORS, paintGround } from './ground';
 import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
@@ -581,6 +581,9 @@ class ParkScene extends Phaser.Scene {
   private zoneTimer = 0;
   private offlineToast = false;
   private booted = false;
+  /** Post-ready build queue: ambience/game paintwork runs a slice per frame
+   *  after the gates open instead of blocking the loading screen. */
+  private deferredJobs: Array<() => void> = [];
   /** The ride timing game that is running right now, if any. */
   private rideGame: {
     ride: RideId;
@@ -619,26 +622,49 @@ class ParkScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Boot-phase timings (console) — the loading screen's cost split, so
+    // slow-device work stays visible instead of anecdotal.
+    const bootT0 = performance.now();
+    let bootLast = bootT0;
+    const bootMark = (label: string) => {
+      const n = performance.now();
+      console.info(`[boot] ${label}: ${Math.round(n - bootLast)}ms (total ${Math.round(n - bootT0)}ms)`);
+      bootLast = n;
+    };
     this.physics?.world?.setBounds?.(0, 0, WORLD.w, WORLD.h);
     this.buildGround();
+    bootMark('ground');
     this.buildProps();
+    bootMark('props');
     this.buildFence();
     this.buildArch();
     this.buildStringLights();
+    bootMark('fence/arch/lights');
 
     this.ferris = new FerrisWheel(this);
     this.carousel = new Carousel(this);
     this.coaster = new Coaster(this);
     this.fountain = new Fountain(this);
+    bootMark('rides');
 
-    this.buildDucks();
-    this.buildBoats();
-    this.buildPlaySpots();
-    this.buildHarvestSpots();
-    this.buildAmbient();
-    this.wildlife = new Wildlife(this);
-    this.games = new MiniGames(this.gameHost());
-    this.games.build();
+    // Everything below is ambience or far-from-spawn paintwork: queue it for
+    // after the gates open (see update()). On slow phones this synchronous
+    // tail was most of the "forever" loading screen.
+    this.deferredJobs.push(
+      () => this.buildDucks(),
+      () => this.buildBoats(),
+      () => this.buildPlaySpots(),
+      () => this.buildHarvestSpots(),
+      () => this.buildAmbient(),
+      () => {
+        this.wildlife = new Wildlife(this);
+      },
+      () => {
+        this.games = new MiniGames(this.gameHost());
+        this.games.build();
+      },
+    );
+    bootMark('deferred queued');
     parkAudio.startMusic();
 
     const spawnX = SPAWN.x + (Math.random() * 50 - 25);
@@ -657,6 +683,7 @@ class ParkScene extends Phaser.Scene {
     this.self.mounted = this.selfMounted;
     this.hooks.onVehicle?.(this.vehicleState());
     this.spawnVendors();
+    bootMark('actors');
 
     this.setupCamera();
     this.setupInput();
@@ -720,34 +747,54 @@ class ParkScene extends Phaser.Scene {
     const phoneLike = TOUCH || smallScreen || maxTex <= 4096 || (deviceMemory !== undefined && deviceMemory <= 4);
     const pixelBudget = phoneLike ? 4_500_000 : 14_000_000;
     const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), maxTex / WORLD.w, maxTex / WORLD.h);
+    const paintT0 = performance.now();
     const full = paintGround(groundScale);
+    console.info(`[boot] paintGround(scale=${groundScale.toFixed(2)}): ${Math.round(performance.now() - paintT0)}ms`);
     const TILE = 1024;
     const cols = Math.ceil(full.width / TILE);
     const rows = Math.ceil(full.height / TILE);
-    let idx = 0;
     // Tiles overlap by a few source pixels: drawn exactly edge-to-edge, the
     // fractional world positions/sizes leave 1px seams (clear colour poking
     // through, plus mipmap edge bleed) at every boundary.
     const MARGIN = 4;
+    const tiles: Array<{ sx: number; sy: number; sw: number; sh: number }> = [];
     for (let gy = 0; gy < rows; gy += 1) {
       for (let gx = 0; gx < cols; gx += 1) {
         const sx = Math.max(0, gx * TILE - MARGIN);
         const sy = Math.max(0, gy * TILE - MARGIN);
         const sw = Math.min(full.width, gx * TILE + TILE + MARGIN) - sx;
         const sh = Math.min(full.height, gy * TILE + TILE + MARGIN) - sy;
-        const tile = document.createElement('canvas');
-        tile.width = sw;
-        tile.height = sh;
-        const ctx = tile.getContext('2d');
-        if (ctx) ctx.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh);
-        const key = 'park-ground-' + idx++;
-        this.textures.addCanvas(key, tile);
-        this.add.image(sx / groundScale, sy / groundScale, key).setOrigin(0, 0).setDisplaySize(sw / groundScale, sh / groundScale).setDepth(-2000);
+        tiles.push({ sx, sy, sw, sh });
       }
     }
-    // Release the transient full-size canvas backing store right away.
-    full.width = 1;
-    full.height = 1;
+    // Uploading every tile (texture upload + mipmaps) is seconds of blocked
+    // time on phones. Nearest tiles go up now; the rest stream in through
+    // the deferred queue while the player is already inside.
+    const byDistance = [...tiles].sort((a, b) => {
+      const da = Math.hypot((a.sx + a.sw / 2) / groundScale - SPAWN.x, (a.sy + a.sh / 2) / groundScale - SPAWN.y);
+      const db = Math.hypot((b.sx + b.sw / 2) / groundScale - SPAWN.x, (b.sy + b.sh / 2) / groundScale - SPAWN.y);
+      return da - db;
+    });
+    let idx = 0;
+    const addTile = (t: { sx: number; sy: number; sw: number; sh: number }) => {
+      const tile = document.createElement('canvas');
+      tile.width = t.sw;
+      tile.height = t.sh;
+      const ctx = tile.getContext('2d');
+      if (ctx) ctx.drawImage(full, t.sx, t.sy, t.sw, t.sh, 0, 0, t.sw, t.sh);
+      const key = 'park-ground-' + idx++;
+      this.textures.addCanvas(key, tile);
+      this.add.image(t.sx / groundScale, t.sy / groundScale, key).setOrigin(0, 0).setDisplaySize(t.sw / groundScale, t.sh / groundScale).setDepth(-2000);
+      // The full-size source canvas stays alive until the last deferred
+      // tile has cropped from it.
+      if (idx >= tiles.length) {
+        full.width = 1;
+        full.height = 1;
+      }
+    };
+    for (const t of byDistance.slice(0, 2)) addTile(t);
+    for (const t of byDistance.slice(2)) this.deferredJobs.push(() => addTile(t));
+    // (The transient full-size canvas is released by the last addTile.)
   }
 
   private buildProps(): void {
@@ -918,6 +965,8 @@ class ParkScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
+    // Grass-green backdrop while far ground tiles stream in.
+    cam.setBackgroundColor(GROUND_COLORS.grass);
     cam.setBounds(0, 0, WORLD.w, WORLD.h);
     cam.startFollow(this.self.view.object, true, 0.09, 0.09);
     cam.setDeadzone(120, 80);
@@ -1244,6 +1293,12 @@ class ParkScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (!this.self) return;
+    if (this.deferredJobs.length) {
+      const sliceT0 = performance.now();
+      while (this.deferredJobs.length && performance.now() - sliceT0 < 24) {
+        (this.deferredJobs.shift() as () => void)();
+      }
+    }
     const dt = Math.min(delta, 50) / 1000;
 
     this.updateSelf(dt, time);

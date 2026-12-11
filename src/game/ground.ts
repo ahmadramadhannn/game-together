@@ -6,7 +6,7 @@ const GRASS_BOTTOM = '#8fd3a1';
 const PATH = '#f4e2ba';
 const PATH_EDGE = '#d6b98a';
 
-function paintGrass(ctx: Ctx, rng: () => number): void {
+function paintGrass(ctx: Ctx, rng: () => number, scale: number): void {
   const g = ctx.createLinearGradient(0, 0, 0, WORLD.h);
   g.addColorStop(0, GRASS_TOP);
   g.addColorStop(0.55, '#a4dda7');
@@ -30,9 +30,12 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
   ctx.restore();
 
   // Blade counts scale with the enlarged park so the new land is as
-  // lush as the original lawns.
+  // lush as the original lawns. On heavily downscaled (phone) grounds a
+  // 1px blade paints sub-pixel anyway — skip most of them and save the
+  // tens of thousands of stroke ops on weak CPUs.
   const areaScale = (WORLD.w * WORLD.h) / (4600 * 3000);
-  for (let i = 0; i < Math.round(17000 * areaScale); i += 1) {
+  const detailFactor = scale < 0.35 ? 0.15 : scale < 0.6 ? 0.45 : 1;
+  for (let i = 0; i < Math.round(17000 * areaScale * detailFactor); i += 1) {
     const x = rng() * WORLD.w;
     const y = rng() * WORLD.h;
     const light = rng() > 0.5;
@@ -45,7 +48,7 @@ function paintGrass(ctx: Ctx, rng: () => number): void {
   }
 
   // Tiny daisies, thicker near the pond and gardens.
-  for (let i = 0; i < Math.round(600 * areaScale); i += 1) {
+  for (let i = 0; i < Math.round(600 * areaScale * detailFactor); i += 1) {
     const x = rng() * WORLD.w;
     const y = 560 + rng() * (WORLD.h - 620);
     const nearWater =
@@ -77,7 +80,7 @@ function strokePath(ctx: Ctx, width: number, color: string, points: [number, num
   ctx.stroke();
 }
 
-function paintPaths(ctx: Ctx, rng: () => number): void {
+function paintPaths(ctx: Ctx, rng: () => number, scale: number): void {
   for (const path of PATHS) {
     strokePath(ctx, path.width + 16, PATH_EDGE, path.points);
     strokePath(ctx, path.width, PATH, path.points);
@@ -150,7 +153,8 @@ function paintPaths(ctx: Ctx, rng: () => number): void {
 
   // Cobbles on the snack lane, all the way east along the high street
   // into the Far East Gardens.
-  for (let x = 1500; x < WORLD.w - 150; x += 26) {
+  const cobbleStep = scale < 0.35 ? 52 : 26;
+  for (let x = 1500; x < WORLD.w - 150; x += cobbleStep) {
     for (let row = 0; row < 3; row += 1) {
       const y = 1406 + row * 44 + (x % 52 === 0 ? 10 : 0);
       ctx.fillStyle = rng() > 0.5 ? 'rgba(196, 165, 118, 0.22)' : 'rgba(255, 255, 255, 0.2)';
@@ -279,8 +283,8 @@ export function paintGround(scale = 1): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(WORLD.w * scale, WORLD.h * scale);
   ctx.scale(scale, scale);
   const rng = mulberry32(20260214);
-  paintGrass(ctx, rng);
-  paintPaths(ctx, rng);
+  paintGrass(ctx, rng, scale);
+  paintPaths(ctx, rng, scale);
   paintPond(ctx, rng, POND);
   paintPond(ctx, rng, EAST_POND);
   paintPond(ctx, rng, LAKE);

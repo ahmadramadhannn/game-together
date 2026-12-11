@@ -189,6 +189,32 @@ function makeBubble(text: string): HTMLCanvasElement {
   return canvas;
 }
 
+const PENDING_KEY = 'visitor-pending';
+
+/** Shared stand-in worn until a far-off actor's real pose set is painted. */
+function pendingTexture(scene: Phaser.Scene): string {
+  if (!scene.textures.exists(PENDING_KEY)) {
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 72;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#b8a6c9';
+    ctx.beginPath();
+    ctx.arc(24, 44, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8c39e';
+    ctx.beginPath();
+    ctx.arc(24, 18, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8a6d4f';
+    ctx.beginPath();
+    ctx.arc(24, 13, 11, Math.PI, Math.PI * 2);
+    ctx.fill();
+    scene.textures.addCanvas(PENDING_KEY, c);
+  }
+  return PENDING_KEY;
+}
+
 export class CharacterView {
   readonly actor: Actor;
   private readonly scene: Phaser.Scene;
@@ -217,10 +243,12 @@ export class CharacterView {
     this.scene = scene;
     this.actor = actor;
     this.hash = lookKey(actor.look);
-    this.ensureCurrentSet();
+    // Only the player paints their pose set up front; everyone else starts
+    // on the shared placeholder and builds for real when the camera nears.
+    if (actor.self) this.ensureCurrentSet();
 
     this.shadow = scene.add.image(actor.x, actor.y + 3, 'actor-shadow').setAlpha(0.28).setDepth(actor.y - 1);
-    this.sprite = scene.add.sprite(actor.x, actor.y, this.texKey(actor.dir, 0)).setOrigin(0.5, FEET_Y / SPRITE_H);
+    this.sprite = scene.add.sprite(actor.x, actor.y, actor.self ? this.texKey(actor.dir, 0) : pendingTexture(scene)).setOrigin(0.5, FEET_Y / SPRITE_H);
     this.sprite.setDepth(actor.y);
 
     const tagCanvas = makeTag(actor.name, actor.self);
@@ -306,6 +334,12 @@ export class CharacterView {
    * The other set is built lazily on first need — most vehicle riders never
    * sit/swim in a given session, and each set is ~0.9MB of textures.
    */
+  /** Is the pose set this actor needs right now already painted? */
+  private setReady(): boolean {
+    const needBare = this.bare && (this.actor.look.vehicle ?? 'none') !== 'none';
+    return this.builtSets.has(needBare ? this.bareHash : this.hash);
+  }
+
   private ensureCurrentSet(): void {
     if (this.bare && (this.actor.look.vehicle ?? 'none') !== 'none') {
       this.ensureSet(this.bareHash, { ...this.actor.look, vehicle: 'none' });
@@ -334,8 +368,7 @@ export class CharacterView {
   setDir(dir: Dir): void {
     if (this.actor.dir === dir) return;
     this.actor.dir = dir;
-    if (!this.actor.moving) {
-      this.ensureCurrentSet();
+    if (!this.actor.moving && this.setReady()) {
       this.sprite.setTexture(this.keyFor('idle', dir));
     }
   }
@@ -403,8 +436,15 @@ export class CharacterView {
   }
 
   update(time: number, delta: number): void {
-    this.ensureCurrentSet();
     const a = this.actor;
+    if (!this.setReady()) {
+      const v = this.scene.cameras.main.worldView;
+      const nearView = a.x > v.x - 280 && a.x < v.right + 280 && a.y > v.y - 280 && a.y < v.bottom + 280;
+      if (nearView) {
+        this.ensureCurrentSet();
+        this.sprite.setTexture(this.keyFor('idle', a.dir));
+      }
+    }
     const bob = a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14;
@@ -426,7 +466,9 @@ export class CharacterView {
     this.shadow.setScale(1 + hopT * 0.1, 1);
     this.shadow.setAlpha(0.28 - hopT * 0.12);
 
-    if (a.moving && !a.riding) {
+    if (!this.setReady()) {
+      if (this.sprite.anims.isPlaying) this.sprite.stop();
+    } else if (a.moving && !a.riding) {
       const key = this.keyFor('walk', a.dir);
       if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
         this.sprite.play(key, true);
