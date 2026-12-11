@@ -794,9 +794,21 @@ function drawVehicleBack(ctx: Ctx, vehicle: string, view: View, yaw: number, wal
       ctx.lineTo(22, 7);
     });
     const blade = Math.cos(phase);
-    fillAt(ctx, 'rgba(60,51,70,0.8)', () => ellipse(ctx, 22, 7, Math.abs(blade) * 18 + 2, 1.6));
-    fillAt(ctx, 'rgba(60,51,70,0.45)', () => ellipse(ctx, 22 + Math.sin(phase) * 11, 7.4, 6, 1));
-    fillAt(ctx, 'rgba(255,250,240,0.9)', () => ellipse(ctx, 22, 6.6, 2.4, 2.4));
+    // A faint full disc under the turning blade sells the spin at a glance,
+    // then the mast fairing and hub cap finish the rotor head.
+    fillAt(ctx, 'rgba(60,51,70,0.16)', () => ellipse(ctx, 22, 7, 21, 2.1));
+    fillAt(ctx, 'rgba(60,51,70,0.85)', () => ellipse(ctx, 22, 7, Math.abs(blade) * 20 + 2, 1.7));
+    fillAt(ctx, 'rgba(60,51,70,0.45)', () => ellipse(ctx, 22 + Math.sin(phase) * 12, 7.4, 6.5, 1));
+    fillAt(ctx, frame, () => {
+      ctx.beginPath();
+      ctx.moveTo(18.4, 12.4);
+      ctx.lineTo(25.6, 12.4);
+      ctx.lineTo(22.8, 6.8);
+      ctx.lineTo(21.2, 6.8);
+      ctx.closePath();
+      ctx.fill();
+    });
+    fillAt(ctx, 'rgba(255,250,240,0.95)', () => ellipse(ctx, 22, 6.6, 2.4, 2.4));
 
     if (side) {
       // Tail boom, fin and tail rotor behind the cabin.

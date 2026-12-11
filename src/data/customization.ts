@@ -149,7 +149,27 @@ export interface VehicleDef {
   cruise: number;
   /** Park speed in px/s while hurrying (hold Shift). */
   hurry: number;
+  /** True for rides that actually leave the ground (the mini copter). */
+  flies?: boolean;
   blurb: string;
+}
+
+/**
+ * Flight heights for rides with `flies: true`, in px above the rider's
+ * ground position. The sprite lifts by this much while the shadow stays
+ * on the ground, so altitude reads at a glance.
+ */
+/** Drifting just above the skids' shadow once the rotor spools up. */
+export const FLY_HOVER_ALT = 62;
+/** The height reached by simply rolling forward — clear of trees and stalls. */
+export const FLY_CRUISE_ALT = 108;
+/** Full climb (hold Space / the ⬆ button): the whole park at your feet. */
+export const FLY_MAX_ALT = 168;
+/** At or above this, the ride is over the rooftops: ground colliders are flown over. */
+export const FLY_SAFE_ALT = 48;
+
+export function vehicleFlies(id: string | undefined): boolean {
+  return Boolean(vehicleDef(id).flies);
 }
 
 /**
@@ -170,7 +190,7 @@ export const VEHICLES: VehicleDef[] = [
   { id: 'hoverboard', label: 'Hoverboard', icon: '🛸', cruise: 395, hurry: 490, blurb: 'A humming little board that floats you over the grass.' },
   { id: 'unicycle', label: 'Unicycle', icon: '🎪', cruise: 285, hurry: 350, blurb: 'One wheel, perfect balance, and a very smug grin.' },
   { id: 'boat', label: 'Watercraft', icon: '🚤', cruise: 445, hurry: 540, blurb: 'A little speedboat for lake days and pond detours.' },
-  { id: 'helicopter', label: 'Mini copter', icon: '🚁', cruise: 760, hurry: 880, blurb: 'A tiny rotor and a big view — buzz over the lawns.' },
+  { id: 'helicopter', label: 'Mini copter', icon: '🚁', cruise: 760, hurry: 880, flies: true, blurb: 'It really flies — lifts off, buzzes over the trees, hold Space to climb and C to land.' },
   { id: 'hotairballoon', label: 'Hot-air balloon', icon: '🎈', cruise: 235, hurry: 300, blurb: 'The slowest ride in the park. Drift, wave, repeat.' },
 ];
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FLY_MAX_ALT } from '../data/customization';
 import { characterFrame, lookKey } from './painter';
 import { EMOTE_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
 import type { LifeStep } from '../shared/life';
@@ -38,6 +39,15 @@ export interface Actor {
   rideAngle?: number;
   /** Set while the visitor is in the water: sunken, squashed, tinted wet. */
   swimming?: boolean;
+  /**
+   * Height in px above the ground for flying rides (the helicopter).
+   * 0/absent = on the ground. The park simulation eases this toward
+   * `flyTarget`; the view lifts the sprite (and its tag/bubble) by it
+   * while the shadow stays behind on the grass, shrinking as it climbs.
+   */
+  flyAlt?: number;
+  /** Where `flyAlt` is heading, in px (hover / cruise / max / landed). */
+  flyTarget?: number;
   /** Ride id ('none' on foot) — the shared life planner reads this. */
   vehicle?: string;
   // -- shared life-planner state (see shared/life.ts; solo NPCs only) --
@@ -408,7 +418,7 @@ export class CharacterView {
     const icon = EMOTE_ICONS[kind] ?? '✨';
     this.emoteIcon?.destroy();
     const t = this.scene.add
-      .text(this.actor.x, this.actor.y - 132, icon, { fontSize: '34px' })
+      .text(this.actor.x, this.actor.y - 132 - (this.actor.flyAlt ?? 0), icon, { fontSize: '34px' })
       .setOrigin(0.5, 1)
       .setDepth(90002);
     this.emoteIcon = t;
@@ -447,7 +457,17 @@ export class CharacterView {
         this.sprite.setTexture(this.keyFor('idle', a.dir));
       }
     }
-    const bob = a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
+    // Altitude: a flying ride lifts the whole sprite off its shadow.
+    // Bare poses (seated, swimming, aboard a park ride, or on foot next to
+    // the parked copter) are never airborne — the park snaps flyAlt to 0
+    // there, and the view belts-and-braces it.
+    const barePose = Boolean(a.mounted === false || a.seated || a.swimming || a.riding);
+    const alt = barePose ? 0 : (a.flyAlt ?? 0);
+    const altK = Math.min(1, alt / FLY_MAX_ALT);
+    // A copter in the air never sits still: a slow hover bob/sway that grows
+    // with altitude replaces the grounded idle bob.
+    const hoverBob = alt > 2 ? Math.sin(time * 0.0024 + a.x * 0.013 + a.y * 0.007) * (2 + 3 * altK) : 0;
+    const bob = alt > 2 ? hoverBob : a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14;
 
@@ -455,11 +475,13 @@ export class CharacterView {
     // A rider's feet are already placed on the vehicle floor by the park.
     const seatDrop = a.seated && !a.riding ? 10 : 0;
     const swimSink = a.swimming ? 16 : 0;
-    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop + swimSink);
+    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop + swimSink - alt);
     // Depth follows the feet (rounded), not the visual bob: setDepth marks
     // the display list depth-dirty, and re-sorting ~900 park objects every
     // frame because an idle sprite bobs ±1px is pure waste on phones.
-    const spriteDepth = Math.round(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y);
+    // In the air the depth rides up with the altitude, so the copter draws
+    // over the canopies and rooftops it is flying above.
+    const spriteDepth = Math.round(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y + alt);
     if (spriteDepth !== this.spriteDepth) {
       this.spriteDepth = spriteDepth;
       this.sprite.setDepth(spriteDepth);
@@ -476,17 +498,29 @@ export class CharacterView {
       if (a.swimming) this.sprite.setTint(0x8fcbe8);
       else this.sprite.clearTint();
     }
-    this.shadow.setScale(1 + hopT * 0.1, 1);
-    this.shadow.setAlpha(0.28 - hopT * 0.12);
+    // The shadow stays on the grass and thins/shrinks with altitude — the
+    // oldest trick for reading height in a 2.5D park.
+    this.shadow.setScale((1 + hopT * 0.1) * (1 - 0.45 * altK), 1 - 0.3 * altK);
+    this.shadow.setAlpha(Math.max(0.06, 0.28 - hopT * 0.12 - 0.17 * altK));
 
+    // A helicopter's rotor spins whenever it is off the ground — even
+    // hovering still — so the walk cycle (which turns the rotor) keeps
+    // playing while airborne, banking gently into the travel direction.
+    const rotorOn = alt > 2 && !barePose;
     if (!this.setReady()) {
       if (this.sprite.anims.isPlaying) this.sprite.stop();
-    } else if (a.moving && !a.riding) {
+    } else if ((a.moving && !a.riding) || rotorOn) {
       const key = this.keyFor('walk', a.dir);
       if (this.sprite.anims.currentAnim?.key !== key || !this.sprite.anims.isPlaying) {
         this.sprite.play(key, true);
       }
-      this.sprite.setAngle((a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0) * 1.5);
+      if (rotorOn) {
+        const bank = a.moving ? (a.dir === 'left' ? -4 : a.dir === 'right' ? 4 : 0) : 0;
+        const sway = Math.sin(time * 0.0016 + a.y * 0.01) * 1.6 * altK;
+        this.sprite.setAngle(bank + sway);
+      } else {
+        this.sprite.setAngle((a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0) * 1.5);
+      }
     } else {
       if (this.sprite.anims.isPlaying) this.sprite.stop();
       const blink = time < this.blinkAt + 160;
@@ -506,7 +540,7 @@ export class CharacterView {
     else if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
     else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
-    this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY);
+    this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - alt);
     if (this.tagHidden) this.tag.setAlpha(0);
     else if (!a.self && a.npc) {
       const away = Math.hypot(a.x - this.focusX, a.y - this.focusY);
@@ -535,7 +569,7 @@ export class CharacterView {
         // player, not speaking. The chat log still records the line.
         const view = this.scene.cameras.main.worldView;
         const halfW = this.bubble.displayWidth / 2;
-        const baseY = a.y - this.bubbleLift + hopY;
+        const baseY = a.y - this.bubbleLift + hopY - alt;
         const left = view.x + halfW + 12;
         const right = view.right - halfW - 12;
         const x = left <= right ? Math.min(right, Math.max(left, a.x)) : a.x;
