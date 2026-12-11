@@ -12,5 +12,14 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1600,
+    rolldownOptions: {
+      output: {
+        // Phaser rarely changes between deploys; its own chunk stays
+        // cache-valid while app code ships in smaller pieces.
+        codeSplitting: {
+          groups: [{ name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ }],
+        },
+      },
+    },
   },
 });

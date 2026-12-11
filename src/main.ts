@@ -1,5 +1,8 @@
 import './style.css';
-import { createPark, type ParkHandle } from './game/park';
+// The park engine (Phaser + world) loads lazily on the first trip through
+// the gates: the splash and dressing room stay a small, fast first paint
+// instead of parsing a ~1.7MB bundle before anything is interactive.
+import type { createPark, ParkHandle } from './game/park';
 import { parkAudio } from './game/audio';
 import { loadProfile } from './data/profile';
 import { Creator } from './ui/creator';
@@ -331,7 +334,8 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
   await waitForFonts();
 
   try {
-    handle = createPark({ name: payload.name, look: payload.look, pass: payload.pass }, payload.mode, {
+    const { createPark: freshPark } = await import('./game/park');
+    handle = freshPark({ name: payload.name, look: payload.look, pass: payload.pass }, payload.mode, {
       onReady: () => {
         if (!handle) return;
         finishBoot();
