@@ -6,19 +6,23 @@ const GRASS_BOTTOM = '#8fd3a1';
 const PATH = '#f4e2ba';
 const PATH_EDGE = '#d6b98a';
 
-function paintGrass(ctx: Ctx, rng: () => number, scale: number): void {
+/** A tile's worth of world-space (the part of the park one canvas covers). */
+export interface GroundRect { x0: number; y0: number; x1: number; y1: number }
+
+function paintGrass(ctx: Ctx, rng: () => number, scale: number, rect: GroundRect): void {
   const g = ctx.createLinearGradient(0, 0, 0, WORLD.h);
   g.addColorStop(0, GRASS_TOP);
   g.addColorStop(0.55, '#a4dda7');
   g.addColorStop(1, GRASS_BOTTOM);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillRect(rect.x0, rect.y0, rect.x1 - rect.x0, rect.y1 - rect.y0);
 
   // Mowing stripes give the lawn a soft, cared-for texture.
   ctx.save();
   ctx.globalAlpha = 0.045;
   ctx.fillStyle = '#ffffff';
   for (let i = -WORLD.h; i < WORLD.w + WORLD.h; i += 150) {
+    if (i > rect.x1 || i + 75 + WORLD.h < rect.x0) continue;
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i + 75, 0);
@@ -32,12 +36,16 @@ function paintGrass(ctx: Ctx, rng: () => number, scale: number): void {
   // Blade counts scale with the enlarged park so the new land is as
   // lush as the original lawns. On heavily downscaled (phone) grounds a
   // 1px blade paints sub-pixel anyway — skip most of them and save the
-  // tens of thousands of stroke ops on weak CPUs.
+  // tens of thousands of stroke ops on weak CPUs. Counts are pro-rated
+  // by tile area so a tiled paint matches the old whole-park density.
   const areaScale = (WORLD.w * WORLD.h) / (4600 * 3000);
   const detailFactor = scale < 0.35 ? 0.15 : scale < 0.6 ? 0.45 : 1;
-  for (let i = 0; i < Math.round(17000 * areaScale * detailFactor); i += 1) {
-    const x = rng() * WORLD.w;
-    const y = rng() * WORLD.h;
+  const rectW = rect.x1 - rect.x0;
+  const rectH = rect.y1 - rect.y0;
+  const areaFraction = (rectW * rectH) / (WORLD.w * WORLD.h);
+  for (let i = 0; i < Math.round(17000 * areaScale * detailFactor * areaFraction); i += 1) {
+    const x = rect.x0 + rng() * rectW;
+    const y = rect.y0 + rng() * rectH;
     const light = rng() > 0.5;
     ctx.strokeStyle = light ? 'rgba(225, 255, 208, 0.5)' : 'rgba(72, 138, 92, 0.24)';
     ctx.lineWidth = 1.1;
@@ -48,9 +56,12 @@ function paintGrass(ctx: Ctx, rng: () => number, scale: number): void {
   }
 
   // Tiny daisies, thicker near the pond and gardens.
-  for (let i = 0; i < Math.round(600 * areaScale * detailFactor); i += 1) {
-    const x = rng() * WORLD.w;
-    const y = 560 + rng() * (WORLD.h - 620);
+  const daisyTop = Math.max(560, rect.y0);
+  const daisyBottom = Math.min(WORLD.h - 60, rect.y1);
+  const daisyCount = daisyBottom > daisyTop ? Math.round(600 * areaScale * detailFactor * areaFraction) : 0;
+  for (let i = 0; i < daisyCount; i += 1) {
+    const x = rect.x0 + rng() * rectW;
+    const y = daisyTop + rng() * (daisyBottom - daisyTop);
     const nearWater =
       Math.hypot((x - POND.x) / 1.2, y - POND.y) < 380 ||
       Math.hypot((x - EAST_POND.x) / 1.2, y - EAST_POND.y) < 380 ||
@@ -80,8 +91,18 @@ function strokePath(ctx: Ctx, width: number, color: string, points: [number, num
   ctx.stroke();
 }
 
-function paintPaths(ctx: Ctx, rng: () => number, scale: number): void {
+function paintPaths(ctx: Ctx, rng: () => number, scale: number, rect: GroundRect): void {
   for (const path of PATHS) {
+    // Skip paths whose (padded) bounds miss this tile entirely.
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [px, py] of path.points) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    const pad = path.width / 2 + 16;
+    if (maxX + pad < rect.x0 || minX - pad > rect.x1 || maxY + pad < rect.y0 || minY - pad > rect.y1) continue;
     strokePath(ctx, path.width + 16, PATH_EDGE, path.points);
     strokePath(ctx, path.width, PATH, path.points);
   }
@@ -155,6 +176,7 @@ function paintPaths(ctx: Ctx, rng: () => number, scale: number): void {
   // into the Far East Gardens.
   const cobbleStep = scale < 0.35 ? 52 : 26;
   for (let x = 1500; x < WORLD.w - 150; x += cobbleStep) {
+    if (x < rect.x0 - 24 || x > rect.x1 + 24 || rect.y1 < 1390 || rect.y0 > 1530) continue;
     for (let row = 0; row < 3; row += 1) {
       const y = 1406 + row * 44 + (x % 52 === 0 ? 10 : 0);
       ctx.fillStyle = rng() > 0.5 ? 'rgba(196, 165, 118, 0.22)' : 'rgba(255, 255, 255, 0.2)';
@@ -277,14 +299,22 @@ function paintJetty(ctx: Ctx): void {
   fillAt(ctx, 'rgba(255,255,255,0.14)', () => rr(ctx, x - 74, y - 7, 148, 3, 1.5));
 }
 
-// `scale` paints the whole park smaller (e.g. 0.67 on phones) so the single
-// ground texture stays well under the GPU texture limit and memory budget.
-export function paintGround(scale = 1): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(WORLD.w * scale, WORLD.h * scale);
+// `scale` paints the park smaller (e.g. 0.23 on phones) so the ground
+// textures stay well under GPU limits and memory budgets. Each tile is
+// painted directly into its own canvas (sx/sy/sw/sh are canvas pixels in
+// the whole-park image) instead of painting one giant canvas and slicing
+// copies out of it: no multi-megapixel transient canvas, no drawImage
+// copies — the tile canvas Phaser keeps is the only CPU-side copy.
+// Geometry is painted in absolute world coordinates (the translate keeps
+// gradients/stripes aligned across tiles); scatter is seeded per tile.
+export function paintGroundTile(scale: number, sx: number, sy: number, sw: number, sh: number): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(sw, sh);
   ctx.scale(scale, scale);
-  const rng = mulberry32(20260214);
-  paintGrass(ctx, rng, scale);
-  paintPaths(ctx, rng, scale);
+  ctx.translate(-sx / scale, -sy / scale);
+  const rect: GroundRect = { x0: sx / scale, y0: sy / scale, x1: (sx + sw) / scale, y1: (sy + sh) / scale };
+  const rng = mulberry32((20260214 ^ Math.imul(sx + 1, 73856093) ^ Math.imul(sy + 1, 19349663)) >>> 0);
+  paintGrass(ctx, rng, scale, rect);
+  paintPaths(ctx, rng, scale, rect);
   paintPond(ctx, rng, POND);
   paintPond(ctx, rng, EAST_POND);
   paintPond(ctx, rng, LAKE);
@@ -296,14 +326,14 @@ export function paintGround(scale = 1): HTMLCanvasElement {
   light.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
   light.addColorStop(1, 'rgba(110, 180, 150, 0.12)');
   ctx.fillStyle = light;
-  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillRect(rect.x0, rect.y0, rect.x1 - rect.x0, rect.y1 - rect.y0);
 
   // Vignette so the painted edges settle into the park.
   const vg = ctx.createRadialGradient(WORLD.w / 2, WORLD.h / 2, WORLD.h * 0.25, WORLD.w / 2, WORLD.h / 2, WORLD.w * 0.72);
   vg.addColorStop(0, 'rgba(40, 70, 50, 0)');
   vg.addColorStop(1, 'rgba(40, 70, 50, 0.18)');
   ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillRect(rect.x0, rect.y0, rect.x1 - rect.x0, rect.y1 - rect.y0);
 
   return canvas;
 }

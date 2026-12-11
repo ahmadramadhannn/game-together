@@ -3,7 +3,7 @@ import { canvasOf, ellipse, fillAt, rgba, rr, strokeAt } from './art';
 import { CharacterView, type Actor } from './character-view';
 import { Wildlife } from './animals';
 import { parkAudio } from './audio';
-import { GROUND_COLORS, paintGround } from './ground';
+import { GROUND_COLORS, paintGroundTile } from './ground';
 import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
@@ -777,12 +777,12 @@ class ParkScene extends Phaser.Scene {
     const phoneLike = TOUCH || smallScreen || maxTex <= 4096 || (deviceMemory !== undefined && deviceMemory <= 4);
     const pixelBudget = phoneLike ? 3_000_000 : 14_000_000;
     const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), maxTex / WORLD.w, maxTex / WORLD.h);
-    const paintT0 = performance.now();
-    const full = paintGround(groundScale);
-    console.info(`[boot] paintGround(scale=${groundScale.toFixed(2)}): ${Math.round(performance.now() - paintT0)}ms`);
+    const fullW = Math.ceil(WORLD.w * groundScale);
+    const fullH = Math.ceil(WORLD.h * groundScale);
+    console.info(`[boot] ground tiles at scale=${groundScale.toFixed(2)} (${fullW}x${fullH})`);
     const TILE = 1024;
-    const cols = Math.ceil(full.width / TILE);
-    const rows = Math.ceil(full.height / TILE);
+    const cols = Math.ceil(fullW / TILE);
+    const rows = Math.ceil(fullH / TILE);
     // Tiles overlap by a few source pixels: drawn exactly edge-to-edge, the
     // fractional world positions/sizes leave 1px seams (clear colour poking
     // through, plus mipmap edge bleed) at every boundary.
@@ -792,8 +792,8 @@ class ParkScene extends Phaser.Scene {
       for (let gx = 0; gx < cols; gx += 1) {
         const sx = Math.max(0, gx * TILE - MARGIN);
         const sy = Math.max(0, gy * TILE - MARGIN);
-        const sw = Math.min(full.width, gx * TILE + TILE + MARGIN) - sx;
-        const sh = Math.min(full.height, gy * TILE + TILE + MARGIN) - sy;
+        const sw = Math.min(fullW, gx * TILE + TILE + MARGIN) - sx;
+        const sh = Math.min(fullH, gy * TILE + TILE + MARGIN) - sy;
         tiles.push({ sx, sy, sw, sh });
       }
     }
@@ -807,20 +807,12 @@ class ParkScene extends Phaser.Scene {
     });
     let idx = 0;
     const addTile = (t: { sx: number; sy: number; sw: number; sh: number }) => {
-      const tile = document.createElement('canvas');
-      tile.width = t.sw;
-      tile.height = t.sh;
-      const ctx = tile.getContext('2d');
-      if (ctx) ctx.drawImage(full, t.sx, t.sy, t.sw, t.sh, 0, 0, t.sw, t.sh);
+      // Painted straight into the tile canvas (see paintGroundTile) — no
+      // whole-park transient canvas held alive while tiles stream in.
+      const tile = paintGroundTile(groundScale, t.sx, t.sy, t.sw, t.sh);
       const key = 'park-ground-' + idx++;
       this.textures.addCanvas(key, tile);
       this.add.image(t.sx / groundScale, t.sy / groundScale, key).setOrigin(0, 0).setDisplaySize(t.sw / groundScale, t.sh / groundScale).setDepth(-2000);
-      // The full-size source canvas stays alive until the last deferred
-      // tile has cropped from it.
-      if (idx >= tiles.length) {
-        full.width = 1;
-        full.height = 1;
-      }
     };
     // Phones sync only the spawn tile before the gates open (it covers the
     // whole first view); every extra synchronous tile upload+mipmap pair
@@ -828,7 +820,6 @@ class ParkScene extends Phaser.Scene {
     const syncTiles = TOUCH ? 1 : 2;
     for (const t of byDistance.slice(0, syncTiles)) addTile(t);
     for (const t of byDistance.slice(syncTiles)) this.deferredJobs.push(() => addTile(t));
-    // (The transient full-size canvas is released by the last addTile.)
   }
 
   private buildProps(): void {
