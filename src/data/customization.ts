@@ -160,12 +160,18 @@ export interface VehicleDef {
 export const VEHICLES: VehicleDef[] = [
   { id: 'none', label: 'On foot', icon: '🚶', cruise: 185, hurry: 285, blurb: 'Your own two feet — the classic stroll.' },
   { id: 'bicycle', label: 'Bicycle', icon: '🚲', cruise: 415, hurry: 515, blurb: 'Pedal power for the long lanes.' },
+  { id: 'longbike', label: 'Long bike', icon: '🚴‍♀️', cruise: 425, hurry: 525, blurb: 'A four-seat tandem — room for the whole crew, pedals optional.' },
   { id: 'scooter', label: 'Kick scooter', icon: '🛴', cruise: 345, hurry: 425, blurb: 'Kick, glide, kick, glide.' },
   { id: 'wheelchair', label: 'Wheelchair', icon: '♿', cruise: 310, hurry: 385, blurb: 'Big wheels, smooth rolling, zero pedalling.' },
   { id: 'skateboard', label: 'Skateboard', icon: '🛹', cruise: 375, hurry: 465, blurb: 'Hop on and roll — mind the fountain plaza.' },
   { id: 'tricycle', label: 'Tricycle', icon: '🚴', cruise: 300, hurry: 370, blurb: 'Three wheels, a basket, and all the time in the world.' },
   { id: 'moped', label: 'Moped', icon: '🛵', cruise: 575, hurry: 700, blurb: 'For Far East trips and very important detours.' },
   { id: 'parkcart', label: 'Park cart', icon: '🛺', cruise: 450, hurry: 545, blurb: 'A leisurely four-wheeled bench on wheels.' },
+  { id: 'hoverboard', label: 'Hoverboard', icon: '🛸', cruise: 395, hurry: 490, blurb: 'A humming little board that floats you over the grass.' },
+  { id: 'unicycle', label: 'Unicycle', icon: '🎪', cruise: 285, hurry: 350, blurb: 'One wheel, perfect balance, and a very smug grin.' },
+  { id: 'boat', label: 'Watercraft', icon: '🚤', cruise: 445, hurry: 540, blurb: 'A little speedboat for lake days and pond detours.' },
+  { id: 'helicopter', label: 'Mini copter', icon: '🚁', cruise: 760, hurry: 880, blurb: 'A tiny rotor and a big view — buzz over the lawns.' },
+  { id: 'hotairballoon', label: 'Hot-air balloon', icon: '🎈', cruise: 235, hurry: 300, blurb: 'The slowest ride in the park. Drift, wave, repeat.' },
 ];
 
 export function vehicleDef(id: string | undefined): VehicleDef {

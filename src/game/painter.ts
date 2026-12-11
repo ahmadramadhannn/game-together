@@ -464,7 +464,7 @@ function drawHat(ctx: Ctx, id: string, col: Colors, view: View, walk: number): v
 
 // -------------------------------------------------------------- outfits ---
 
-const SEATED_VEHICLES = ['bicycle', 'tricycle', 'wheelchair', 'moped', 'parkcart'];
+const SEATED_VEHICLES = ['bicycle', 'longbike', 'tricycle', 'wheelchair', 'moped', 'parkcart', 'helicopter', 'boat', 'unicycle', 'hotairballoon'];
 
 /** Where the shoes rest on a ridden vehicle (sprite coords); pedals crank with `walk`. */
 function vehicleShoeSpots(vehicle: string, view: View, yaw: number, walk: number): { x: number; y: number }[] {
@@ -472,9 +472,20 @@ function vehicleShoeSpots(vehicle: string, view: View, yaw: number, walk: number
   if (view === 'side') {
     if (vehicle === 'wheelchair') return [{ x: 22 + yaw * 7.5, y: 55.2 }, { x: 22 + yaw * 6.2, y: 55.8 }];
     if (vehicle === 'moped' || vehicle === 'parkcart') return [{ x: 22 + yaw * 4, y: 54.6 }, { x: 22 - yaw * 2.5, y: 55.2 }];
-    // Bicycle / tricycle: shoes ride opposite ends of the crank.
+    if (vehicle === 'helicopter') return [{ x: 22 + yaw * 6, y: 55.6 }, { x: 22 + yaw * 3, y: 56.2 }];
+    if (vehicle === 'boat') return [{ x: 22 + yaw * 3, y: 55.8 }, { x: 22 - yaw * 2, y: 56.2 }];
+    if (vehicle === 'hotairballoon') return [{ x: 22 + yaw * 2.5, y: 56.4 }, { x: 22 - yaw * 2.5, y: 56.6 }];
+    // Unicycle: one foot on each crank arm.
+    if (vehicle === 'unicycle') {
+      const ph = walk * Math.PI * 2;
+      return [
+        { x: 22 + Math.cos(ph) * 3, y: 54.8 + Math.sin(ph) * 1.4 },
+        { x: 22 - Math.cos(ph) * 3, y: 54.8 - Math.sin(ph) * 1.4 },
+      ];
+    }
+    // Bicycle / long bike / tricycle: shoes ride opposite ends of the crank.
     const ph = walk * Math.PI * 2;
-    const cx = 22 + yaw * 1;
+    const cx = 22 + yaw * (vehicle === 'longbike' ? 2 : 1);
     return [
       { x: cx + Math.cos(ph) * 3.2 * yaw, y: 53.8 + Math.sin(ph) * 1.7 },
       { x: cx - Math.cos(ph) * 3.2 * yaw, y: 53.8 - Math.sin(ph) * 1.7 },
@@ -482,6 +493,11 @@ function vehicleShoeSpots(vehicle: string, view: View, yaw: number, walk: number
   }
   if (vehicle === 'wheelchair') return [{ x: 17.8, y: 55.4 }, { x: 26.2, y: 55.4 }];
   if (vehicle === 'moped' || vehicle === 'parkcart') return [{ x: 18.4, y: 55 }, { x: 25.6, y: 55 }];
+  if (vehicle === 'longbike') return [{ x: 17.4, y: 54.8 }, { x: 26.6, y: 54.8 }];
+  if (vehicle === 'helicopter') return [{ x: 19.4, y: 55.6 }, { x: 24.6, y: 55.6 }];
+  if (vehicle === 'boat') return [{ x: 18.2, y: 55.8 }, { x: 25.8, y: 55.8 }];
+  if (vehicle === 'unicycle') return [{ x: 19.4, y: 55.2 }, { x: 24.6, y: 55.2 }];
+  if (vehicle === 'hotairballoon') return [{ x: 18.6, y: 56.4 }, { x: 25.4, y: 56.4 }];
   return [
     { x: 18.3, y: 54.8 - (step > 0 ? 1.6 : 0) },
     { x: 25.7, y: 54.8 - (step < 0 ? 1.6 : 0) },
@@ -502,6 +518,12 @@ const VEHICLE_FRAME: Record<string, string> = {
   skateboard: '#ffb84d',
   moped: '#ff9f6b',
   parkcart: '#6db56f',
+  longbike: '#ff9f43',
+  hoverboard: '#7c5cff',
+  unicycle: '#ff6b9d',
+  boat: '#38b6c8',
+  helicopter: '#5aa9e6',
+  hotairballoon: '#ff8a5c',
 };
 
 function wheelSide(ctx: Ctx, x: number, y: number, r: number, phase: number): void {
@@ -656,6 +678,199 @@ function drawVehicleBack(ctx: Ctx, vehicle: string, view: View, yaw: number, wal
       if (view === 'back') fillAt(ctx, '#8a5a3c', () => rr(ctx, 10, 35, 24, 12, 3.5));
     }
   }
+
+  if (vehicle === 'longbike') {
+    if (side) {
+      const rearX = 22 - yaw * 13;
+      const frontX = 22 + yaw * 14;
+      wheelSide(ctx, rearX, 54.5, 6.4, phase);
+      wheelSide(ctx, frontX, 54.5, 6.4, phase);
+      // One long step-through frame instead of a single diamond.
+      frameLine(ctx, frame, 2.8, [[rearX, 54.5], [22 - yaw * 7, 49], [22 + yaw * 5, 47.5], [frontX, 54.5]]);
+      frameLine(ctx, frame, 2.2, [[22 - yaw * 7, 49], [22 - yaw * 6, 42.5]]);
+      // Bench saddle with cushions for the whole crew.
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 12, 41.8, 20, 3.4, 1.7));
+      for (const sx of [15, 22, 29]) {
+        fillAt(ctx, '#8a5a3c', () => ellipse(ctx, sx, 41.8, 3.4, 1.7));
+      }
+      fillAt(ctx, '#8a5a3c', () => rr(ctx, 22 - yaw * 10 - 1.6, 37.4, 3.2, 5.6, 1.4));
+      fillAt(ctx, '#d9cdb4', () => ellipse(ctx, 22 - yaw * 1, 49.8, 3, 3));
+    } else {
+      wheelFront(ctx, 22, 55.5, 2.6, 6);
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 12, 42.4, 20, 3.2, 1.6));
+      frameLine(ctx, frame, 2.2, [[22, 50], [22, 46]]);
+      frameLine(ctx, frame, 2, [[7, 57.5], [22, 52], [37, 57.5]]);
+      fillAt(ctx, frame, () => {
+        rr(ctx, 6.5, 50.4, 2.4, 7.2, 1.2);
+        rr(ctx, 35.1, 50.4, 2.4, 7.2, 1.2);
+      });
+    }
+    return;
+  }
+
+  if (vehicle === 'hoverboard') {
+    if (side) {
+      fillAt(ctx, 'rgba(124,92,255,0.26)', () => ellipse(ctx, 22, 60.8, 14, 3.2));
+      fillAt(ctx, frame, () => rr(ctx, 9.5, 57.4, 25, 3.6, 1.8));
+      fillAt(ctx, '#fff3c4', () => rr(ctx, 12, 57.8, 20, 1.2, 0.6));
+      fillAt(ctx, 'rgba(124,92,255,0.8)', () => ellipse(ctx, 22, 60.6, 8, 1.6));
+    } else {
+      fillAt(ctx, 'rgba(124,92,255,0.3)', () => ellipse(ctx, 22, 60.6, 12, 3));
+      fillAt(ctx, frame, () => ellipse(ctx, 22, 58.6, 11, 2.6));
+      fillAt(ctx, '#fff3c4', () => ellipse(ctx, 22, 58.2, 9, 1.2));
+    }
+    return;
+  }
+
+  if (vehicle === 'unicycle') {
+    if (side) {
+      wheelSide(ctx, 22, 54.6, 9.2, phase);
+      frameLine(ctx, frame, 2.2, [[22, 45.2], [22, 48.6]]);
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 18.2, 43.2, 7.6, 2.6, 1.3));
+      fillAt(ctx, '#d9cdb4', () => ellipse(ctx, 22, 54.6, 2, 2));
+      frameLine(ctx, '#3c3346', 2, [[22, 54.6], [22 + Math.cos(phase) * 3.4, 54.6 + Math.sin(phase) * 1.6]]);
+    } else {
+      wheelFront(ctx, 22, 54.6, 2.6, 9.2);
+      fillAt(ctx, frame, () => {
+        rr(ctx, 17.6, 45.4, 2.2, 7, 1.1);
+        rr(ctx, 24.2, 45.4, 2.2, 7, 1.1);
+      });
+      fillAt(ctx, '#6d4a35', () => rr(ctx, 18.2, 43.2, 7.6, 2.6, 1.3));
+      fillAt(ctx, '#d9cdb4', () => ellipse(ctx, 22, 54.6, 2, 2));
+    }
+    return;
+  }
+
+  if (vehicle === 'boat') {
+    if (side) {
+      const bow = 22 + yaw * 18;
+      const stern = 22 - yaw * 16;
+      fillAt(ctx, frame, () => {
+        ctx.moveTo(stern, 50);
+        ctx.quadraticCurveTo(22 - yaw * 12, 62, 22, 61);
+        ctx.quadraticCurveTo(22 + yaw * 13, 60, bow, 49);
+        ctx.quadraticCurveTo(22 + yaw * 6, 45.5, 22 - yaw * 2, 46.5);
+        ctx.lineTo(22 - yaw * 9, 47.5);
+        ctx.closePath();
+      });
+      fillAt(ctx, '#fff6e6', () => ellipse(ctx, 22, 51.2, 13, 3.2));
+      fillAt(ctx, '#8a5a3c', () => ellipse(ctx, 22, 54.2, 10, 2.6));
+      fillAt(ctx, '#3c3346', () => rr(ctx, stern - (yaw > 0 ? 3 : 0), 44, 3.2, 8, 1.4));
+      const flagX = 22 - yaw * 12;
+      strokeAt(ctx, '#8a6748', 1.4, () => {
+        ctx.moveTo(flagX, 47);
+        ctx.lineTo(flagX, 37.5);
+      });
+      fillAt(ctx, '#ff6b6b', () => {
+        ctx.moveTo(flagX, 37.5);
+        ctx.lineTo(flagX + yaw * 6, 39.4);
+        ctx.lineTo(flagX, 41.2);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else {
+      fillAt(ctx, frame, () => {
+        ctx.moveTo(22, 61);
+        ctx.quadraticCurveTo(7, 57, 8, 48);
+        ctx.lineTo(36, 48);
+        ctx.quadraticCurveTo(37, 57, 22, 61);
+        ctx.closePath();
+      });
+      fillAt(ctx, '#fff6e6', () => rr(ctx, 12.5, 48.6, 19, 2.8, 1.4));
+      fillAt(ctx, '#8a5a3c', () => rr(ctx, 15.5, 51.8, 13, 3, 1.4));
+      fillAt(ctx, 'rgba(127,191,255,0.55)', () => ellipse(ctx, 22, 55.6, 8, 2.4));
+      strokeAt(ctx, '#d9cdb4', 1.4, () => {
+        ctx.moveTo(9, 48.4);
+        ctx.quadraticCurveTo(22, 44.6, 35, 48.4);
+      });
+    }
+    return;
+  }
+
+  if (vehicle === 'helicopter') {
+    // Rotor mast and spinning blade blur (the head is painted over the mast).
+    strokeAt(ctx, '#3c3346', 2.2, () => {
+      ctx.moveTo(22, 26);
+      ctx.lineTo(22, 7);
+    });
+    const blade = Math.cos(phase);
+    fillAt(ctx, 'rgba(60,51,70,0.8)', () => ellipse(ctx, 22, 7, Math.abs(blade) * 18 + 2, 1.6));
+    fillAt(ctx, 'rgba(60,51,70,0.45)', () => ellipse(ctx, 22 + Math.sin(phase) * 11, 7.4, 6, 1));
+    fillAt(ctx, 'rgba(255,250,240,0.9)', () => ellipse(ctx, 22, 6.6, 2.4, 2.4));
+
+    if (side) {
+      // Tail boom, fin and tail rotor behind the cabin.
+      frameLine(ctx, frame, 5, [[22 - yaw * 2, 53], [22 - yaw * 19, 48.5]]);
+      fillAt(ctx, frame, () => {
+        ctx.moveTo(22 - yaw * 19, 48.5);
+        ctx.lineTo(22 - yaw * 19, 43.6);
+        ctx.lineTo(22 - yaw * 15.5, 47);
+        ctx.closePath();
+        ctx.fill();
+      });
+      strokeAt(ctx, 'rgba(255,250,240,0.85)', 1.1, () => {
+        ctx.moveTo(22 - yaw * 19 - Math.cos(phase) * 4, 46.6 - Math.sin(phase) * 4);
+        ctx.lineTo(22 - yaw * 19 + Math.cos(phase) * 4, 46.6 + Math.sin(phase) * 4);
+      });
+      fillAt(ctx, frame, () => ellipse(ctx, 22 - yaw * 1, 55, 13, 7.4));
+      fillAt(ctx, '#fff6e6', () => ellipse(ctx, 22 - yaw * 1, 52.4, 9, 3.4));
+      fillAt(ctx, 'rgba(127,191,255,0.75)', () => ellipse(ctx, 22 + yaw * 4, 51.4, 5.6, 3.2));
+      fillAt(ctx, '#3c3346', () => rr(ctx, 12, 61, 21, 2, 1));
+      strokeAt(ctx, '#3c3346', 1.6, () => {
+        ctx.moveTo(15, 55);
+        ctx.lineTo(15, 61);
+        ctx.moveTo(29, 55);
+        ctx.lineTo(29, 61);
+      });
+    } else {
+      fillAt(ctx, frame, () => rr(ctx, 10.5, 44.5, 23, 15, 7));
+      fillAt(ctx, '#fff6e6', () => rr(ctx, 13, 42, 18, 3.4, 1.7));
+      fillAt(ctx, 'rgba(127,191,255,0.8)', () => rr(ctx, 14, 45.5, 16, 6.4, 3.2));
+      fillAt(ctx, '#3c3346', () => rr(ctx, 9, 61, 26, 2, 1));
+      strokeAt(ctx, '#3c3346', 1.6, () => {
+        ctx.moveTo(13, 56);
+        ctx.lineTo(13, 61);
+        ctx.moveTo(31, 56);
+        ctx.lineTo(31, 61);
+      });
+      fillAt(ctx, 'rgba(255,255,255,0.28)', () => rr(ctx, 12, 45, 20, 2.4, 1.2));
+    }
+    return;
+  }
+
+  if (vehicle === 'hotairballoon') {
+    // Striped envelope, then the ropes down to the basket.
+    ctx.save();
+    ctx.beginPath();
+    ellipse(ctx, 22, 14, 15, 13.5);
+    ctx.clip();
+    fillAt(ctx, '#ff8a5c', () => ctx.fillRect(0, 0, 44, 30));
+    for (let i = 0; i < 5; i += 1) {
+      ctx.fillStyle = i % 2 ? '#ffd98a' : '#fff6e6';
+      ctx.beginPath();
+      ctx.moveTo(22, -2);
+      ctx.lineTo(22 + (i - 2) * 8 - 3, 30);
+      ctx.lineTo(22 + (i - 2) * 8 + 3, 30);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    strokeAt(ctx, 'rgba(52,38,63,0.35)', 1.2, () => ellipse(ctx, 22, 14, 15, 13.5));
+    fillAt(ctx, 'rgba(255,255,255,0.4)', () => ellipse(ctx, 16, 8, 4.5, 2.8, -0.5));
+    strokeAt(ctx, '#8a6748', 1, () => {
+      ctx.moveTo(10, 22);
+      ctx.lineTo(14.5, 45);
+      ctx.moveTo(34, 22);
+      ctx.lineTo(29.5, 45);
+      ctx.moveTo(18, 26);
+      ctx.lineTo(18.5, 45);
+      ctx.moveTo(26, 26);
+      ctx.lineTo(25.5, 45);
+    });
+    // The wicker basket's back rim; its front panel is painted over the legs.
+    fillAt(ctx, '#d9a06b', () => rr(ctx, 12.5, 45.6, 19, 3.2, 1.6));
+    return;
+  }
 }
 
 function drawVehicleFront(
@@ -763,6 +978,100 @@ function drawVehicleFront(
         ellipse(ctx, 32, 50.5, 1.8, 1.8);
       });
     }
+  }
+
+  if (vehicle === 'longbike') {
+    if (side) {
+      frameLine(ctx, '#3c3346', 2, [[22 + yaw * 14, 46.5], [22 + yaw * 13, 41.5]]);
+      frameLine(ctx, '#3c3346', 1.8, [[22 + yaw * 9.5, 41.5], [22 + yaw * 15.5, 41.5]]);
+      grip(ctx, col, [[22 + yaw * 13, 42.2]], sleeve);
+      // Front basket with a baguette poking out.
+      fillAt(ctx, '#d9a06b', () => rr(ctx, 22 + yaw * 16 - 3, 43.2, 7, 5.5, 1.2));
+      fillAt(ctx, '#b97f4a', () => rr(ctx, 22 + yaw * 16 - 3, 43.2, 7, 1.6, 0.8));
+      fillAt(ctx, '#f2c77c', () => {
+        ctx.beginPath();
+        ctx.moveTo(22 + yaw * 16 - 2, 43.4);
+        ctx.lineTo(22 + yaw * 16 + 4, 40.2);
+        ctx.lineTo(22 + yaw * 16 + 4.6, 41.4);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else {
+      frameLine(ctx, '#3c3346', 2, [[8, 45.5], [22, 48.5], [36, 45.5]]);
+      grip(ctx, col, [[8.5, 46], [35.5, 46]], sleeve);
+      fillAt(ctx, '#d9a06b', () => rr(ctx, 15.5, 48.4, 13, 5.6, 1.6));
+      fillAt(ctx, '#b97f4a', () => rr(ctx, 15.5, 48.4, 13, 1.8, 0.9));
+    }
+    return;
+  }
+
+  if (vehicle === 'hoverboard') {
+    fillAt(ctx, 'rgba(255,243,196,0.85)', () => {
+      ellipse(ctx, 9, 59.8, 1.4, 1.4);
+      ellipse(ctx, 35, 59.8, 1.4, 1.4);
+    });
+    return;
+  }
+
+  if (vehicle === 'unicycle') {
+    if (side) {
+      frameLine(ctx, '#3c3346', 1.8, [[22, 44.8], [22 + yaw * 3.5, 41.8]]);
+      grip(ctx, col, [[22 + yaw * 3.5, 42]], sleeve);
+    } else {
+      frameLine(ctx, '#3c3346', 1.8, [[18, 45.6], [26, 45.6]]);
+      grip(ctx, col, [[15.5, 45.6], [28.5, 45.6]], sleeve);
+    }
+    return;
+  }
+
+  if (vehicle === 'boat') {
+    if (side) {
+      ctx.save();
+      ctx.translate(22 + yaw * 11, 43.2);
+      ctx.rotate(yaw * -0.25);
+      fillAt(ctx, 'rgba(180,230,255,0.72)', () => rr(ctx, -7, -4.5, 14, 9, 3));
+      strokeAt(ctx, 'rgba(255,246,230,0.9)', 1.4, () => rr(ctx, -7, -4.5, 14, 9, 3));
+      ctx.restore();
+      grip(ctx, col, [[22 + yaw * 9, 45.6]], sleeve);
+    } else {
+      ctx.save();
+      ctx.translate(22, 44.6);
+      ctx.rotate(-0.08);
+      fillAt(ctx, 'rgba(180,230,255,0.72)', () => rr(ctx, -8, -3.5, 16, 7, 3));
+      strokeAt(ctx, 'rgba(255,246,230,0.9)', 1.4, () => rr(ctx, -8, -3.5, 16, 7, 3));
+      ctx.restore();
+      grip(ctx, col, [[14, 47.4], [30, 47.4]], sleeve);
+    }
+    return;
+  }
+
+  if (vehicle === 'helicopter') {
+    if (side) {
+      strokeAt(ctx, '#3c3346', 1.4, () => ellipse(ctx, 22 + yaw * 7, 48.5, 5, 3.4, -0.25));
+      grip(ctx, col, [[22 + yaw * 4.5, 48.5]], sleeve);
+    } else {
+      strokeAt(ctx, '#3c3346', 1.6, () => ellipse(ctx, 22, 49.5, 6, 2.4));
+      grip(ctx, col, [[17, 49.5], [27, 49.5]], sleeve);
+    }
+    return;
+  }
+
+  if (vehicle === 'hotairballoon') {
+    // Wicker basket front, woven over the rider's legs; hands on the rim.
+    fillAt(ctx, '#b9803f', () => rr(ctx, 12.5, 48, 19, 12, 3));
+    fillAt(ctx, '#d9a06b', () => rr(ctx, 12.5, 46.6, 19, 3.4, 1.7));
+    strokeAt(ctx, 'rgba(122,82,52,0.55)', 0.9, () => {
+      for (let y = 52; y < 59; y += 3) {
+        ctx.moveTo(14, y);
+        ctx.lineTo(30, y);
+      }
+      for (let x = 16; x < 30; x += 4) {
+        ctx.moveTo(x, 50);
+        ctx.lineTo(x, 59);
+      }
+    });
+    grip(ctx, col, [[14.5, 47.6], [29.5, 47.6]], sleeve);
+    return;
   }
 }
 
@@ -1228,7 +1537,7 @@ export function paintCharacter(ctx: Ctx, look: Look, dir: Dir, opts: PaintOption
 
   if (vehicle !== 'none') drawVehicleBack(ctx, vehicle, view, yaw, walk);
   if (seatedRide) drawVehicleShoes(ctx, look.shoes, col, vehicle, view, yaw, walk);
-  else drawFeet(ctx, look.shoes, col, view, view === 'side' || vehicle === 'skateboard' ? 0 : step);
+  else drawFeet(ctx, look.shoes, col, view, view === 'side' || vehicle === 'skateboard' || vehicle === 'hoverboard' ? 0 : step);
   drawBackHair(ctx, look.hairStyle, col, view, yaw);
 
   // Arms sit behind the torso, so the shoulder is one continuous shape.
