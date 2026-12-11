@@ -562,7 +562,15 @@ class ParkScene extends Phaser.Scene {
   private prompt: ActionPrompt | null = null;
   private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0 };
   /** Props for lawn activities (shuttlecocks, frisbees, kites, rackets). */
-  private lifeFx = new Map<string, { proj?: Phaser.GameObjects.Image; kite?: Phaser.GameObjects.Image; line?: Phaser.GameObjects.Graphics; rackets: Map<string, Phaser.GameObjects.Image>; cycle?: number }>();
+  private lifeFx = new Map<string, {
+    proj?: Phaser.GameObjects.Image;
+    kite?: Phaser.GameObjects.Image;
+    line?: Phaser.GameObjects.Graphics;
+    rackets: Map<string, Phaser.GameObjects.Image>;
+    cycle?: number;
+    /** A locally drawn kickabout ball for the residents on the pitch. */
+    ball?: { x: number; y: number; vx: number; vy: number; owner: string | null; nextShotAt: number; lastAt: number; lastGoalAt: number };
+  }>();
   /** Tickets & coins on the visitor pass; persisted on every change. */
   private wallet: Wallet;
   private walletIsFresh: boolean;
@@ -2618,40 +2626,121 @@ class ParkScene extends Phaser.Scene {
         continue;
       }
       if (actor.activity === 'football') {
-        // Residents kick about in pairs or fours: pass the ball around the
-        // group, oldest id first, so every pair/team cycles the ball once.
-        const group = [...this.actors.values()]
-          .filter(
-            (a) =>
-              !a.self &&
-              a.activity === 'football' &&
-              !a.moving &&
-              Math.hypot(a.x - actor.x, a.y - actor.y) < 780,
-          )
-          .sort((a, b) => (a.id < b.id ? -1 : 1));
-        if (group.length < 2) continue;
-        const key = 'football:' + group.map((a) => a.id).join('+');
+        // One kickabout at a time on the matchday pitch. The ball is drawn
+        // locally from the residents' real (server-driven) positions: the
+        // nearest player dribbles it, and a player near a goal shoots. Goals
+        // reset the ball to the centre spot, so play keeps flowing.
+        const key = 'football';
         if (desired.has(key)) continue;
+        const CX = 5250;
+        const CY = 1100;
+        const HALF_W = 448;
+        const HALF_H = 240;
+        const MOUTH = 108;
+        // Only residents who have actually arrived at the pitch join the
+        // kickabout; players still walking over must not drag the ball across
+        // the park with them.
+        const group = [...this.actors.values()].filter(
+          (a) => !a.self && a.activity === 'football' && Math.hypot(a.x - CX, a.y - CY) < 640,
+        );
+        if (group.length < 2) continue;
         desired.add(key);
         const e = entry(key);
         if (!e.proj) {
           if (!this.textures.exists('life-football')) this.textures.addCanvas('life-football', lifeFootballTexture());
-          e.proj = this.add.image(actor.x, actor.y - 12, 'life-football').setDepth(actor.y + 4).setScale(0.68);
+          e.proj = this.add.image(CX, CY, 'life-football').setDepth(CY + 20).setScale(0.68);
         }
-        const dur = 1150;
-        const seed = (hash(key) % 1000) / 1000;
-        const cycles = time / dur + seed;
-        const cycleIdx = Math.floor(cycles);
-        const t01 = cycles - cycleIdx;
-        const from = group[cycleIdx % group.length];
-        const to = group[(cycleIdx + 1) % group.length];
-        if (e.cycle !== cycleIdx) {
-          e.cycle = cycleIdx;
-          to.view.hop();
+        if (!e.ball) {
+          const starter = group.slice().sort((a, b) => Math.hypot(a.x - CX, a.y - CY) - Math.hypot(b.x - CX, b.y - CY))[0];
+          e.ball = { x: CX, y: CY, vx: 0, vy: 0, owner: starter.id, nextShotAt: time + 2200, lastAt: time, lastGoalAt: 0 };
         }
-        const arc = Math.sin(t01 * Math.PI) * 16;
-        e.proj.setPosition(from.x + (to.x - from.x) * t01, from.y + (to.y - from.y) * t01 - 13 - arc);
-        e.proj.setDepth(Math.max(from.y, to.y) + 3);
+        const ball = e.ball;
+        const dt = Math.min(0.05, Math.max(0, (time - ball.lastAt) / 1000));
+        ball.lastAt = time;
+
+        if (ball.owner) {
+          const owner = group.find((a) => a.id === ball.owner);
+          if (!owner) ball.owner = null;
+          else {
+            // Dribble at the owner's toes, nudged forward in their facing direction.
+            const fwdX = owner.dir === 'left' ? -24 : owner.dir === 'right' ? 24 : 0;
+            const fwdY = owner.dir === 'up' ? -16 : owner.dir === 'down' ? 10 : -4;
+            const follow = Math.min(1, dt * 10);
+            ball.x += (owner.x + fwdX - ball.x) * follow;
+            ball.y += (owner.y + fwdY - ball.y) * follow;
+            const goalX = owner.x > CX ? CX + HALF_W : CX - HALF_W;
+            if (time > ball.nextShotAt && Math.abs(goalX - owner.x) < 235 && Math.abs(CY - owner.y) < 200) {
+              // Shoot at the middle of the net.
+              ball.owner = null;
+              ball.vx = (owner.x > CX ? 1 : -1) * 900;
+              ball.vy = (CY - owner.y) * 1.3;
+              ball.nextShotAt = time + 1800;
+              owner.view.hop();
+            }
+          }
+        }
+
+        if (!ball.owner) {
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+          const damp = Math.exp(-1.3 * dt);
+          ball.vx *= damp;
+          ball.vy *= damp;
+          const scored =
+            (ball.x < CX - HALF_W - 10 || ball.x > CX + HALF_W + 10) && Math.abs(ball.y - CY) < MOUTH;
+          if (scored) {
+            if (time - ball.lastGoalAt > 5000) {
+              ball.lastGoalAt = time;
+              if (this.nearSelf(CX, CY, 1700)) this.hooks.onToast(t('⚽ Goal! The park regulars are loving this kickabout.'));
+            }
+            for (const a of group) if (Math.hypot(a.x - CX, a.y - CY) < 700) a.view.emote('jump');
+            ball.x = CX;
+            ball.y = CY;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.nextShotAt = time + 2200;
+          } else {
+            // Keep the ball on the pitch: touchlines and painted goals bounce.
+            if (ball.x < CX - HALF_W) {
+              ball.x = CX - HALF_W;
+              ball.vx = Math.abs(ball.vx) * 0.62;
+            } else if (ball.x > CX + HALF_W) {
+              ball.x = CX + HALF_W;
+              ball.vx = -Math.abs(ball.vx) * 0.62;
+            }
+            if (ball.y < CY - HALF_H) {
+              ball.y = CY - HALF_H;
+              ball.vy = Math.abs(ball.vy) * 0.62;
+            } else if (ball.y > CY + HALF_H) {
+              ball.y = CY + HALF_H;
+              ball.vy = -Math.abs(ball.vy) * 0.62;
+            }
+          }
+        }
+
+        if (!ball.owner && Math.hypot(ball.vx, ball.vy) < 90) {
+          ball.vx = 0;
+          ball.vy = 0;
+          // Settled ball: the nearest resident takes it. After a goal the
+          // centre spot is claimed from a little further out so play restarts.
+          const atCentre = Math.hypot(ball.x - CX, ball.y - CY) < 8;
+          let owner: Actor | null = null;
+          let bestD = atCentre ? 280 : 46;
+          for (const a of group) {
+            const d = Math.hypot(a.x - ball.x, a.y - ball.y);
+            if (d < bestD) {
+              bestD = d;
+              owner = a;
+            }
+          }
+          if (owner) ball.owner = owner.id;
+        }
+
+        if (ball.owner) {
+          ball.vx = 0;
+          ball.vy = 0;
+        }
+        e.proj.setPosition(ball.x, ball.y).setDepth(ball.y + 20);
         continue;
       }
       if (actor.activity !== 'badminton' && actor.activity !== 'frisbee') continue;

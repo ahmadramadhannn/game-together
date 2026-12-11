@@ -541,17 +541,47 @@ function buildScene(scene: SceneDef, parts: LifeNpc[]): LifeStep[][] {
         { k: 'wait', ms: 32000 + Math.random() * 12000, lines: [LINES.kite[0]], chatEveryMs: 26000, emote: 'heart', emoteEveryMs: 18000 },
       ]];
     case 'football': {
-      const dur = 30000 + Math.random() * 14000;
+      // A kickabout that actually goes end to end: three legs of play, with
+      // the attacking side pushing up to a goal and the other side chasing.
+      // The client draws the dribble and shot from these positions, so the
+      // residents are moving with the ball instead of standing in a passing
+      // circle.
+      const cx = scene.x;
+      const cy = scene.y;
+      const teamSize = Math.max(1, parts.length / 2);
       return parts.map((_, role) => {
         const spot = scene.spots[Math.min(role, scene.spots.length - 1)];
-        return [
+        // In a 1v1 the two players need separate lanes or they overlap.
+        const lane = parts.length === 2 ? cy + (role === 0 ? -58 : 58) : spot[1];
+        const teamA = role < teamSize;
+        const steps: LifeStep[] = [
           go(spot[0], spot[1]),
-          { k: 'face', x: scene.x, y: scene.y },
+          { k: 'face', x: cx, y: cy },
           { k: 'sync' },
-          { k: 'wait', ms: dur, lines: lines('football', role), chatEveryMs: 6400, emote: role % 2 === 0 ? 'jump' : 'laugh', emoteEveryMs: 11000 },
-          { k: 'fx', fx: { t: 'emote', emote: 'heart' } },
-          { k: 'wait', ms: 1500 },
+          // Kick-off: both sides close in on the centre before the first push.
+          go(cx + (role % 2 === 0 ? -56 : 56), lane),
+          { k: 'wait', ms: 1100 },
         ];
+        for (let leg = 0; leg < 3; leg += 1) {
+          const attackRight = leg % 2 === 0;
+          const attacking = teamA === attackRight;
+          const dir = attackRight ? 1 : -1;
+          // Attackers run at the goal; defenders hold the middle ground.
+          const depth = attacking ? 330 : 150;
+          const lean = teamSize > 1 ? (role % 2 === 0 ? -20 : 20) : 0;
+          steps.push(go(cx + dir * depth + lean, lane));
+          steps.push({
+            k: 'wait',
+            ms: attacking ? 3400 : 2600,
+            lines: lines('football', role),
+            chatEveryMs: 5200,
+            emote: attacking ? 'jump' : 'laugh',
+            emoteEveryMs: 7600,
+          });
+        }
+        steps.push({ k: 'fx', fx: { t: 'emote', emote: 'heart' } });
+        steps.push({ k: 'wait', ms: 1500 });
+        return steps;
       });
     }
     case 'scarf': {
