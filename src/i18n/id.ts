@@ -720,4 +720,13 @@ export const ID: Record<string, string> = {
   'Help a friend': 'Bantu teman',
   'Music': 'Musik',
   'Sound effects': 'Efek suara',
+  'Is that a mini copter?!': 'Itu mini copter?! Seru banget!',
+  'Nice wheels! Love the {name}.': 'Keren! Suka banget sama {name}-nya.',
+  'A {item}! Where did you win that?': 'Wah, {item}! Dapat dari mana tuh?',
+  'Love the {hat}!': 'Suka banget sama {hat}-nya!',
+  'That scarf really suits you!': 'Scarf-nya cocok banget sama kamu!',
+  'Good bench, right?': 'Bangku-nya enak ya?',
+  'Mind if I sit? …Lovely here.': 'Boleh duduk ya? …Enak banget di sini.',
+  'Best seat in the park, honestly.': 'Jujur, ini kursi terbaik di taman.',
+  '💛 {name} is coming to sit with you.': '💛 {name} mau duduk temenin kamu.',
 };

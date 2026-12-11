@@ -77,6 +77,7 @@ import { loadProfile, saveWallet } from '../data/profile';
 import {
   DEFAULT_LOOK,
   FLY_CRUISE_ALT,
+  HATS,
   FLY_HOVER_ALT,
   FLY_MAX_ALT,
   FLY_SAFE_ALT,
@@ -780,6 +781,8 @@ class ParkScene extends Phaser.Scene {
   private lastBadgeAt = 0;
   private lastBadgeText: string | null = null;
   private lastFriendAt = 0;
+  private appearAt = new Map<string, number>();
+  private sitBuddyAt = new Map<string, number>();
   private wildlife!: Wildlife;
   /** The mini-game booths layer (swimming, races, cow, hide & seek…). */
   private games!: MiniGames;
@@ -1459,10 +1462,69 @@ class ParkScene extends Phaser.Scene {
 
   /** Resident memory: proximity meets, remembered greetings, and the
    *  occasional "you're back!" from someone who knows you (checked ~1/s). */
+  /** A comment on the visitor's outfit, ride or prize (feedback 4.5),
+   *  peeked without consuming its per-topic cooldown until spoken. */
+  private appearanceLine(actor: Actor, now: number): { text: string; topic: string } | null {
+    void actor;
+    const ready = (topic: string): boolean => now - (this.appearAt.get(`${actor.id}|${topic}`) ?? 0) > 150000;
+    const look = this.self.look;
+    if (this.selfMounted && look.vehicle !== 'none' && ready('vehicle')) {
+      if (look.vehicle === 'helicopter') return { topic: 'vehicle', text: t('Is that a mini copter?!') };
+      const def = vehicleDef(look.vehicle);
+      return { topic: 'vehicle', text: t('Nice wheels! Love the {name}.', { name: t(def.label) }) };
+    }
+    const prize = this.myItems.find((i) => i.kind === 'plush' || i.kind === 'kite' || i.kind === 'medal' || i.kind === 'trophy');
+    if (prize && ready('prize')) {
+      return { topic: 'prize', text: t('A {item}! Where did you win that?', { item: t(ITEM_NAMES[prize.kind]) }) };
+    }
+    if (look.hat !== 'none' && ready('hat')) {
+      const hat = HATS.find((h) => h.id === look.hat);
+      if (hat) return { topic: 'hat', text: t('Love the {hat}!', { hat: t(hat.label).toLowerCase() }) };
+    }
+    if (look.accessory === 'scarf' && ready('scarf')) {
+      return { topic: 'scarf', text: t('That scarf really suits you!') };
+    }
+    return null;
+  }
+
   private friendTick(time: number): void {
     if (!this.self || time - this.lastFriendAt < 1000) return;
     this.lastFriendAt = time;
     this.stampHeldItems();
+    // Sitting still a long while? A nearby resident may come sit with you.
+    const cast = this.soloCast;
+    if (cast && cast.length > 0 && this.stillTime > 20 && !this.concertActive) {
+      const now0 = Date.now();
+      const spot = this.seat ? SIT_SPOTS.find((s) => s.id === this.seat!.spotId) : nearest(SIT_SPOTS, this.self.x, this.self.y, (s) => ({ x: s.sitX, y: s.sitY }), 320);
+      if (spot) {
+        let best: Actor | undefined;
+        let bestD = 700;
+        for (const npc of cast) {
+          if (npc.seated) continue;
+          if (now0 - (this.sitBuddyAt.get(npc.id) ?? 0) < 120000) continue;
+          const dd = Math.hypot(npc.x - this.self.x, npc.y - this.self.y);
+          if (dd < bestD) { bestD = dd; best = npc; }
+        }
+        if (best) {
+          this.sitBuddyAt.set(best.id, now0);
+          best.plan = [
+            { k: 'go', x: spot.sitX, y: spot.sitY + 8, timeoutMs: 60000 },
+            { k: 'sit', spotId: spot.id },
+            { k: 'wait', ms: 90000, lines: ['Good bench, right?', 'Mind if I sit? …Lovely here.', 'Best seat in the park, honestly.'], chatEveryMs: 12000 },
+          ];
+          best.stepIdx = 0;
+          best.stepKey = undefined;
+          best.planSeq = (best.planSeq ?? 0) + 1;
+          best.sceneId = undefined;
+          best.activity = undefined;
+          best.partnerId = undefined;
+          best.mode = 'plan';
+          best.moving = false;
+          best.seated = false;
+          this.hooks.onToast(t('💛 {name} is coming to sit with you.', { name: best.name }));
+        }
+      }
+    }
     const now = Date.now();
     for (const actor of this.actors.values()) {
       if (!actor.npc || actor.self) continue;
@@ -1474,15 +1536,27 @@ class ParkScene extends Phaser.Scene {
         firstEver = meet.firstEver;
         if (meet.leveledUp) this.friendLevelToast(actor);
       }
-      if (!greetReady(actor.id, now)) continue;
-      const level = friendLevel(friendRecord(actor.id).points);
-      const fact = level >= 2 && Math.random() < 0.4 ? lastWinFact() : null;
+      const greeting = (): string | null => {
+        const level = friendLevel(friendRecord(actor.id).points);
+        const fact = level >= 2 && Math.random() < 0.4 ? lastWinFact() : null;
+        if (fact) return fact;
+        if (level >= 3) return t('{name}! Come and sit with me a while.', { name: this.visitor.name });
+        if (level === 2) return t('{name}! My favourite park person.', { name: this.visitor.name });
+        if (level === 1) return t("You're back! Good to see you, {name}.", { name: this.visitor.name });
+        return null;
+      };
       let line: string | null = null;
       if (firstEver) line = t("Oh! Hi — I'm {name}.", { name: actor.name });
-      else if (fact) line = fact;
-      else if (level >= 3) line = t('{name}! Come and sit with me a while.', { name: this.visitor.name });
-      else if (level === 2) line = t('{name}! My favourite park person.', { name: this.visitor.name });
-      else if (level === 1) line = t("You're back! Good to see you, {name}.", { name: this.visitor.name });
+      else {
+        // Residents also notice what you're wearing/riding/carrying (4.5).
+        const app = this.appearanceLine(actor, now);
+        if (app && (!greetReady(actor.id, now) || Math.random() < 0.45)) {
+          line = app.text;
+          this.appearAt.set(`${actor.id}|${app.topic}`, now);
+        } else if (greetReady(actor.id, now)) {
+          line = greeting();
+        }
+      }
       if (line) {
         actor.view.say(line);
         this.blipFor(actor.id);
