@@ -158,14 +158,14 @@ export interface VehicleDef {
  * `vehicleSpeed()` without special-casing feet.
  */
 export const VEHICLES: VehicleDef[] = [
-  { id: 'none', label: 'On foot', icon: '🚶', cruise: 224, hurry: 330, blurb: 'Your own two feet — the classic stroll.' },
-  { id: 'bicycle', label: 'Bicycle', icon: '🚲', cruise: 365, hurry: 465, blurb: 'Pedal power for the long lanes.' },
-  { id: 'scooter', label: 'Kick scooter', icon: '🛴', cruise: 325, hurry: 410, blurb: 'Kick, glide, kick, glide.' },
-  { id: 'wheelchair', label: 'Wheelchair', icon: '♿', cruise: 295, hurry: 365, blurb: 'Big wheels, smooth rolling, zero pedalling.' },
-  { id: 'skateboard', label: 'Skateboard', icon: '🛹', cruise: 335, hurry: 435, blurb: 'Hop on and roll — mind the fountain plaza.' },
-  { id: 'tricycle', label: 'Tricycle', icon: '🚴', cruise: 305, hurry: 380, blurb: 'Three wheels, a basket, and all the time in the world.' },
-  { id: 'moped', label: 'Moped', icon: '🛵', cruise: 515, hurry: 625, blurb: 'For Far East trips and very important detours.' },
-  { id: 'parkcart', label: 'Park cart', icon: '🛺', cruise: 400, hurry: 490, blurb: 'A leisurely four-wheeled bench on wheels.' },
+  { id: 'none', label: 'On foot', icon: '🚶', cruise: 185, hurry: 285, blurb: 'Your own two feet — the classic stroll.' },
+  { id: 'bicycle', label: 'Bicycle', icon: '🚲', cruise: 415, hurry: 515, blurb: 'Pedal power for the long lanes.' },
+  { id: 'scooter', label: 'Kick scooter', icon: '🛴', cruise: 345, hurry: 425, blurb: 'Kick, glide, kick, glide.' },
+  { id: 'wheelchair', label: 'Wheelchair', icon: '♿', cruise: 310, hurry: 385, blurb: 'Big wheels, smooth rolling, zero pedalling.' },
+  { id: 'skateboard', label: 'Skateboard', icon: '🛹', cruise: 375, hurry: 465, blurb: 'Hop on and roll — mind the fountain plaza.' },
+  { id: 'tricycle', label: 'Tricycle', icon: '🚴', cruise: 300, hurry: 370, blurb: 'Three wheels, a basket, and all the time in the world.' },
+  { id: 'moped', label: 'Moped', icon: '🛵', cruise: 575, hurry: 700, blurb: 'For Far East trips and very important detours.' },
+  { id: 'parkcart', label: 'Park cart', icon: '🛺', cruise: 450, hurry: 545, blurb: 'A leisurely four-wheeled bench on wheels.' },
 ];
 
 export function vehicleDef(id: string | undefined): VehicleDef {
@@ -185,7 +185,9 @@ export function vehicleSpeed(id: string | undefined, hurry: boolean): number {
 export function vehicleWanderSpeed(id: string | undefined): number {
   const def = vehicleDef(id);
   if (def.id === 'none') return 0;
-  return Math.min(185, Math.max(120, Math.round(def.cruise * 0.5)));
+  // ~half cruise, but keep the spread: a wandering moped should visibly
+  // outrun a wandering tricycle (the old 185 ceiling squashed them equal).
+  return Math.min(285, Math.max(105, Math.round(def.cruise * 0.52)));
 }
 
 export const ACCESSORIES = [

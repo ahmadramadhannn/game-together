@@ -1343,15 +1343,14 @@ class ParkScene extends Phaser.Scene {
         vy /= len;
       }
       const intensity = Math.min(1, len);
-      // The chosen ride sets the pace (on foot: walk 224, hurry 330);
-      // holding Shift hurries on any vehicle. Standing up from a seat
-      // keeps its little hop-off speed.
+      // The chosen ride sets the pace (on foot: stroll 185, hurry 285;
+      // every ride cruises faster than feet can hurry). Holding Shift — or
+      // pushing the touch stick to its edge — hurries on any vehicle.
+      // Standing up from a seat keeps its little hop-off speed.
+      const stickFull = Math.hypot(this.stickX, this.stickY) >= 0.99;
+      const hurry = this.keys.run.isDown || stickFull;
       const speed =
-        (this.seat
-          ? this.keys.run.isDown
-            ? 150
-            : 132
-          : vehicleSpeed(this.selfMounted ? this.self.look.vehicle : 'none', this.keys.run.isDown)) * intensity;
+        (this.seat ? (hurry ? 215 : 175) : vehicleSpeed(this.selfMounted ? this.self.look.vehicle : 'none', hurry)) * intensity;
       const moved = moveWithCollision(this.self.x, this.self.y, vx * speed * dt, vy * speed * dt, 13);
       const dist = Math.hypot(moved.x - this.self.x, moved.y - this.self.y);
       this.self.x = moved.x;
