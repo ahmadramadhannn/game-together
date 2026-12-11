@@ -2,9 +2,7 @@
 // the park map so the world colliders and the game coordinator can both use
 // the same placements.
 
-import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt } from '../art';
-import { paintBoothPreview, PREVIEW_H, PREVIEW_W } from './previews';
-import { t } from '../../i18n';
+import { canvasOf, ellipse, fillAt, strokeAt } from '../art';
 
 export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars' | 'game-football';
 
@@ -206,138 +204,6 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
 export const SCARF_STAND = { targetId: 'football-kiosk', price: 4, x: 5820, y: 1345 } as const;
 
 export const BOOTH_LIST: GameBoothDef[] = Object.values(GAME_BOOTHS);
-
-/** Paint a warm, open-front fairground kiosk. */
-export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(BOOTH_W, BOOTH_H);
-  const base = 264;
-
-  // Ground shadow and a soft pool of warm light under the counter.
-  fillAt(ctx, 'rgba(52, 38, 63, 0.18)', () => ellipse(ctx, 140, base, 112, 17));
-  const glow = ctx.createRadialGradient(140, 240, 8, 140, 240, 118);
-  glow.addColorStop(0, rgba(def.accent, 0.3));
-  glow.addColorStop(1, rgba(def.accent, 0));
-  fillAt(ctx, glow, () => ellipse(ctx, 140, 242, 118, 44));
-
-  // Two stout posts and a cream back wall.
-  fillAt(ctx, '#6b4a37', () => {
-    rr(ctx, 38, 74, 16, 186, 7);
-    ctx.fill();
-    rr(ctx, 226, 74, 16, 186, 7);
-    ctx.fill();
-  });
-  fillAt(ctx, '#f6e2bd', () => {
-    rr(ctx, 48, 66, 184, 186, 12);
-    ctx.fill();
-  });
-  strokeAt(ctx, 'rgba(90, 60, 40, 0.22)', 3, () => rr(ctx, 48, 66, 184, 186, 12));
-
-  // Striped awning with a scalloped valance.
-  const stripes = 8;
-  const stripeW = 240 / stripes;
-  for (let i = 0; i < stripes; i += 1) {
-    ctx.fillStyle = i % 2 === 0 ? def.accent : '#fff6e2';
-    ctx.beginPath();
-    ctx.moveTo(20 + i * stripeW, 36);
-    ctx.lineTo(20 + (i + 1) * stripeW, 36);
-    ctx.lineTo(20 + (i + 1) * stripeW, 74);
-    ctx.lineTo(20 + i * stripeW, 74);
-    ctx.closePath();
-    ctx.fill();
-  }
-  fillAt(ctx, '#fff6e2', () => {
-    ctx.beginPath();
-    ctx.roundRect(20, 66, 240, 14, 6);
-    ctx.fill();
-  });
-  // Scalloped edge.
-  for (let i = 0; i < 10; i += 1) {
-    fillAt(ctx, i % 2 === 0 ? def.accentDeep : def.accent, () => {
-      ctx.beginPath();
-      ctx.arc(28 + i * 24, 80, 12, 0, Math.PI);
-      ctx.fill();
-    });
-  }
-  // Awning highlights and shadow.
-  strokeAt(ctx, 'rgba(255,255,255,0.55)', 2, () => {
-    ctx.beginPath();
-    ctx.moveTo(24, 39);
-    ctx.lineTo(256, 39);
-    ctx.stroke();
-  });
-  fillAt(ctx, 'rgba(65, 39, 24, 0.18)', () => ctx.fillRect(20, 74, 240, 4));
-
-  // Little string of bulbs.
-  strokeAt(ctx, 'rgba(90, 60, 40, 0.45)', 2, () => {
-    ctx.beginPath();
-    ctx.moveTo(48, 96);
-    ctx.quadraticCurveTo(140, 112, 232, 96);
-    ctx.stroke();
-  });
-  for (let i = 0; i < 5; i += 1) {
-    const x = 64 + i * 38;
-    const y = 100 + Math.sin((i / 4) * Math.PI) * 8;
-    fillAt(ctx, '#fff3b0', () => ellipse(ctx, x, y, 5, 6));
-    fillAt(ctx, rgba(def.accent, 0.6), () => ellipse(ctx, x, y, 3, 3));
-  }
-
-  // The game itself, painted into a window so the booth shows what you
-  // will play instead of describing it.
-  ctx.save();
-  ctx.beginPath();
-  rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10);
-  ctx.clip();
-  ctx.translate(52, 116);
-  paintBoothPreview(ctx, def.id, def.accent);
-  ctx.restore();
-  strokeAt(ctx, '#fff6e2', 5, () => rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10));
-  strokeAt(ctx, def.accentDeep, 2, () => rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10));
-
-  // Counter with its top lip; the short name sits on the front.
-  fillAt(ctx, '#8b5a3c', () => {
-    rr(ctx, 34, 218, 212, 40, 10);
-    ctx.fill();
-  });
-  fillAt(ctx, '#c88757', () => {
-    rr(ctx, 30, 214, 220, 18, 8);
-    ctx.fill();
-  });
-  fillAt(ctx, '#f2b97f', () => {
-    rr(ctx, 36, 216, 208, 6, 3);
-    ctx.fill();
-  });
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff6de';
-  ctx.font = '800 16px "Baloo 2", "Nunito", system-ui, sans-serif';
-  ctx.fillText(t(def.short), 140, 240);
-
-  // Bunting across the front posts.
-  strokeAt(ctx, 'rgba(90, 60, 40, 0.55)', 2, () => {
-    ctx.beginPath();
-    ctx.moveTo(34, 86);
-    ctx.quadraticCurveTo(140, 118, 246, 86);
-    ctx.stroke();
-  });
-  for (let i = 0; i < 6; i += 1) {
-    const t = (i + 0.5) / 6;
-    const x = 34 + t * 212;
-    const y = 86 + Math.sin(t * Math.PI) * 17;
-    ctx.fillStyle = [def.accent, '#ffd65e', '#8dd5c7', '#f4a7b9'][i % 4];
-    ctx.beginPath();
-    ctx.moveTo(x - 7, y);
-    ctx.lineTo(x + 7, y);
-    ctx.lineTo(x, y + 13);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Ground contact shading.
-  fillAt(ctx, 'rgba(63, 42, 27, 0.16)', () => ellipse(ctx, 140, 262, 92, 6));
-  fillAt(ctx, shade(def.accentDeep, -22), () => ctx.fillRect(44, 258, 192, 4));
-
-  return canvas;
-}
 
 /** Painted mat that marks the exact spot where a booth can be used. */
 export function standMarkerTexture(accent: string): HTMLCanvasElement {

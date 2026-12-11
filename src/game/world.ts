@@ -681,8 +681,8 @@ export const COLLIDERS: Collider[] = [
   // Milly's pen fence (gate gap in the south side) and Milly herself.
   { kind: 'rect', x: 1130, y: 2920, w: 60, h: 50 },
   { kind: 'rect', x: 1470, y: 2920, w: 60, h: 50 },
-  // Solid fairground counters. The patch in front of each booth stays clear.
-  ...Object.values(GAME_BOOTHS).map((b) => ({ kind: 'rect', x: b.x, y: b.y - 70, w: 216, h: 100 }) as WalkRect),
+  // Solid round game islands. The patch in front of each booth stays clear.
+  ...Object.values(GAME_BOOTHS).map((b) => ({ kind: 'rect', x: b.x, y: b.y - 64, w: 232, h: 92 }) as WalkRect),
   ...extras.filter((p) => p.kind === 'bin' || p.kind === 'signpost').map((p) => ({ kind: 'circle', x: p.x, y: p.y, r: 14 }) as WalkCircle),
   ...stalls.map((s) => ({ kind: 'rect', x: s.x, y: s.y - 20, w: 190, h: 100 }) as WalkRect),
   ...FOOD_TRUCKS.map((truck) => ({ kind: 'rect', x: truck.x, y: truck.y - 30, w: 260, h: 80 }) as WalkRect),

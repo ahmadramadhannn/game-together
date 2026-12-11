@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ActionPrompt, GameHudState } from './park';
-import { BOOTH_LIST, GAME_BOOTHS, SCARF_STAND, standMarkerTexture, boothTexture, type BoothGuide, type GameBoothDef, type GameId } from './games/booths';
+import { BOOTH_LIST, GAME_BOOTHS, SCARF_STAND, standMarkerTexture, type BoothGuide, type GameBoothDef, type GameId } from './games/booths';
+import { boothTexture } from './games/scenes';
 import { boothPreviewCanvas } from './games/previews';
 import { openModal } from '../ui/modal';
 import { t } from '../i18n';
