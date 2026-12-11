@@ -616,6 +616,7 @@ class ParkScene extends Phaser.Scene {
   private lastDir: Dir = 'up';
   private lastMoving = false;
   private lastMounted: boolean | undefined = undefined;
+  private lastAlt = -999;
   /** True while the visitor is riding their chosen vehicle (vs parked + on foot). */
   private selfMounted = true;
   /** Copter engine on: hold a hover when no climb/descend input is given
@@ -1308,7 +1309,7 @@ class ParkScene extends Phaser.Scene {
         parkAudio.sfx('join');
       },
       onLeave: (id) => this.removeActor(id),
-      onMove: (id, x, y, dir, moving, mounted, activity, partnerId) => {
+      onMove: (id, x, y, dir, moving, mounted, activity, partnerId, alt) => {
         const actor = this.actors.get(id);
         if (!actor || actor.self) return;
         actor.netTarget = { x, y };
@@ -1321,9 +1322,13 @@ class ParkScene extends Phaser.Scene {
           if (!mounted && actor.look.vehicle !== 'none') this.spawnRemoteParked(actor, actor.x, actor.y, dir);
           if (mounted) this.removeRemoteParked(id);
         }
-        // No altitude in this packet (older client / resident NPC): fly by
-        // derivation — moving copters cruise, stopped ones hold a hover.
-        actor.flyTarget = this.derivedFlyTarget(actor);
+        // Explicit altitude when the sender reports one (real climb/land
+        // inputs); otherwise fly by derivation — moving copters cruise,
+        // stopped ones hold a hover.
+        actor.flyTarget =
+          alt !== undefined && Number.isFinite(alt)
+            ? Math.max(0, Math.min(FLY_MAX_ALT + 30, alt))
+            : this.derivedFlyTarget(actor);
       },
       onChat: (id, name, text, _at, partner) => {
         if (id === this.net?.selfId) return;
@@ -1401,6 +1406,7 @@ class ParkScene extends Phaser.Scene {
       existing.netTarget = { x: p.x, y: p.y };
       existing.activity = p.activity;
       existing.partnerId = p.partnerId;
+      if (p.alt !== undefined && Number.isFinite(p.alt)) existing.flyTarget = Math.max(0, Math.min(FLY_MAX_ALT + 30, p.alt));
       return;
     }
     if (!p.look) return;
@@ -1418,6 +1424,10 @@ class ParkScene extends Phaser.Scene {
       partnerId: p.partnerId,
     });
     if (p.mounted === false && p.look.vehicle !== 'none') this.spawnRemoteParked(actor, p.x, p.y, p.dir ?? 'down');
+    if (p.alt !== undefined && Number.isFinite(p.alt)) {
+      actor.flyAlt = Math.max(0, Math.min(FLY_MAX_ALT + 30, p.alt));
+      actor.flyTarget = actor.flyAlt;
+    }
     actor.netTarget = undefined;
     this.reportPeople();
   }
@@ -3166,6 +3176,7 @@ class ParkScene extends Phaser.Scene {
     this.lastDir = this.self.dir;
     this.lastMoving = false;
     this.lastMounted = undefined;
+    this.lastAlt = -999;
   }
 
   private sendMove(time: number): void {
@@ -3173,14 +3184,19 @@ class ParkScene extends Phaser.Scene {
     if (time - this.lastSend < 90) return;
     const mounted = this.self.mounted !== false;
     const moved = Math.abs(this.self.x - this.lastX) > 1.2 || Math.abs(this.self.y - this.lastY) > 1.2;
-    if (!moved && this.self.moving === this.lastMoving && this.self.dir === this.lastDir && mounted === this.lastMounted) return;
+    // Altitude changes report too, so a climb/landing while hovering
+    // still reaches the other visitors (bucketed to ~5px to stay quiet).
+    const alt = Math.round(this.self.flyAlt ?? 0);
+    const altChanged = Math.abs(alt - this.lastAlt) > 5;
+    if (!moved && !altChanged && this.self.moving === this.lastMoving && this.self.dir === this.lastDir && mounted === this.lastMounted) return;
     this.lastSend = time;
     this.lastX = this.self.x;
     this.lastY = this.self.y;
     this.lastDir = this.self.dir;
     this.lastMoving = this.self.moving;
     this.lastMounted = mounted;
-    this.net.sendMove(this.self.x, this.self.y, this.self.dir, this.self.moving, mounted);
+    this.lastAlt = alt;
+    this.net.sendMove(this.self.x, this.self.y, this.self.dir, this.self.moving, mounted, alt);
   }
 
   // --------------------------------------------------- mount / dismount --

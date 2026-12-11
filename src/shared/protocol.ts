@@ -47,6 +47,8 @@ export interface Person {
   moving: boolean;
   /** False while the visitor's ride is parked beside them (on foot). */
   mounted?: boolean;
+  /** Altitude in px above the ground for flying rides (0/absent = grounded). */
+  alt?: number;
   npc: boolean;
   /** Lawn activity the wanderer is sharing right now (badminton, frisbee…). */
   activity?: string;
@@ -164,7 +166,7 @@ export type ServerMessage =
   | { t: 'hello'; selfId: string; people: Person[] }
   | { t: 'join'; person: Person }
   | { t: 'leave'; id: string; name: string }
-  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean; activity?: string; partnerId?: string }
+  | { t: 'move'; id: string; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean; alt?: number; activity?: string; partnerId?: string }
   /** NPC planner lines keep `{name}` in `text` with the fill in `partner`,
    *  so each client can render them in the visitor's own language. */
   | { t: 'chat'; id: string; name: string; text: string; at: number; partner?: string }
@@ -175,7 +177,7 @@ export type ServerMessage =
 
 export type ClientMessage =
   | { t: 'join'; visitor: Visitor }
-  | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean }
+  | { t: 'move'; x: number; y: number; dir: Dir; moving: boolean; mounted?: boolean; alt?: number }
   | { t: 'chat'; text: string }
   | { t: 'emote'; emote: EmoteKind }
   | { t: 'action'; action: ActionKind; target: string; item?: Item };

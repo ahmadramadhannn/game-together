@@ -53,6 +53,8 @@ export interface LifeNpc {
   dir: Dir;
   moving: boolean;
   mounted?: boolean;
+  /** Flying-ride altitude in px (0/absent = grounded); replicated in move packets. */
+  alt?: number;
   speed: number;
   target?: { x: number; y: number };
   waitUntil: number;

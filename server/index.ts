@@ -21,7 +21,7 @@ import {
 } from '../src/shared/protocol';
 import { STAFF } from '../src/shared/staff';
 import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
-import { normalizeLook, vehicleWanderSpeed } from '../src/data/customization';
+import { FLY_CRUISE_ALT, FLY_HOVER_ALT, normalizeLook, vehicleFlies, vehicleWanderSpeed } from '../src/data/customization';
 import { SPAWN, WORLD, isWalkable } from '../src/game/world';
 import { initLife, stepLife, type LifeFx, type LifeNpc } from '../src/shared/life';
 
@@ -53,7 +53,17 @@ const SNACKS = ['icecream', 'popcorn', 'lemonade', 'scarf'];
 
 
 function personOf(g: Guest): Person {
-  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, npc: g.npc, activity: g.activity, partnerId: g.partnerId };
+  return { id: g.id, name: g.name, look: g.look, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, alt: g.alt, npc: g.npc, activity: g.activity, partnerId: g.partnerId };
+}
+
+/** Resident copter pilots fly at cruise while moving, hover when stopped. */
+function npcAlt(g: Guest): number {
+  if (!vehicleFlies(g.vehicle) || g.mounted === false) {
+    g.alt = 0;
+    return 0;
+  }
+  g.alt = g.moving ? FLY_CRUISE_ALT : (g.alt ?? 0) > 4 ? FLY_HOVER_ALT : 0;
+  return g.alt;
 }
 
 function realPlayers(): number {
@@ -119,15 +129,16 @@ function makeNpcs(): void {
 const npcSent = new Map<string, string>();
 
 function broadcastNpcMove(g: Guest): void {
+  const alt = npcAlt(g);
   const key = [
     Math.round(g.x / 5), Math.round(g.y / 5), g.dir, g.moving ? 1 : 0,
-    g.mounted ? 1 : 0, g.activity ?? '', g.partnerId ?? '',
+    g.mounted ? 1 : 0, Math.round(alt / 10), g.activity ?? '', g.partnerId ?? '',
   ].join(':');
   if (npcSent.get(g.id) === key) return;
   npcSent.set(g.id, key);
   broadcast({
     t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving,
-    mounted: g.mounted, activity: g.activity, partnerId: g.partnerId,
+    mounted: g.mounted, alt, activity: g.activity, partnerId: g.partnerId,
   });
 }
 
@@ -203,6 +214,8 @@ function handleMove(g: Guest, msg: Extract<ClientMessage, { t: 'move' }>): void 
   g.dir = msg.dir === 'up' || msg.dir === 'left' || msg.dir === 'right' ? msg.dir : 'down';
   g.moving = Boolean(msg.moving);
   if (typeof msg.mounted === 'boolean') g.mounted = msg.mounted;
+  g.alt =
+    typeof msg.alt === 'number' && Number.isFinite(msg.alt) ? Math.round(Math.max(0, Math.min(220, msg.alt))) : 0;
   g.dirty = true;
 }
 
@@ -448,7 +461,7 @@ setInterval(() => {
   for (const g of guests.values()) {
     if (g.npc || !g.dirty) continue;
     g.dirty = false;
-    broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted }, g.id);
+    broadcast({ t: 'move', id: g.id, x: g.x, y: g.y, dir: g.dir, moving: g.moving, mounted: g.mounted, alt: g.alt }, g.id);
   }
 }, 110);
 

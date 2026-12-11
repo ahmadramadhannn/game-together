@@ -16,7 +16,7 @@ export interface NetEvents {
   onHello: (selfId: string, people: Person[]) => void;
   onJoin: (person: Person) => void;
   onLeave: (id: string, name: string) => void;
-  onMove: (id: string, x: number, y: number, dir: Dir, moving: boolean, mounted?: boolean, activity?: string, partnerId?: string) => void;
+  onMove: (id: string, x: number, y: number, dir: Dir, moving: boolean, mounted?: boolean, activity?: string, partnerId?: string, alt?: number) => void;
   onChat: (id: string, name: string, text: string, at: number, partner?: string) => void;
   onEmote: (id: string, emote: EmoteKind) => void;
   onCount: (people: number) => void;
@@ -117,7 +117,7 @@ export class ParkNet {
         this.events.onLeave(msg.id, msg.name);
         break;
       case 'move':
-        this.events.onMove(msg.id, msg.x, msg.y, msg.dir, msg.moving, msg.mounted, msg.activity, msg.partnerId);
+        this.events.onMove(msg.id, msg.x, msg.y, msg.dir, msg.moving, msg.mounted, msg.activity, msg.partnerId, msg.alt);
         break;
       case 'chat':
         this.events.onChat(msg.id, msg.name, msg.text, msg.at, msg.partner);
@@ -157,9 +157,9 @@ export class ParkNet {
     if (msg.t !== 'move' && this.queue.length < 6) this.queue.push(msg);
   }
 
-  sendMove(x: number, y: number, dir: Dir, moving: boolean, mounted?: boolean): void {
+  sendMove(x: number, y: number, dir: Dir, moving: boolean, mounted?: boolean, alt?: number): void {
     if (this.status !== 'online') return;
-    this.send({ t: 'move', x, y, dir, moving, mounted });
+    this.send({ t: 'move', x, y, dir, moving, mounted, alt });
   }
 
   sendChat(text: string): void {
