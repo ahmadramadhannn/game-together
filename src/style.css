@@ -3359,3 +3359,18 @@ body.photo-mode::after { bottom: 0; }
   cursor: pointer;
 }
 .help-tab.active { background: #ffc857; color: #42304f; border-color: #ffc857; }
+
+/* Key remapping row (feedback 12). */
+.remap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.remap-btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 201, 87, 0.5);
+  background: rgba(255, 246, 230, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+.remap-btn:hover { background: rgba(255, 201, 87, 0.25); }

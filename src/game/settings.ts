@@ -39,6 +39,33 @@ export function setTextScale(large: boolean): void {
   document.body.classList.toggle('big-text', large);
 }
 
+/** Remappable movement keys (feedback 12), stored as Phaser key
+ *  names ('W', 'SHIFT', …). Arrows always work alongside. */
+export type RemapAction = 'up' | 'left' | 'down' | 'right' | 'sprint' | 'descend';
+
+const KEYMAP_KEY = 'togetherland-keymap-v1';
+const KEYMAP_DEFAULTS: Record<RemapAction, string> = {
+  up: 'W', left: 'A', down: 'S', right: 'D', sprint: 'SHIFT', descend: 'C',
+};
+let keymapCache: Record<RemapAction, string> | null = null;
+
+export function keyFor(action: RemapAction): string {
+  if (!keymapCache) {
+    keymapCache = { ...KEYMAP_DEFAULTS };
+    try {
+      const raw = localStorage.getItem(KEYMAP_KEY);
+      if (raw) Object.assign(keymapCache, JSON.parse(raw) as Partial<Record<RemapAction, string>>);
+    } catch { /* defaults */ }
+  }
+  return keymapCache[action];
+}
+
+export function setKeyFor(action: RemapAction, phaserName: string): void {
+  keyFor(action);
+  keymapCache![action] = phaserName;
+  localStorage.setItem(KEYMAP_KEY, JSON.stringify(keymapCache));
+}
+
 /** Applies the saved text size to the page chrome at boot. */
 export function initSettings(): void {
   document.body.classList.toggle('big-text', textScale() > 1);

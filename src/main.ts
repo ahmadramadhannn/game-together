@@ -4,7 +4,7 @@ import './style.css';
 // instead of parsing a ~1.7MB bundle before anything is interactive.
 import type { createPark, ParkHandle } from './game/park';
 import { parkAudio } from './game/audio';
-import { initSettings, reduceMotion, setReduceMotion, setTextScale, textScale } from './game/settings';
+import { initSettings, keyFor, reduceMotion, setKeyFor, setReduceMotion, setTextScale, textScale, type RemapAction } from './game/settings';
 import { loadProfile } from './data/profile';
 import { Creator } from './ui/creator';
 import { ParkHud } from './ui/hud';
@@ -344,6 +344,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('photo-mode')) setPhotoMode(false);
 });
 
+const REMAP_LABELS: Record<RemapAction, string> = { up: 'Up', left: 'Left', down: 'Down', right: 'Right', sprint: 'Sprint', descend: 'Descend' };
+
+/** KeyboardEvent → Phaser key name for remapping (null = not bindable). */
+function phaserKeyName(e: KeyboardEvent): string | null {
+  if (e.key === 'Shift') return 'SHIFT';
+  if (e.key === ' ') return 'SPACE';
+  if (e.key === 'Control') return 'CTRL';
+  if (e.key === 'Alt') return 'ALT';
+  if (/^[a-zA-Z0-9]$/.test(e.key)) return e.key.toUpperCase();
+  return null;
+}
+
 type BingoCardItem = { id: string; emoji: string; label: string; found: boolean };
 let bingoCardEl: HTMLDivElement | null = null;
 
@@ -627,7 +639,9 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onHelp: () => {
         openModal({
           title: t('How to play'),
-          body: helpBody() + `<div class="vol-row"><label>🎵 ${t('Music')} <input id="vol-music" type="range" min="0" max="100" value="${Math.round(parkAudio.musicVolume * 100)}"></label><label>🔊 ${t('Sound effects')} <input id="vol-sfx" type="range" min="0" max="100" value="${Math.round(parkAudio.sfxVolume * 100)}"></label></div>`,
+          body: helpBody()
+            + `<div class="vol-row"><label>🎵 ${t('Music')} <input id="vol-music" type="range" min="0" max="100" value="${Math.round(parkAudio.musicVolume * 100)}"></label><label>🔊 ${t('Sound effects')} <input id="vol-sfx" type="range" min="0" max="100" value="${Math.round(parkAudio.sfxVolume * 100)}"></label></div>`
+            + `<div class="remap-row"><span>⌨️ ${t('Keys')}</span>${(['up', 'left', 'down', 'right', 'sprint', 'descend'] as RemapAction[]).map((a) => `<button type="button" class="remap-btn" data-remap="${a}">${t(REMAP_LABELS[a])}: ${keyFor(a)}</button>`).join('')}</div>`,
           actions: [
             {
               label: `${t('Reduce motion')}: ${reduceMotion() ? t('On') : t('Off')}`,
@@ -659,6 +673,28 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
           const s = document.getElementById('vol-sfx') as HTMLInputElement | null;
           m?.addEventListener('input', () => parkAudio.setMusicVolume(Number(m.value) / 100));
           s?.addEventListener('input', () => { parkAudio.setSfxVolume(Number(s.value) / 100); if (Number(s.value) > 0) parkAudio.sfx('pop'); });
+          // Key remapping (feedback 12): click a binding, press a key.
+          document.querySelectorAll<HTMLButtonElement>('[data-remap]').forEach((btn) => {
+            const action = btn.dataset.remap as RemapAction;
+            btn.addEventListener('click', () => {
+              const prev = btn.textContent;
+              btn.textContent = '⌨️ ' + t('Press a key…');
+              const onKey = (e: KeyboardEvent): void => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.removeEventListener('keydown', onKey, true);
+                const name = phaserKeyName(e);
+                if (name) {
+                  setKeyFor(action, name);
+                  btn.textContent = `${t(REMAP_LABELS[action])}: ${name}`;
+                  hud?.toast(t('⌨️ Keys updated — they apply next park visit.'));
+                } else {
+                  btn.textContent = prev;
+                }
+              };
+              window.addEventListener('keydown', onKey, true);
+            });
+          });
         });
       },
       snapshot: () => active.snapshot(),

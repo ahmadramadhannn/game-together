@@ -333,7 +333,7 @@ import {
 } from './friendship';
 import { addStamp, stampDef } from './passport';
 import { GAME_LABELS, recordResult } from './bests';
-import { reduceMotion } from './settings';
+import { keyFor, reduceMotion, type RemapAction } from './settings';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -855,6 +855,13 @@ class ParkScene extends Phaser.Scene {
   private guideWait = 0; // ms of park time before Pippa appears
   private guideDone = false;
   /** People-watching bingo (feedback 6.4): today's spotted categories. */
+  /** Gamepad state (feedback 12): last frame's axes + button edges. */
+  private padAx = 0;
+  private padAy = 0;
+  private padClimb = false;
+  private padDescend = false;
+  private padSeen = false;
+  private readonly padPrev = new Array<boolean>(16).fill(false);
   private bingoFound = new Set<string>();
   private bingoLoaded = false;
   private bingoTimer = 0;
@@ -2233,15 +2240,16 @@ class ParkScene extends Phaser.Scene {
   private setupInput(): void {
     const kb = this.input.keyboard!;
     this.cursors = kb.createCursorKeys();
+    const code = (action: RemapAction, fallback: string): string => keyFor(action) || fallback;
     this.keys = kb.addKeys({
-      up: Phaser.Input.Keyboard.KeyCodes.W,
-      left: Phaser.Input.Keyboard.KeyCodes.A,
-      down: Phaser.Input.Keyboard.KeyCodes.S,
-      right: Phaser.Input.Keyboard.KeyCodes.D,
-      run: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+      up: code('up', 'W'),
+      left: code('left', 'A'),
+      down: code('down', 'S'),
+      right: code('right', 'D'),
+      run: code('sprint', 'SHIFT'),
       // Copter descend/land. Space (hold) climbs; Shift stays hurry.
-      descend: Phaser.Input.Keyboard.KeyCodes.C,
-    }) as Record<'up' | 'left' | 'down' | 'right' | 'run' | 'descend', Phaser.Input.Keyboard.Key>;
+      descend: code('descend', 'C'),
+    } as never) as Record<'up' | 'left' | 'down' | 'right' | 'run' | 'descend', Phaser.Input.Keyboard.Key>;
     // Phaser's addKey/addKeys/createCursorKeys CAPTURE every key they
     // create by default: the game-level manager then preventDefault()s
     // those keydowns — even while this plugin is disabled for chat — so
@@ -2763,11 +2771,11 @@ class ParkScene extends Phaser.Scene {
       this.landingToPark = false;
       return;
     }
-    const vx = (this.keys.right.isDown ? 1 : 0) - (this.keys.left.isDown ? 1 : 0) + this.stickX;
-    const vy = (this.keys.down.isDown ? 1 : 0) - (this.keys.up.isDown ? 1 : 0) + this.stickY;
+    const vx = (this.keys.right.isDown ? 1 : 0) - (this.keys.left.isDown ? 1 : 0) + this.stickX + this.padAx;
+    const vy = (this.keys.down.isDown ? 1 : 0) - (this.keys.up.isDown ? 1 : 0) + this.stickY + this.padAy;
     const wantMove = Math.hypot(vx, vy) > 0.08 && !this.chatting && !this.games?.isMovementLocked();
-    const climb = !this.chatting && (this.cursors.space.isDown || this.touchClimb);
-    const descend = !this.chatting && (this.keys.descend.isDown || this.touchDescend);
+    const climb = !this.chatting && (this.cursors.space.isDown || this.touchClimb || this.padClimb);
+    const descend = !this.chatting && (this.keys.descend.isDown || this.touchDescend || this.padDescend);
     let target: number;
     if (this.landingToPark) {
       target = 0;
@@ -2843,8 +2851,50 @@ class ParkScene extends Phaser.Scene {
     const down = this.cursors.down.isDown || this.keys.down.isDown;
     let vx = (right ? 1 : 0) - (left ? 1 : 0) + this.stickX;
     let vy = (down ? 1 : 0) - (up ? 1 : 0) + this.stickY;
+    // Gamepad (feedback 12): stick + d-pad steer, triggers sprint,
+    // bumpers climb/descend the copter, A interact, X hop, Y ride, B back.
+    let padSprint = false;
+    this.padAx = 0;
+    this.padAy = 0;
+    this.padClimb = false;
+    this.padDescend = false;
+    const gp = navigator.getGamepads?.().find(Boolean);
+    if (gp) {
+      if (!this.padSeen) {
+        this.padSeen = true;
+        this.hooks.onToast(t('🎮 Gamepad connected — left stick to stroll, A to interact.'));
+      }
+      const dz = (v: number): number => (Math.abs(v) < 0.18 ? 0 : v);
+      this.padAx = dz(gp.axes[0] ?? 0);
+      this.padAy = dz(gp.axes[1] ?? 0);
+      const btn = (i: number): boolean => gp.buttons[i]?.pressed ?? false;
+      if (btn(14)) this.padAx -= 1;
+      if (btn(15)) this.padAx += 1;
+      if (btn(12)) this.padAy -= 1;
+      if (btn(13)) this.padAy += 1;
+      vx += this.padAx;
+      vy += this.padAy;
+      padSprint = btn(7) || btn(6);
+      this.padClimb = btn(5);
+      this.padDescend = btn(4);
+      const edge = (i: number): boolean => {
+        const now = btn(i);
+        const was = this.padPrev[i];
+        this.padPrev[i] = now;
+        return now && !was;
+      };
+      if (edge(0)) {
+        if (this.rideGame) this.pressGameAction();
+        else if (this.prompt) this.act(this.prompt.kind as ActionKind | 'mount');
+      }
+      if (edge(2) && !(this.selfMounted && vehicleFlies(this.self.look.vehicle))) this.playerEmote('jump');
+      if (edge(3)) this.toggleVehicle();
+      if (edge(1) && this.rideGame) this.quitGame();
+    } else {
+      this.padPrev.fill(false);
+    }
     const len = Math.hypot(vx, vy);
-    this.frameInput = { vx, vy, len, sprint: this.keys.run.isDown };
+    this.frameInput = { vx, vy, len, sprint: this.keys.run.isDown || padSprint };
 
     // The mini-game layer may lock the visitor's legs (milking) or own the
     // movement outright (swimming, the Flag Dash). Either way it wins —
