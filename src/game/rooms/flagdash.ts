@@ -13,6 +13,8 @@ const RX = 700;
 const RY = 430;
 const TIME = 45;
 const WIN_TIME = 30;
+/** Touch devices get touch wording in the HUD hint (no Shift key). */
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 /** Flags: the last one is the chequered finish banner. */
 const ANGLES = [90, 22, -38, -90, -142, 158];
@@ -398,7 +400,9 @@ export class FlagDashRoom extends RoomGame {
     return {
       title: t(this.title),
       big: this.remain.toFixed(1) + 's',
-      sub: t('Flag {n}/{total} · {d} m away · hold Shift to sprint', { n: this.next + 1, total: FLAG_POINTS.length, d }),
+      sub: TOUCH
+        ? t('Flag {n}/{total} · {d} m away · push the stick to sprint', { n: this.next + 1, total: FLAG_POINTS.length, d })
+        : t('Flag {n}/{total} · {d} m away · hold Shift to sprint', { n: this.next + 1, total: FLAG_POINTS.length, d }),
       pct: this.next / FLAG_POINTS.length,
       canStop: false,
     };

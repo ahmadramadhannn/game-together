@@ -207,6 +207,10 @@ export class ParkHud {
     this.form = el<HTMLFormElement>('chat-form');
     this.input = el<HTMLInputElement>('chat-input');
     this.openBtn = el<HTMLButtonElement>('chat-open');
+    // Phones have no Enter key: the chat button must say so.
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      this.openBtn.textContent = t('💬 Tap to chat');
+    }
     this.badge = el('online-badge');
     this.label = el('online-label');
     this.modeLabel = el('hud-mode');

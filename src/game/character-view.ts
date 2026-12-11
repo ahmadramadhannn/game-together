@@ -99,28 +99,28 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
   const dpr = 2;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  ctx.font = '800 26px "Baloo 2", Nunito, system-ui, sans-serif';
+  ctx.font = '800 21px "Baloo 2", Nunito, system-ui, sans-serif';
   const textW = Math.ceil(ctx.measureText(name).width);
-  const w = textW + 48 + (self ? 26 : 0);
-  const h = 46;
+  const w = textW + 40 + (self ? 22 : 0);
+  const h = 38;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   ctx.scale(dpr, dpr);
   ctx.fillStyle = 'rgba(52, 38, 63, 0.82)';
-  roundRect(ctx, 1, 1, w - 2, h - 2, 22);
+  roundRect(ctx, 1, 1, w - 2, h - 2, 19);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 246, 230, 0.4)';
   ctx.lineWidth = 2;
   ctx.stroke();
-  let tx = w / 2 + (self ? 13 : 0);
+  let tx = w / 2 + (self ? 11 : 0);
   if (self) {
-    const sx = 24;
+    const sx = 20;
     const sy = h / 2;
     ctx.fillStyle = '#ffc857';
     ctx.beginPath();
     for (let i = 0; i < 10; i += 1) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rad = i % 2 === 0 ? 9 : 4;
+      const rad = i % 2 === 0 ? 7.5 : 3.5;
       const px = sx + Math.cos(a) * rad;
       const py = sy + Math.sin(a) * rad;
       if (i === 0) ctx.moveTo(px, py);
@@ -128,10 +128,10 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
     }
     ctx.closePath();
     ctx.fill();
-    tx = w / 2 + 13;
+    tx = w / 2 + 11;
   }
   ctx.fillStyle = '#fff6e6';
-  ctx.font = '800 26px "Baloo 2", Nunito, system-ui, sans-serif';
+  ctx.font = '800 21px "Baloo 2", Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(name, tx, h / 2 + 1);
@@ -559,9 +559,11 @@ export class CharacterView {
 
     this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - alt);
     if (this.tagHidden) this.tag.setAlpha(0);
-    else if (!a.self && a.npc) {
+    else if (!a.self) {
+      // Everyone else's tag fades out with distance (tighter than before:
+      // at phone zooms 360 world px still covered most of the screen).
       const away = Math.hypot(a.x - this.focusX, a.y - this.focusY);
-      const alpha = away < 210 ? 1 : away > 360 ? 0 : 1 - (away - 210) / 150;
+      const alpha = away < 150 ? 1 : away > 260 ? 0 : 1 - (away - 150) / 110;
       this.tag.setAlpha(alpha);
     } else {
       this.tag.setAlpha(1);

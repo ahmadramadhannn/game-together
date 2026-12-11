@@ -847,7 +847,9 @@ const SIZES: Record<string, [number, number]> = {
   fence: [140, 70],
   arch: [460, 260],
   bandstand: [340, 250],
-  signpost: [96, 120],
+  // Wide enough for both boards: at 96px the 78px boards ran off the
+  // canvas edges and their labels clipped ("y Wheel", "Snack La").
+  signpost: [176, 120],
   bin: [44, 56],
   ballooncart: [96, 120],
   picnic: [130, 84],

@@ -114,11 +114,12 @@ function wireSound(): void {
 }
 
 const HELP_BODY_EN = `
-  <p><strong>Stroll the park.</strong> Everyone you pass is a real visitor — the park is shared. Wave, chat, or just wander together.</p>
+  <p><strong>Stroll the park.</strong> When friends are online you'll meet real visitors here — and friendly park regulars either way. Wave, chat, or just wander together.</p>
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk (hold <kbd>Shift</kbd> to hurry)</li>
-    <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is twice as big now (9200×6000), and <kbd>Shift</kbd> hurries on any of them. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
+    <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is big, and <kbd>Shift</kbd> hurries on any of them — on a phone or tablet, pushing the joystick all the way also hurries. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
+    <li>On a phone or tablet: steer with the left joystick, tap 💬 to chat, and tap the floating button for everything else.</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
     <li><strong>🚁 The mini copter really flies:</strong> hop on and it lifts off to a hover — roll forward to cruise over the trees and stalls. Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to land (it refuses to land on ponds, stalls or trunks — fly to clear ground first). Touch screens get ▲▼ hold-buttons.</li>
@@ -132,11 +133,12 @@ const HELP_BODY_EN = `
 `;
 
 const HELP_BODY_ID = `
-  <p><strong>Keliling taman yuk.</strong> Orang yang kamu lewatin itu pemain asli — tamannya dipakai bareng-bareng. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
+  <p><strong>Keliling taman yuk.</strong> Pas teman-teman lagi online kamu bakal ketemu pemain asli di sini — dan warga taman yang ramah kapan pun juga ada. Dadah-dadah, ngobrol, atau jalan-jalan bareng aja.</p>
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau tombol panah buat jalan (tahan <kbd>Shift</kbd> buat jalan lebih cepat)</li>
-    <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya sekarang dua kali lebih gede (9200×6000), dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman. Pencet <kbd>V</kbd> (atau tombol 🚲) buat parkir kendaraanmu terus jalan kaki — dia nungguin tepat di tempat kamu ninggalin, dan <kbd>V</kbd> di sebelahnya bikin kamu naik lagi.</li>
+    <li><strong>Pilih kendaraanmu</strong> di tab <strong>🚲 Kendaraan</strong> di ruang ganti — sepeda, skuter pijak, kursi roda, papan luncur, sepeda roda tiga, motor mungil, atau kereta taman. Tamannya gede banget, dan <kbd>Shift</kbd> bisa buat ngebut di kendaraan apa pun — di HP atau tablet, dorong joystick-nya sampai mentok juga ngebut. Kendaraanmu bakal diparkir pas kamu duduk, berenang, atau naik wahana taman. Pencet <kbd>V</kbd> (atau tombol 🚲) buat parkir kendaraanmu terus jalan kaki — dia nungguin tepat di tempat kamu ninggalin, dan <kbd>V</kbd> di sebelahnya bikin kamu naik lagi.</li>
     <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
+    <li>Di HP atau tablet: jalan pakai joystick kiri, ketuk 💬 buat ngobrol, dan ketuk tombol melayang buat yang lainnya.</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
     <li><kbd>Spasi</kbd> buat lompat dikit</li>
     <li><strong>🚁 Helikopter mininya beneran terbang:</strong> naik dan dia langsung ngangkat ke posisi melayang — jalanin ke depan buat terbang ngelewatin pohon sama stan. Tahan <kbd>Spasi</kbd> buat naik, <kbd>C</kbd> buat turun (dia nggak mau mendarat di kolam, stan, atau batang pohon — terbang dulu ke tanah lapang). Di layar sentuh ada tombol ▲▼ yang ditahan.</li>

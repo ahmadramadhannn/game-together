@@ -400,6 +400,8 @@ export const ID: Record<string, string> = {
   'Today\'s haul': 'Hasil hari ini',
   'Send': 'Kirim',
   '💬 Press Enter to chat': '💬 Pencet Enter buat ngobrol',
+  '💬 Tap to chat': '💬 Ketuk buat ngobrol',
+  'Flag {n}/{total} · {d} m away · push the stick to sprint': 'Bendera {n}/{total} · masih {d} m lagi · dorong stiknya buat ngebut',
   'Waking up the carousel.': 'Komidi putarnya lagi dibangunin.',
   'Language': 'Bahasa',
   'Sound': 'Suara',
