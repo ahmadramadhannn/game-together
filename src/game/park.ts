@@ -70,7 +70,7 @@ import {
   type Person,
   type Visitor,
 } from '../shared/protocol';
-import { initLife, stepLife, type LifeFx, type LifeNpc } from '../shared/life';
+import { initLife, stepLife, type LifeFx, type LifeNpc, type LifeStep } from '../shared/life';
 import { loadProfile, saveWallet } from '../data/profile';
 import {
   DEFAULT_LOOK,
@@ -111,6 +111,8 @@ export interface ParkHooks {
   onState: (state: ParkState) => void;
   onGame: (state: GameHudState | null) => void;
   onVehicle?: (state: ParkVehicleState) => void;
+  /** "Next event" badge under the minimap (null hides it). */
+  onEventBadge?: (text: string | null) => void;
 }
 
 /** Live scoreboard the HUD shows while a park game is running. */
@@ -660,6 +662,17 @@ class ParkScene extends Phaser.Scene {
   private lastDayCheck = 0;
   /** Local hour cached for the HUD/minimap badge (`?time=` overrides it). */
   parkHour = 12;
+  /** Scheduled-event state (concert on the hour, parade 19:00, fireworks 20:00). */
+  private concertActive = false;
+  private concertKey = '';
+  private paradeKey = '';
+  private fireworksKey = '';
+  private paradeFloats: Phaser.GameObjects.Image[] = [];
+  private paradeRiders: string[] = [];
+  private paradeDist = 0;
+  private nextFireworkAt = 0;
+  private lastBadgeAt = 0;
+  private lastBadgeText: string | null = null;
   private wildlife!: Wildlife;
   /** The mini-game booths layer (swimming, races, cow, hide & seek…). */
   private games!: MiniGames;
@@ -1173,6 +1186,251 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Scheduled park events, driven by the visitor's local hour (`?time=`
+   * overrides it for previews): a bandstand concert on the hour, the
+   * evening parade at 19:00 and fireworks at 20:00. Solo residents walk
+   * to the concert and ride the parade floats; online-mode residents are
+   * server-simulated, so there the badge, toasts and fireworks carry it.
+   */
+  private updateEvents(time: number, dt: number): void {
+    const minutes = (this.parkHour % 1) * 60;
+    const hour = Math.floor(this.parkHour) % 24;
+    const now = new Date();
+    const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+
+    // Bandstand concert: on the hour, for the first 8 minutes.
+    this.concertActive = minutes < 8;
+    if (this.concertActive) {
+      const key = `${dayKey}-${hour}`;
+      if (this.concertKey !== key) {
+        this.concertKey = key;
+        this.hooks.onToast(t('🎶 The bandstand concert is starting — the South Gardens bandstand. Join in and dance!'));
+      }
+    }
+
+    // Evening parade: 19:00 for ten minutes.
+    const paradeActive = hour === 19 && minutes < 10;
+    if (paradeActive) {
+      if (this.paradeKey !== `${dayKey}-parade`) {
+        this.paradeKey = `${dayKey}-parade`;
+        this.hooks.onToast(t('🎺 The evening parade is rolling around the fountain plaza!'));
+        this.startParade();
+      }
+      this.updateParade(dt);
+    } else if (this.paradeFloats.length) {
+      this.endParade();
+    }
+
+    // Fireworks: 20:00 for twelve minutes.
+    const fireworksActive = hour === 20 && minutes < 12;
+    if (fireworksActive) {
+      if (this.fireworksKey !== `${dayKey}-fireworks`) {
+        this.fireworksKey = `${dayKey}-fireworks`;
+        this.hooks.onToast(t('🎆 Fireworks over the park — look up!'));
+      }
+      if (time >= this.nextFireworkAt) {
+        this.nextFireworkAt = time + 1100 + Math.random() * 1600;
+        this.spawnFirework();
+      }
+    }
+
+    if (time - this.lastBadgeAt >= 5000) {
+      this.lastBadgeAt = time;
+      const text = this.nextEventBadge(hour, minutes, paradeActive, fireworksActive);
+      if (text !== this.lastBadgeText) {
+        this.lastBadgeText = text;
+        this.hooks.onEventBadge?.(text);
+      }
+    }
+  }
+
+  private nextEventBadge(hour: number, minutes: number, paradeActive: boolean, fireworksActive: boolean): string {
+    if (this.concertActive) return t('🎶 Bandstand concert · now');
+    if (paradeActive) return t('🎺 Evening parade · now');
+    if (fireworksActive) return t('🎆 Fireworks · now');
+    const nowMin = hour * 60 + minutes;
+    const fmt = (mins: number): string => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor(mins % 60)).padStart(2, '0')}`;
+    const until = (at: number): number => (at > nowMin ? at - nowMin : at + 1440 - nowMin);
+    const candidates: [number, string][] = [
+      [until((hour + 1) * 60), t('📅 Next: Bandstand concert at {time}', { time: fmt((hour + 1) * 60) })],
+      [until(19 * 60), t('📅 Next: Evening parade at {time}', { time: fmt(19 * 60) })],
+      [until(20 * 60), t('📅 Next: Fireworks at {time}', { time: fmt(20 * 60) })],
+    ];
+    candidates.sort((a, b) => a[0] - b[0]);
+    return candidates[0][1];
+  }
+
+  /** Sends every solo resident to the bandstand audience spots. Called
+   *  from stepSoloLife before the planner runs; each npc's plan is
+   *  replaced once per concert with go → face the stage → dance-wait. */
+  private steerConcertCrowd(now: number): void {
+    if (!this.concertActive || !this.concertKey) return;
+    const lines = [
+      'One, two — the bandstand is ours.',
+      'I call this move the happy lamppost.',
+      'You dance like nobody is watching.',
+      '{name}, the ducks are judging our footwork.',
+      'Encore! From nobody, for everybody.',
+    ];
+    const remainMs = Math.max(20000, (8 - ((this.parkHour % 1) * 60)) * 60000);
+    let i = 0;
+    for (const npc of this.soloCast ?? []) {
+      void now;
+      const assigned = (npc as Actor & { concertKey?: string }).concertKey;
+      if (assigned === this.concertKey) continue;
+      (npc as Actor & { concertKey?: string }).concertKey = this.concertKey;
+      const row = Math.floor(i / 8);
+      const col = i % 8;
+      const x = 1920 + col * 65 + (row % 2) * 30;
+      const y = 2665 + row * 95;
+      const plan: LifeStep[] = [
+        { k: 'go', x, y, timeoutMs: 90000 },
+        { k: 'face', dir: 'up' },
+        { k: 'wait', ms: remainMs, lines, chatEveryMs: 8000, emote: 'dance', emoteEveryMs: 2400 },
+      ];
+      npc.plan = plan;
+      npc.stepIdx = 0;
+      npc.stepKey = undefined;
+      npc.planSeq = (npc.planSeq ?? 0) + 1;
+      npc.sceneId = undefined;
+      npc.activity = undefined;
+      npc.partnerId = undefined;
+      npc.role = i % 2;
+      npc.mode = 'plan';
+      npc.moving = false;
+      npc.seated = false;
+      i += 1;
+    }
+  }
+
+  /** The parade loop around the fountain plaza. */
+  private static PARADE_LOOP: [number, number][] = [
+    [950, 800],
+    [2400, 800],
+    [2400, 1850],
+    [950, 1850],
+  ];
+
+  private paradePoint(dist: number): { x: number; y: number; dx: number; dy: number } {
+    const loop = ParkScene.PARADE_LOOP;
+    let total = 0;
+    const segs: number[] = [];
+    for (let i = 0; i < loop.length; i += 1) {
+      const [x0, y0] = loop[i];
+      const [x1, y1] = loop[(i + 1) % loop.length];
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      segs.push(len);
+      total += len;
+    }
+    let d = ((dist % total) + total) % total;
+    for (let i = 0; i < loop.length; i += 1) {
+      if (d <= segs[i]) {
+        const [x0, y0] = loop[i];
+        const [x1, y1] = loop[(i + 1) % loop.length];
+        const t = segs[i] > 0 ? d / segs[i] : 0;
+        return { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, dx: (x1 - x0) / (segs[i] || 1), dy: (y1 - y0) / (segs[i] || 1) };
+      }
+      d -= segs[i];
+    }
+    return { x: loop[0][0], y: loop[0][1], dx: 1, dy: 0 };
+  }
+
+  private ensurePropTexture(kind: string): string {
+    const key = 'prop-' + kind + '-0';
+    if (!this.textures.exists(key)) {
+      this.textures.addCanvas(key, buildPropTexture(kind, 0).texture.canvas);
+    }
+    return key;
+  }
+
+  private startParade(): void {
+    if (!this.paradeFloats.length) {
+      const kinds = ['foodtruck', 'ballooncart', 'foodtruck'];
+      const tints = [0xffffff, 0xffe9a8, 0xffd3e0];
+      this.paradeFloats = kinds.map((kind, i) =>
+        this.add.image(0, 0, this.ensurePropTexture(kind)).setOrigin(0.5, 1).setScale(0.55).setTint(tints[i]).setVisible(false),
+      );
+    }
+    this.paradeDist = 0;
+    // Three solo residents ride the floats; they rejoin the crowd after.
+    this.paradeRiders = [...this.soloNpcs].slice(0, 3);
+    for (const id of this.paradeRiders) {
+      const npc = this.actors.get(id);
+      if (!npc) continue;
+      npc.plan = [{ k: 'wait', ms: 630000 }];
+      npc.stepIdx = 0;
+      npc.stepKey = undefined;
+      npc.planSeq = (npc.planSeq ?? 0) + 1;
+      npc.sceneId = undefined;
+      npc.activity = undefined;
+      npc.partnerId = undefined;
+      npc.seated = false;
+    }
+  }
+
+  private updateParade(dt: number): void {
+    this.paradeDist += dt * 55;
+    this.paradeFloats.forEach((img, i) => {
+      const p = this.paradePoint(this.paradeDist - i * 280);
+      img.setPosition(p.x, p.y + 10).setDepth(p.y + 10).setVisible(true);
+      const rider = this.actors.get(this.paradeRiders[i] ?? '');
+      if (rider) {
+        rider.x = p.x;
+        rider.y = p.y - 38;
+        rider.moving = false;
+        rider.dir = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx >= 0 ? 'right' : 'left') : p.dy >= 0 ? 'down' : 'up';
+        rider.view.setDir(rider.dir);
+      }
+    });
+  }
+
+  private endParade(): void {
+    for (const img of this.paradeFloats) img.setVisible(false);
+    for (const id of this.paradeRiders) {
+      const npc = this.actors.get(id);
+      if (!npc) continue;
+      npc.plan = undefined;
+      npc.stepIdx = 0;
+      npc.stepKey = undefined;
+      npc.freeAt = this.time.now;
+    }
+    this.paradeRiders = [];
+  }
+
+  private spawnFirework(): void {
+    if (!this.textures.exists('ambient-dot')) return;
+    const view = this.cameras.main.worldView;
+    const x = view.x + view.width * (0.15 + Math.random() * 0.7);
+    const y = view.y + 70 + Math.random() * 160;
+    const colors = [0xff6b81, 0xffd93d, 0x6bcbef, 0x95e06c, 0xc39bff, 0xffa26b];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const rocket = this.add.image(x, y + 320, 'ambient-dot').setTint(0xfff2cf).setScale(0.5).setDepth(87000);
+    this.tweens.add({
+      targets: rocket,
+      y: y,
+      duration: 620,
+      ease: 'Sine.Out',
+      onComplete: () => {
+        rocket.destroy();
+        for (let i = 0; i < 22; i += 1) {
+          const dot = this.add.image(x, y, 'ambient-dot').setTint(color).setScale(0.6 + Math.random() * 0.55).setDepth(87000);
+          const a = Math.random() * Math.PI * 2;
+          const dist = 50 + Math.random() * 130;
+          this.tweens.add({
+            targets: dot,
+            x: x + Math.cos(a) * dist,
+            y: y + Math.sin(a) * dist + 70,
+            alpha: 0,
+            duration: 900 + Math.random() * 600,
+            ease: 'Sine.Out',
+            onComplete: () => dot.destroy(),
+          });
+        }
+      },
+    });
+  }
+
   private buildAmbient(): void {
     const colors = ['#ffd6df', '#fff0b8', '#d8f3e4', '#ffe4c4'];
     colors.forEach((c, i) => {
@@ -1599,6 +1857,7 @@ class ParkScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
 
     this.updateDayNight(time, dt);
+    this.updateEvents(time, dt);
     this.updateSelf(dt, time);
     this.updateRideGame(delta);
     this.updateRideVehicle();
@@ -2904,6 +3163,7 @@ class ParkScene extends Phaser.Scene {
         .filter((a): a is Actor => Boolean(a));
     }
     const npcs = this.soloCast;
+    this.steerConcertCrowd(time);
     stepLife(
       {
         npcs,

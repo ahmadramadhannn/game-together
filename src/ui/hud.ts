@@ -596,6 +596,25 @@ export class ParkHud {
     this.mapLabel.textContent = t('MAP') + ' · ' + t(ZONE_NAMES[zone]).toUpperCase();
   }
 
+  private eventBadge: HTMLElement | null = null;
+
+  /** The "next park event" line under the minimap (null hides it). */
+  setEventBadge(text: string | null): void {
+    if (!text) {
+      this.eventBadge?.remove();
+      this.eventBadge = null;
+      return;
+    }
+    if (!this.eventBadge) {
+      const wrap = document.querySelector('.minimap-wrap');
+      if (!wrap) return;
+      this.eventBadge = document.createElement('span');
+      this.eventBadge.className = 'minimap-event';
+      wrap.appendChild(this.eventBadge);
+    }
+    this.eventBadge.textContent = text;
+  }
+
   addChat(name: string, text: string, self: boolean): void {
     const row = document.createElement('div');
     row.className = 'chat-entry';

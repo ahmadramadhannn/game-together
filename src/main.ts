@@ -407,6 +407,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onAct: (_kind, detail) => hud?.toast(detail),
       onState: (state) => hud?.setState(state),
       onGame: (state) => hud?.setGame(state),
+      onEventBadge: (text) => hud?.setEventBadge(text),
       onVehicle: (state) => hud?.setVehicle(state),
     });
 
