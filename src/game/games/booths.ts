@@ -14,6 +14,8 @@ export const FOOTBALL_PITCH = { x: 5250, y: 1100, w: 920, h: 520 } as const;
 /** What the guide card tells a visitor before they step into a game. */
 export interface BoothGuide {
   summary: string;
+  /** The headline reward, shown first on the guide card. */
+  prize: string;
   looks: string;
   howToPlay: string[];
   controls: string[];
@@ -53,6 +55,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'FLAG DASH',
     guide: {
       summary: 'A sprint around the South Gardens loop. Touch the flags in order, then cross the chequered finish before the clock runs out.',
+      prize: 'Win in 30s or less: a winner’s medal 🥇 + 30 coins. Any finish: 8 coins.',
       looks: 'A packed-dirt running lane with a chalked centre line, bunting and a grandstand. Five coloured flags stand on poles, the last one a chequered finish banner, and a glowing ring marks the next flag.',
       howToPlay: [
         'Wait for the countdown, then run.',
@@ -77,6 +80,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'HIDE & SEEK',
     guide: {
       summary: 'Three friends are hiding somewhere in the garden. Find all of them before the time runs out.',
+      prize: 'Find all three: a trophy 🏆 + 18 bonus coins.',
       looks: 'A walled garden full of hedges, a stone well, barrel stacks and packing crates. Each friend tucks in behind one of the props, and their giggles give them away.',
       howToPlay: [
         'Listen for giggles and follow the warmth hint, from 🥶 Chilly to 🔥 Burning hot.',
@@ -101,6 +105,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'MILK BAR',
     guide: {
       summary: 'Milly the cow is ready to be milked. Fill the bucket to 75% before the 30 seconds run out.',
+      prize: 'Fill to 75%: a plush cow 🐮 + 30 coins (a try earns 6).',
       looks: 'Milly stands in her pen beside a wooden bucket. A needle swings back and forth across a squeeze gauge with a gold band in the middle.',
       howToPlay: [
         'Walk up beside Milly’s bucket and wait for the squeeze to be ready.',
@@ -125,6 +130,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'SPLASH DASH',
     guide: {
       summary: 'A splash race across the pool. Swim to the five buoys in order, then swim back to the float.',
+      prize: 'Fast finish (30s or less): a winner’s medal 🥇 + 30 coins.',
       looks: 'A bright blue pool with ringed buoys bobbing on the water and a float to start from. The next buoy is always marked, and finished buoys turn green.',
       howToPlay: [
         'Start on the float and swim to the first marked buoy.',
@@ -149,6 +155,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'FOOTBALL',
     guide: {
       summary: 'A proper little pitch on the Far East lawn. Coach Rafa’s neighbours are always up for a match — take on Poppy one-on-one, or team up with Finn for two-a-side.',
+      prize: 'Win: 24 coins + 3 per goal, plus a medal or trophy 🥇🏆 (every match pays at least 6).',
       looks: 'A chalked green pitch with mown stripes, two goal nets, corner flags and a kiosk at the touchline. The park regulars drift over for a kickabout between snacks.',
       howToPlay: [
         'Walk into the ball to nudge it along.',
@@ -174,6 +181,7 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     short: 'STAR CATCH',
     guide: {
       summary: 'Stars fall across the plaza. Catch them before they reach the ground, and catch 12 within 30 seconds.',
+      prize: 'Catch 12 stars: a kite 🪁 + 30 coins.',
       looks: 'A moonlit plaza beside the fountain. Stars drop from the night sky, each one landing on a glowing ring on the ground, and its shadow grows as it falls.',
       howToPlay: [
         'Watch the glowing ring a star is falling towards.',

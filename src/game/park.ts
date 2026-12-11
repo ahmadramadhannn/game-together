@@ -2158,6 +2158,7 @@ class ParkScene extends Phaser.Scene {
       this.earnCoins(10);
       this.bumpTally('play', 1);
       parkAudio.sfx('win');
+      this.celebrateWin();
       result = t('You won {item} and 10 coins!', { item: t(ITEM_NAMES[kind]) });
     } else if (g.mode === 'paid') {
       parkAudio.sfx('oops');
@@ -2575,12 +2576,42 @@ class ParkScene extends Phaser.Scene {
       this.setWallet(recordWin(this.wallet));
       this.earnCoins(result.coins);
       parkAudio.sfx('win');
+      this.celebrateWin();
     } else if (result.coins > 0) {
       this.earnCoins(result.coins);
     }
     this.bumpTally('play', 1);
     this.hooks.onToast(result.message);
     this.refreshPrompt();
+  }
+
+  /** Win juice: a hop and a burst of confetti over the visitor. */
+  private celebrateWin(): void {
+    if (!this.self) return;
+    this.self.view.hop();
+    if (!this.textures.exists('ambient-dot')) return;
+    const colors = [0xff6b81, 0xffd93d, 0x6bcbef, 0x95e06c, 0xc39bff, 0xffa26b];
+    const cx = this.self.x;
+    const cy = this.self.y - 70;
+    for (let i = 0; i < 26; i += 1) {
+      const img = this.add
+        .image(cx, cy, 'ambient-dot')
+        .setTint(colors[i % colors.length])
+        .setScale(0.35 + Math.random() * 0.4)
+        .setDepth(88000);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 40 + Math.random() * 90;
+      this.tweens.add({
+        targets: img,
+        x: cx + Math.cos(angle) * dist,
+        y: cy + Math.sin(angle) * dist * 0.7 + 60,
+        angle: Math.random() * 360 - 180,
+        alpha: 0,
+        duration: 700 + Math.random() * 500,
+        ease: 'Sine.Out',
+        onComplete: () => img.destroy(),
+      });
+    }
   }
 
   private roomScene?: RoomScene;
