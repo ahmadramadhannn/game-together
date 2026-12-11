@@ -473,14 +473,21 @@ export class CharacterView {
           onComplete: () => b.destroy(),
         });
       } else {
-        // Follow the speaker, but keep the bubble inside the camera view so
-        // edge-of-screen speakers don't wear half-clipped bubbles.
+        // Follow the speaker, nudged inside the camera view when they're near
+        // an edge. But if the nudge would tear the bubble far from its owner
+        // (or the owner is off-screen), hide it instead: a bubble surfing the
+        // screen edge as the camera moves looks like it's following the
+        // player, not speaking. The chat log still records the line.
         const view = this.scene.cameras.main.worldView;
         const halfW = this.bubble.displayWidth / 2;
+        const baseY = a.y - this.bubbleLift + hopY;
         const left = view.x + halfW + 12;
         const right = view.right - halfW - 12;
         const x = left <= right ? Math.min(right, Math.max(left, a.x)) : a.x;
-        const y = Math.max(a.y - this.bubbleLift + hopY, view.y + this.bubble.displayHeight + 12);
+        const y = Math.max(baseY, view.y + this.bubble.displayHeight + 12);
+        const onScreen = a.x > view.x - 30 && a.x < view.right + 30 && a.y > view.y - 30 && a.y < view.bottom + 30;
+        const displaced = Math.abs(x - a.x) > 70 || Math.abs(y - baseY) > 60;
+        this.bubble.setVisible(onScreen && !displaced);
         this.bubble.setPosition(x, y);
       }
     }
