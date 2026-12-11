@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CharacterView, type Actor } from '../character-view';
+import { PIXEL_RATIO } from '../pixel-ratio';
 import type { Dir } from '../../shared/protocol';
 import type { GameHudState } from '../park';
 import type { GameId } from '../games/booths';
@@ -87,16 +88,20 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.room.width, this.room.height);
+    // cam.width is in device pixels when PIXEL_RATIO > 1, so every zoom
+    // here is authored in CSS pixels and scaled by PIXEL_RATIO.
     if (this.room.fitCamera) {
-      const fit = Math.min(cam.width / this.room.width, cam.height / this.room.height, 1.05);
+      const cap = 1.05 * PIXEL_RATIO;
+      const fit = Math.min(cam.width / this.room.width, cam.height / this.room.height, cap);
       // On squarish screens, let the stage fill the height and crop a little
       // of the side scenery instead of leaving big empty bands.
       const aspect = cam.width / cam.height;
-      const tall = Math.max(fit, Math.min((cam.height / this.room.height) * 0.985, 1.05));
+      const tall = Math.max(fit, Math.min((cam.height / this.room.height) * 0.985, cap));
       const zoom = aspect > 0.82 && aspect < 2.1 ? tall : fit;
       cam.setZoom(zoom);
       cam.centerOn(this.room.width / 2, this.room.height / 2);
     } else {
+      cam.setZoom(PIXEL_RATIO);
       cam.startFollow(actor, true, 0.14, 0.14);
     }
     cam.fadeIn(260, 20, 16, 32);

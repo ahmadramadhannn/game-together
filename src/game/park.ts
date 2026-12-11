@@ -8,6 +8,7 @@ import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import { MiniGames, type MiniGameHost } from './minigames';
+import { PIXEL_RATIO } from './pixel-ratio';
 import { GAME_BOOTHS, SCARF_STAND, type GameId } from './games/booths';
 import { t } from '../i18n';
 import { RoomScene } from './rooms/room-shell';
@@ -1071,9 +1072,14 @@ class ParkScene extends Phaser.Scene {
 
   private handleResize(): void {
     if (!this.cameras?.main) return;
-    const w = this.scale.width;
-    const zoom = w < 620 ? 0.78 : w < 980 ? 0.88 : w < 1500 ? 1 : 1.05;
-    this.cameras.main.setZoom(zoom);
+    // Logical width is in device pixels when PIXEL_RATIO > 1 (see
+    // pixel-ratio.ts); the zoom tiers are authored in CSS pixels.
+    const w = this.scale.width / PIXEL_RATIO;
+    // Zoom out on small screens: at the old 0.78–0.88 a character plus
+    // name tag filled much of a phone's width and only a sliver of the
+    // park was visible. ~0.68–0.8 shows roughly 4–5 characters across.
+    const zoom = w < 620 ? 0.68 : w < 980 ? 0.8 : w < 1500 ? 1 : 1.05;
+    this.cameras.main.setZoom(zoom * PIXEL_RATIO);
   }
 
   private setupInput(): void {
@@ -3481,11 +3487,35 @@ class ParkScene extends Phaser.Scene {
 
 export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: ParkHooks): ParkHandle {
   const scene = new ParkScene(visitor, mode, hooks);
+  // On high-density screens the logical game size is in device pixels and
+  // the canvas is displayed shrunk by 1/PIXEL_RATIO (Scale.NONE + zoom) —
+  // Phaser 4 has no resolution option, and RESIZE mode would force the
+  // logical size back to CSS pixels on every refresh. Camera zooms are
+  // multiplied by PIXEL_RATIO to compensate (park handleResize, room
+  // shell), so the framing on screen is exactly as before, only sharper.
+  // At PIXEL_RATIO 1 (most desktops) nothing changes: plain RESIZE.
+  const hires = PIXEL_RATIO > 1;
+  const parentCssSize = (): { w: number; h: number } => {
+    const el = document.getElementById('game-root');
+    return {
+      w: el?.clientWidth || window.innerWidth,
+      h: el?.clientHeight || window.innerHeight,
+    };
+  };
+  const initial = parentCssSize();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game-root',
     backgroundColor: '#8fcfa1',
-    scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
+    scale: hires
+      ? {
+          mode: Phaser.Scale.NONE,
+          width: Math.round(initial.w * PIXEL_RATIO),
+          height: Math.round(initial.h * PIXEL_RATIO),
+          zoom: 1 / PIXEL_RATIO,
+          autoCenter: Phaser.Scale.NO_CENTER,
+        }
+      : { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
     // Phones: MSAA is expensive on mobile GPUs and the HUD already draws crisp edges;
     // 'high-performance' contexts die more easily under memory pressure there.
     render: { antialias: !TOUCH, powerPreference: TOUCH ? 'default' : 'high-performance' },
@@ -3495,6 +3525,16 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
 
   // Debug handle for texture/memory inspection in DevTools (harmless in prod).
   (window as unknown as { __togetherlandGame?: Phaser.Game }).__togetherlandGame = game;
+
+  // Scale.NONE doesn't follow the window by itself: re-size the logical
+  // (device-pixel) game on every window resize, then re-apply the display
+  // zoom so the canvas style snaps back to CSS size.
+  const onWindowResize = (): void => {
+    const { w, h } = parentCssSize();
+    game.scale.setGameSize(Math.round(w * PIXEL_RATIO), Math.round(h * PIXEL_RATIO));
+    game.scale.setZoom(1 / PIXEL_RATIO);
+  };
+  if (hires) window.addEventListener('resize', onWindowResize);
 
   // Safety net for phones: if the WebGL context is lost and never restored
   // (GPU process gave up under texture memory), reload the page once instead
@@ -3547,6 +3587,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
       }
     },
     leave: () => {
+      if (hires) window.removeEventListener('resize', onWindowResize);
       scene.leave();
       game.destroy(true);
     },
