@@ -40,6 +40,7 @@ import {
   HARVEST_SPOTS,
   harvestReach,
   seasonAt,
+  seasonalCropAt,
   spotCrop,
   type HarvestKind,
   type HarvestSpot,
@@ -114,6 +115,8 @@ export interface ParkHooks {
   onVehicle?: (state: ParkVehicleState) => void;
   /** "Next event" badge under the minimap (null hides it). */
   onEventBadge?: (text: string | null) => void;
+  /** Favors guide the visitor too: mirror the park beacon in the HUD. */
+  onQuestGuide?: (guide: { x: number; y: number; name: string } | null) => void;
 }
 
 /** Live scoreboard the HUD shows while a park game is running. */
@@ -304,6 +307,7 @@ import {
   emoteExchange,
   friendLevel,
   friendRecord,
+  grantFriendPoints,
   greetReady,
   lastWinFact,
   markGreeted,
@@ -644,6 +648,28 @@ function duckTexture(): HTMLCanvasElement {
   return canvas;
 }
 
+/** A small favour a resident asks for (feedback 4.6): fetch a snack
+ *  or a ripe crop, walk to a favourite spot, or find their cat. */
+interface FavorQuest {
+  giverId: string;
+  giverName: string;
+  kind: 'food' | 'harvest' | 'visit' | 'cat';
+  item?: string;
+  placeName?: string;
+  x?: number;
+  y?: number;
+  expiresAt: number;
+}
+
+const FAVOR_SPOTS: { name: string; x: number; y: number }[] = [
+  { name: 'the duck pond', x: 760, y: 1560 },
+  { name: 'the bandstand', x: 2150, y: 2560 },
+  { name: 'the fountain plaza', x: 1300, y: 1180 },
+  { name: 'the Sky Wheel lawn', x: 620, y: 1000 },
+  { name: 'the far bandstand', x: 7600, y: 2200 },
+  { name: 'the far lake', x: 6750, y: 3680 },
+];
+
 class ParkScene extends Phaser.Scene {
   private readonly visitor: Visitor;
   private readonly mode: 'online' | 'solo';
@@ -676,7 +702,7 @@ class ParkScene extends Phaser.Scene {
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
   /** Props for lawn activities (shuttlecocks, frisbees, kites, rackets). */
   private lifeFx = new Map<string, {
     proj?: Phaser.GameObjects.Image;
@@ -712,6 +738,11 @@ class ParkScene extends Phaser.Scene {
   private concertActive = false;
   private concertKey = '';
   private batterySaver = false;
+  private quest: FavorQuest | null = null;
+  private questOffer: FavorQuest | null = null;
+  private questTimer = 0;
+  private questBeaconQuest: FavorQuest | null = null;
+  private questGuideTick = 0;
   private guideTarget: { x: number; y: number; name: string } | null = null;
   private stillTime = 0;
   private pigeons: {
@@ -2124,6 +2155,7 @@ class ParkScene extends Phaser.Scene {
     this.updateDayNight(time, dt);
     this.updateWeather(dt, time);
     this.updateGuideBeacon(time);
+    this.updateQuests(dt, time);
     this.updateEvents(time, dt);
     this.updateSelf(dt, time);
     this.updateRideGame(delta);
@@ -2458,6 +2490,35 @@ class ParkScene extends Phaser.Scene {
         });
       }
     }
+    // Favors: accept a resident's request, or hand over what they asked for.
+    if (this.quest && (this.quest.kind === 'food' || this.quest.kind === 'harvest') && this.quest.item) {
+      const giver = this.actors.get(this.quest.giverId);
+      if (giver && this.myItems.some((i) => i.kind === this.quest?.item)) {
+        const d = Math.hypot(giver.x - x, giver.y - y);
+        if (d < 140) {
+          options.push({
+            d: d - 50,
+            prompt: {
+              kind: 'quest',
+              label: t('Give {item} to {name}', { item: ITEM_ICONS[this.quest.item as ItemKind], name: this.quest.giverName }),
+              target: this.quest.giverId,
+              icon: '🤝',
+            },
+          });
+        }
+      }
+    } else if (this.questOffer) {
+      const giver = this.actors.get(this.questOffer.giverId);
+      if (giver) {
+        const d = Math.hypot(giver.x - x, giver.y - y);
+        if (d < 130) {
+          options.push({
+            d: d - 40,
+            prompt: { kind: 'quest', label: t('💬 {name} has a favor…', { name: this.questOffer.giverName }), target: this.questOffer.giverId, icon: '💬' },
+          });
+        }
+      }
+    }
     if (mini) options.push({ d: mini.d, prompt: mini.prompt });
     if (!options.length) return null;
     options.sort((a, b) => a.d - b.d);
@@ -2472,6 +2533,7 @@ class ParkScene extends Phaser.Scene {
     else if (kind === 'feed') this.feedDucks();
     else if (kind === 'balloon') this.takeBalloon();
     else if (kind === 'buy') this.openSnackMenu(this.prompt?.target ?? '');
+    else if (kind === 'quest') this.useQuestPrompt();
     else if (kind === 'swim') {
       if (this.prompt?.kind === 'swim') this.games?.handlePlayTarget(this.prompt.target);
     } else if (kind === 'play') {
@@ -4445,6 +4507,158 @@ class ParkScene extends Phaser.Scene {
       .text(guide.x, guide.y - 140, '🎯', { fontSize: '40px' })
       .setOrigin(0.5, 1)
       .setDepth(88001);
+  }
+
+  /** What the resident is actually asking for, in one bubble line. */
+  private questRequestLine(q: FavorQuest): string {
+    if (q.kind === 'food' && q.item) return t('Psst — could you grab me {item}? I’ll pay you back! 🥤', { item: t(ITEM_NAMES[q.item as ItemKind]) });
+    if (q.kind === 'harvest' && q.item) return t('Bring me {item} from the trees? Fresh-picked is best! 🍎', { item: t(ITEM_NAMES[q.item as ItemKind]) });
+    if (q.kind === 'visit' && q.placeName) return t('Meet me by {place}? Follow the beacon! 📍', { place: t(q.placeName) });
+    return t('My cat wandered off… please find her for me! 🐱');
+  }
+
+  private makeQuestOffer(time: number): void {
+    const near = [...this.actors.values()]
+      .filter((a) => !a.self && a.npc && !this.vendorByActor.has(a.id) && a.id !== 'pitch-host')
+      .map((a) => ({ a, d: Math.hypot(a.x - this.self.x, a.y - this.self.y) }))
+      .filter((e) => e.d < 1100)
+      .sort((p, q) => p.d - q.d)
+      .slice(0, 5);
+    if (!near.length) {
+      this.questTimer = 130; // retry soon
+      return;
+    }
+    const giver = near[Math.floor(Math.random() * near.length)].a;
+    const roll = Math.random();
+    const base = { giverId: giver.id, giverName: giver.name, expiresAt: time + 120_000 };
+    const quest: FavorQuest =
+      roll < 0.3
+        ? { ...base, kind: 'food', item: (['lemonade', 'popcorn', 'icecream'] as const)[Math.floor(Math.random() * 3)] }
+        : roll < 0.6
+          ? { ...base, kind: 'harvest', item: seasonalCropAt().kind }
+          : roll < 0.85
+            ? (() => {
+                const spot = FAVOR_SPOTS[Math.floor(Math.random() * FAVOR_SPOTS.length)];
+                return { ...base, kind: 'visit' as const, placeName: spot.name, x: spot.x, y: spot.y };
+              })()
+            : { ...base, kind: 'cat' };
+    this.questOffer = quest;
+    giver.view.say(this.questRequestLine(quest));
+  }
+
+  private useQuestPrompt(): void {
+    const target = this.prompt?.target;
+    if (this.quest && target === this.quest.giverId && this.quest.item && this.myItems.some((i) => i.kind === this.quest?.item)) {
+      this.completeQuest();
+      return;
+    }
+    if (this.questOffer && target === this.questOffer.giverId) this.acceptQuest();
+  }
+
+  private acceptQuest(): void {
+    const offer = this.questOffer;
+    if (!offer) return;
+    this.questOffer = null;
+    this.quest = { ...offer, expiresAt: this.time.now + 12 * 60_000 };
+    const giver = this.actors.get(offer.giverId);
+    giver?.view.say(t('Thank you! You’re a gem. 💛'));
+    if (offer.kind === 'food' && offer.item) {
+      this.hooks.onToast(t('🤝 {name} wants {item}. The food truck can help!', { name: offer.giverName, item: t(ITEM_NAMES[offer.item as ItemKind]) }));
+    } else if (offer.kind === 'harvest' && offer.item) {
+      this.hooks.onToast(t('🤝 {name} wants {item}. Pick one from a fruit tree!', { name: offer.giverName, item: t(ITEM_NAMES[offer.item as ItemKind]) }));
+    } else if (offer.kind === 'visit' && offer.x !== undefined && offer.y !== undefined) {
+      this.questBeaconQuest = this.quest;
+      this.setGuide({ x: offer.x, y: offer.y, name: t(offer.placeName ?? 'your destination') });
+      this.hooks.onQuestGuide?.({ x: offer.x, y: offer.y, name: t(offer.placeName ?? 'your destination') });
+      this.hooks.onToast(t('🤝 Meet {name} by {place} — follow the beacon!', { name: offer.giverName, place: t(offer.placeName ?? '') }));
+    } else {
+      const cat = this.wildlife?.nearestCatPos(this.self.x, this.self.y);
+      if (cat) {
+        this.questBeaconQuest = this.quest;
+        this.setGuide({ x: cat.x, y: cat.y, name: t('the lost cat') });
+        this.hooks.onQuestGuide?.({ x: cat.x, y: cat.y, name: t('the lost cat') });
+        this.questGuideTick = this.time.now;
+      }
+      this.hooks.onToast(t('🤝 Find {name}’s cat! Follow the beacon. 🐱', { name: offer.giverName }));
+    }
+  }
+
+  private clearQuestBeacon(): void {
+    if (this.questBeaconQuest && this.guideTarget && this.quest) {
+      const q = this.questBeaconQuest;
+      const nearSpot = q.kind === 'visit' && q.x !== undefined ? Math.hypot(this.guideTarget.x - q.x, this.guideTarget.y - (q.y ?? 0)) < 5 : true;
+      if (nearSpot) {
+        this.setGuide(null);
+        this.hooks.onQuestGuide?.(null);
+      }
+    }
+    this.questBeaconQuest = null;
+  }
+
+  private completeQuest(): void {
+    const q = this.quest;
+    if (!q) return;
+    this.quest = null;
+    if (q.item) {
+      const idx = this.myItems.findIndex((i) => i.kind === q.item);
+      if (idx >= 0) this.myItems.splice(idx, 1);
+    }
+    const reward = 12 + Math.floor(Math.random() * 9);
+    this.bumpTally('quest', 1);
+    this.setWallet(addCoins(this.wallet, reward));
+    parkAudio.sfx('coin');
+    const giver = this.actors.get(q.giverId);
+    giver?.view.say(t('Thank you! You’re the best. ⭐'));
+    if (giver && grantFriendPoints(q.giverId, 3).leveledUp) this.friendLevelToast(giver);
+    this.hooks.onToast(t('⭐ +{n} — {name} is delighted!', { n: reward, name: q.giverName }));
+    this.grantStamp('help');
+    this.clearQuestBeacon();
+    this.questTimer = 0;
+  }
+
+  private failQuest(): void {
+    const q = this.quest;
+    if (!q) return;
+    this.quest = null;
+    this.hooks.onToast(t('{name} found another way — no worries! 💛', { name: q.giverName }));
+    this.clearQuestBeacon();
+    this.questTimer = 60;
+  }
+
+  /** Favor lifecycle: offers appear every few minutes from a nearby
+   *  resident; fetch quests complete at the prompt, visit/cat quests
+   *  complete on arrival (the cat's beacon tracks her live). */
+  private updateQuests(dt: number, time: number): void {
+    if (!this.quest && !this.questOffer) {
+      this.questTimer += dt;
+      if (this.questTimer > 150 && !this.rideGame && !(this.games?.isGameActive() ?? false)) {
+        this.questTimer = 0;
+        this.makeQuestOffer(time);
+      }
+    }
+    if (this.questOffer && time > this.questOffer.expiresAt) this.questOffer = null;
+    const q = this.quest;
+    if (!q) return;
+    if (time > q.expiresAt) {
+      this.failQuest();
+      return;
+    }
+    if (q.kind === 'visit' && q.x !== undefined && q.y !== undefined) {
+      if (Math.hypot(this.self.x - q.x, this.self.y - q.y) < 110) this.completeQuest();
+    } else if (q.kind === 'cat') {
+      const cat = this.wildlife?.nearestCatPos(this.self.x, this.self.y);
+      if (!cat) return;
+      if (this.questBeaconQuest === q) {
+        this.guideTarget = { x: cat.x, y: cat.y, name: t('the lost cat') };
+        this.guidePin?.setPosition(cat.x, this.guidePin.y);
+        this.guideRing?.setPosition(cat.x, cat.y);
+        if (time - this.questGuideTick > 2000) {
+          this.questGuideTick = time;
+          this.hooks.onQuestGuide?.({ x: cat.x, y: cat.y, name: t('the lost cat') });
+        }
+      }
+      if (Math.hypot(this.self.x - cat.x, this.self.y - cat.y) < 90) this.completeQuest();
+    }
   }
 
   private updateGuideBeacon(time: number): void {

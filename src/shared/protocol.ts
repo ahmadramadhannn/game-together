@@ -57,7 +57,7 @@ export interface Person {
 }
 
 /** Things a visitor can actually do with the park's furniture. */
-export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy' | 'toss';
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy' | 'toss' | 'quest';
 
 export const ACTION_LABELS: Record<ActionKind, string> = {
   sit: 'Sit down',
@@ -70,6 +70,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   swim: 'Go swimming',
   buy: 'Buy a snack',
   toss: 'Toss a wrapper in the bin',
+  quest: 'Help a friend',
 };
 
 export type ItemKind =

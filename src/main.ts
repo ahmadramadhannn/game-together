@@ -410,6 +410,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onState: (state) => hud?.setState(state),
       onGame: (state) => hud?.setGame(state),
       onEventBadge: (text) => hud?.setEventBadge(text),
+      onQuestGuide: (guide) => hud?.setGuide(guide),
       onVehicle: (state) => hud?.setVehicle(state),
     });
 

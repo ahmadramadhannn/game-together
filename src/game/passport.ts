@@ -40,6 +40,7 @@ export const STAMP_DEFS: StampDef[] = [
   { id: 'fruit-winterberry', group: G.fruits, icon: '❄️', name: 'Winterberry' },
   { id: 'fish', group: G.bits, icon: '🎣', name: 'First catch' },
   { id: 'scarf', group: G.bits, icon: '🧣', name: 'Team scarf' },
+  { id: 'help', group: G.bits, icon: '🤝', name: 'Helping hand' },
 ];
 
 /** One stamp per park resident befriended (friend level or better). */

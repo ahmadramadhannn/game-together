@@ -47,7 +47,7 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
 
 const SNACKS = ['icecream', 'popcorn', 'lemonade', 'scarf'];
 

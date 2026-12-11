@@ -119,6 +119,13 @@ export function chatExchange(id: string, now: number): { leveledUp: boolean } {
   return { leveledUp };
 }
 
+/** Kind deeds (finishing a resident's requested favor) pay out
+ *  friendship directly, without the emote/chat cooldowns. */
+export function grantFriendPoints(id: string, points: number): { leveledUp: boolean } {
+  const { leveledUp } = addPoints(id, points);
+  return { leveledUp };
+}
+
 /** Remember the visitor's latest win so residents can mention it. */
 export function recordLastWin(text: string): void {
   lastWin = { text, at: Date.now() };

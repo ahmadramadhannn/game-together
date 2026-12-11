@@ -365,6 +365,21 @@ export class Wildlife {
     this.player = { x, y, still: stillSeconds };
   }
 
+  /** Live position of the cat nearest (x,y) — for lost-cat favors. */
+  nearestCatPos(x: number, y: number): { x: number; y: number } | null {
+    let best: Roamer | null = null;
+    let bestD = Infinity;
+    for (const a of this.roamers) {
+      if (a.kind !== 'cat') continue;
+      const d = Math.hypot(a.x - x, a.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = a;
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  }
+
   constructor(scene: Phaser.Scene) {
     addTexture(scene, 'duckling', ducklingTexture());
     addTexture(scene, 'squirrel', squirrelTexture());
