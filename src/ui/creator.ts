@@ -97,7 +97,9 @@ export class Creator {
     this.bindEnter();
 
     this.refreshAll();
-    this.startPortrait();
+    // The portrait starts when the lobby actually shows (main.ts):
+    // repainting a hidden canvas behind the splash/at 60fps is wasted
+    // battery on phones, and it kept running behind the park itself.
   }
 
   getLook(): Look {
@@ -360,11 +362,16 @@ export class Creator {
     mirror?.classList.add('is-popping');
   }
 
-  private startPortrait(): void {
+  startPortrait(): void {
     const canvas = document.getElementById('preview') as HTMLCanvasElement | null;
     if (!canvas) return;
     this.portrait?.stop();
     this.portrait = animatePortrait(canvas, () => this.look, { scene: 'room' });
+  }
+
+  stopPortrait(): void {
+    this.portrait?.stop();
+    this.portrait = null;
   }
 
   focusName(): void {

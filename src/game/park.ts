@@ -46,6 +46,7 @@ import {
   FOOD_TRUCKS,
   POND,
   PROPS,
+  type PropDef,
   SPAWN,
   WORLD,
   isWalkable,
@@ -765,16 +766,16 @@ class ParkScene extends Phaser.Scene {
     // tiles upload everywhere.
     //
     // The ground dominates texture memory (measured: ~70% of all texture
-    // bytes), so budgets stay lean: phone-class devices get ~4.5Mpx (~18MB
-    // of tiles) instead of letting a misdetected 'desktop' path allocate
-    // 128MB+ of ground on a phone. Several signals classify phone-class:
-    // coarse pointer, small short screen side, <=4096 texture limit, or a
-    // low deviceMemory report.
+    // bytes), so budgets stay lean: phone-class devices get ~3Mpx (~12MB
+    // of tiles, ~16MB with mipmaps) instead of letting a misdetected
+    // 'desktop' path allocate 128MB+ of ground on a phone. Several signals
+    // classify phone-class: coarse pointer, small short screen side,
+    // <=4096 texture limit, or a low deviceMemory report.
     const maxTex = maxTextureSize();
     const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     const smallScreen = Math.min(window.screen.width, window.screen.height) < 500;
     const phoneLike = TOUCH || smallScreen || maxTex <= 4096 || (deviceMemory !== undefined && deviceMemory <= 4);
-    const pixelBudget = phoneLike ? 4_500_000 : 14_000_000;
+    const pixelBudget = phoneLike ? 3_000_000 : 14_000_000;
     const groundScale = Math.min(1, Math.sqrt(pixelBudget / (WORLD.w * WORLD.h)), maxTex / WORLD.w, maxTex / WORLD.h);
     const paintT0 = performance.now();
     const full = paintGround(groundScale);
@@ -821,14 +822,18 @@ class ParkScene extends Phaser.Scene {
         full.height = 1;
       }
     };
-    for (const t of byDistance.slice(0, 2)) addTile(t);
-    for (const t of byDistance.slice(2)) this.deferredJobs.push(() => addTile(t));
+    // Phones sync only the spawn tile before the gates open (it covers the
+    // whole first view); every extra synchronous tile upload+mipmap pair
+    // is seconds of blocked time on a slow GPU.
+    const syncTiles = TOUCH ? 1 : 2;
+    for (const t of byDistance.slice(0, syncTiles)) addTile(t);
+    for (const t of byDistance.slice(syncTiles)) this.deferredJobs.push(() => addTile(t));
     // (The transient full-size canvas is released by the last addTile.)
   }
 
   private buildProps(): void {
     const built = new Set<string>();
-    for (const p of PROPS) {
+    const place = (p: PropDef): void => {
       const variant = p.variant ?? 0;
       // Texture keys are kind+variant only, so once a key is built every
       // later prop of that kind reuses it — skip repainting a canvas that
@@ -848,7 +853,9 @@ class ParkScene extends Phaser.Scene {
         img.setOrigin(0.5, 1).setDepth(p.y);
       }
       if (p.flip) img.setFlipX(true);
-      if (p.kind === 'tree' && variant !== 1) {
+      // Tree sway is pure garnish: on touch devices ~150 infinite tweens
+      // cost more (battery, tween-manager time) than they charm.
+      if (!TOUCH && p.kind === 'tree' && variant !== 1) {
         this.tweens.add({
           targets: img,
           angle: (p.flip ? -1 : 1) * (0.45 + Math.random() * 0.5),
@@ -858,6 +865,22 @@ class ParkScene extends Phaser.Scene {
           ease: 'Sine.inOut',
         });
       }
+    };
+    // Props near spawn paint now (the first view must be dressed); the far
+    // park streams in through the deferred queue in small chunks, exactly
+    // like the ground tiles, instead of ~150 synchronous texture paints
+    // holding the loading screen hostage on a slow phone.
+    const NEAR_SPAWN = TOUCH ? 900 : Number.POSITIVE_INFINITY;
+    const far: PropDef[] = [];
+    for (const p of PROPS) {
+      if (Math.hypot(p.x - SPAWN.x, p.y - SPAWN.y) <= NEAR_SPAWN) place(p);
+      else far.push(p);
+    }
+    for (let i = 0; i < far.length; i += 24) {
+      const chunk = far.slice(i, i + 24);
+      this.deferredJobs.push(() => {
+        for (const p of chunk) place(p);
+      });
     }
   }
 
@@ -941,24 +964,37 @@ class ParkScene extends Phaser.Scene {
       const eyes = this.add.image(spot.x, spot.y + 2, 'bench-eyes').setOrigin(0.5, 0.72).setDepth(spot.y + 2);
       if (spot.flip) eyes.setFlipX(true);
       eyes.setAlpha(0.55);
-      this.tweens.add({
-        targets: eyes,
-        alpha: { from: 0.45, to: 0.9 },
-        duration: 2200 + Math.random() * 900,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.inOut',
-      });
+      if (!TOUCH) {
+        this.tweens.add({
+          targets: eyes,
+          alpha: { from: 0.45, to: 0.9 },
+          duration: 2200 + Math.random() * 900,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.inOut',
+        });
+      }
     }
   }
 
+  /** Variant rotation across spots, in HARVEST_SPOTS order. */
+  private harvestKindSeen = new Map<HarvestKind, number>();
+
   private buildHarvestSpots(): void {
-    const perKind = new Map<HarvestKind, number>();
+    // One deferred job per spot: the whole harvest layer (well over a
+    // hundred texture paints + images) must not land as a single
+    // indivisible lump inside the per-frame deferred slice.
     for (const spot of HARVEST_SPOTS) {
+      this.deferredJobs.push(() => this.buildHarvestSpot(spot));
+    }
+  }
+
+  private buildHarvestSpot(spot: HarvestSpot): void {
+    {
       const kind = spotCrop(spot);
       const variants = HARVEST[kind].variants;
-      const seen = perKind.get(kind) ?? 0;
-      perKind.set(kind, seen + 1);
+      const seen = this.harvestKindSeen.get(kind) ?? 0;
+      this.harvestKindSeen.set(kind, seen + 1);
       const variant = variants[seen % variants.length];
       const full = 'harvest-' + spot.shape + '-' + kind + '-' + variant;
       const spent = full + '-picked';
@@ -971,8 +1007,8 @@ class ParkScene extends Phaser.Scene {
       if (spot.shape === 'tree') {
         img.setScale(0.94);
         if (spot.lean > 0) img.setFlipX(true);
-        this.tweens.add({ targets: img, angle: spot.lean * 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      } else if (spot.shape === 'bush') {
+        if (!TOUCH) this.tweens.add({ targets: img, angle: spot.lean * 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else if (spot.shape === 'bush' && !TOUCH) {
         this.tweens.add({ targets: img, angle: 0.5, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
       const max = spot.shape === 'tree' ? 6 : spot.shape === 'bush' ? 5 : 4;
@@ -988,7 +1024,7 @@ class ParkScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.textures.addCanvas(key, tinyStar(c, 18));
     });
     if (!this.textures.exists('ambient-dot')) this.textures.addCanvas('ambient-dot', softDot('rgba(255,246,230,0.85)', 18));
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < (TOUCH ? 14 : 30); i += 1) {
       const key = i % 5 === 0 ? 'ambient-dot' : 'ambient-' + (i % 4);
       const img = this.add
         .image(SPAWN.x + (Math.random() - 0.5) * 1100, SPAWN.y - 400 - Math.random() * 700, key)
@@ -1368,8 +1404,11 @@ class ParkScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (!this.self) return;
     if (this.deferredJobs.length) {
+      // Phones get a smaller slice: 24ms of streaming on top of a 16ms
+      // frame budget is how the first seconds inside the park stutter.
+      const sliceBudget = TOUCH ? 8 : 24;
       const sliceT0 = performance.now();
-      while (this.deferredJobs.length && performance.now() - sliceT0 < 24) {
+      while (this.deferredJobs.length && performance.now() - sliceT0 < sliceBudget) {
         (this.deferredJobs.shift() as () => void)();
       }
     }

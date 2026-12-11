@@ -219,6 +219,7 @@ function setCloset(open: boolean, restoreFocus = true): void {
 /* ---------------------------------------------------------- */
 
 function showGameScreen(): void {
+  creator.stopPortrait();
   setCloset(false, false);
   const splash = document.getElementById('splash');
   const lobby = document.getElementById('lobby');
@@ -242,6 +243,7 @@ function showLobby(): void {
   if (loading) loading.hidden = true;
   if (lobby) lobby.hidden = false;
   document.body.classList.remove('is-playing', 'game-ready');
+  creator.startPortrait();
   paintLobby();
   window.scrollTo({ top: 0 });
 }

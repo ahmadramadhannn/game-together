@@ -1514,8 +1514,16 @@ export function animatePortrait(
   let raf = 0;
   let start = performance.now();
   let stopped = false;
+  let lastPaint = 0;
 
   const draw = (now: number) => {
+    // The portrait only bobs and blinks — 30fps is plenty, and full-scene
+    // canvas repaints at display rate are a real battery cost on phones.
+    if (!reduced && now - lastPaint < 33) {
+      raf = requestAnimationFrame(draw);
+      return;
+    }
+    lastPaint = now;
     const t = reduced ? 0 : (now - start) / 1000;
     const look = getLook();
     const w = canvas.width;

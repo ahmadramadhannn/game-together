@@ -234,6 +234,8 @@ export class CharacterView {
   private idleAt = 0;
   private hopUntil = 0;
   private hopStart = 0;
+  private spriteDepth = Number.NaN;
+  private shadowDepth = Number.NaN;
   private focusX = 0;
   private focusY = 0;
   private wasSwimming = false;
@@ -454,9 +456,20 @@ export class CharacterView {
     const seatDrop = a.seated && !a.riding ? 10 : 0;
     const swimSink = a.swimming ? 16 : 0;
     this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop + swimSink);
-    this.sprite.setDepth(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y);
+    // Depth follows the feet (rounded), not the visual bob: setDepth marks
+    // the display list depth-dirty, and re-sorting ~900 park objects every
+    // frame because an idle sprite bobs ±1px is pure waste on phones.
+    const spriteDepth = Math.round(a.riding && a.rideDepth !== undefined ? a.rideDepth + hopT * 2 : a.y);
+    if (spriteDepth !== this.spriteDepth) {
+      this.spriteDepth = spriteDepth;
+      this.sprite.setDepth(spriteDepth);
+    }
     this.shadow.setPosition(a.x, a.y + 3);
-    this.shadow.setDepth(a.y - 1);
+    const shadowDepth = Math.round(a.y) - 1;
+    if (shadowDepth !== this.shadowDepth) {
+      this.shadowDepth = shadowDepth;
+      this.shadow.setDepth(shadowDepth);
+    }
     this.shadow.setVisible(!a.riding && !a.swimming);
     if (a.swimming !== this.wasSwimming) {
       this.wasSwimming = Boolean(a.swimming);
