@@ -3261,3 +3261,6 @@ kbd {
 /* People-watching HUD fade (feedback 6.4): chrome melts away while seated still. */
 .topbar, .minimap-wrap, .hud-controls-hint, .hud-top-left { transition: opacity 0.9s ease; }
 body.hud-idle .topbar, body.hud-idle .minimap-wrap, body.hud-idle .hud-controls-hint, body.hud-idle .hud-top-left { opacity: 0.15; pointer-events: none; }
+
+/* Landing fun line (feedback 9), injected by main.ts. */
+.landing-fun-line { text-align: center; font-weight: 700; font-size: 15px; margin: 2px 6px 10px; opacity: 0.85; }

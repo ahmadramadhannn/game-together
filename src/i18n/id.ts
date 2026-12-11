@@ -752,4 +752,7 @@ export const ID: Record<string, string> = {
   '📍 You are here': '📍 Kamu di sini',
   'Follow the wooden signs': 'Ikuti papan kayunya',
   '🎉 {name} just walked through the gates!': '🎉 {name} baru aja masuk ke taman!',
+  'Play with friends': 'Main bareng teman',
+  'Play alone': 'Main sendiri',
+  '🎡 rides · ⭐ booth games · 🎣 fishing · 🍎 harvesting · 🪑 people-watching': '🎡 wahana · ⭐ permainan booth · 🎣 mancing · 🍎 panen · 🪑 santai nonton orang',
 };

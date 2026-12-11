@@ -13,6 +13,21 @@ import { currentLang, pick, setLang, t, translateDom } from './i18n';
 document.documentElement.classList.add('js-ready');
 translateDom();
 wireModal();
+// Landing clarity (feedback 9): say what's behind the doors, and show
+// the fun up front — injected here so index.html stays untouched.
+for (const id of ['enter-online', 'mobile-enter']) {
+  const b = document.getElementById(id);
+  if (b) b.textContent = `${t('Play with friends')} →`;
+}
+const soloBtn = document.getElementById('enter-solo');
+if (soloBtn) soloBtn.textContent = t('Play alone');
+const enterArea = document.querySelector('.enter-area');
+if (enterArea && !document.querySelector('.landing-fun-line')) {
+  const line = document.createElement('p');
+  line.className = 'landing-fun-line';
+  line.textContent = t('🎡 rides · ⭐ booth games · 🎣 fishing · 🍎 harvesting · 🪑 people-watching');
+  enterArea.parentElement?.insertBefore(line, enterArea);
+}
 // A soft pop on UI buttons (the sound toggle's own mute wins: it runs first).
 document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement;
