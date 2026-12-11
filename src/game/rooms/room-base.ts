@@ -21,6 +21,8 @@ export interface RoomResult {
 
 export interface RoomLaunchData {
   id: GameId;
+  /** Optional mode for rooms that offer more than one (football 1v1/2v2). */
+  variant?: string;
   look: Look;
   name: string;
   hud(state: GameHudState | null): void;

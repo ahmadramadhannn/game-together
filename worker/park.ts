@@ -74,7 +74,7 @@ export class Park extends DurableObject<ParkEnv> {
   /** Last 'move' snapshot broadcast per resident, so idle NPCs stay quiet. */
   private readonly npcSent = new Map<string, string>();
 
-  private static readonly SNACKS = ['icecream', 'popcorn', 'lemonade'];
+  private static readonly SNACKS = ['icecream', 'popcorn', 'lemonade', 'scarf'];
 
   /**
    * Names claimed by each visitor pass this session. A pass keeps the name it

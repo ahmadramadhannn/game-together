@@ -88,6 +88,8 @@ export type ItemKind =
   | 'icecream'
   | 'popcorn'
   | 'lemonade'
+  // Souvenirs from the matchday kiosk.
+  | 'scarf'
   // Prizes won at the game booths.
   | 'plush'
   | 'trophy'
@@ -112,6 +114,7 @@ export const ITEM_ICONS: Record<ItemKind, string> = {
   icecream: '🍦',
   popcorn: '🍿',
   lemonade: '🥤',
+  scarf: '🧣',
   plush: '🧸',
   trophy: '🏆',
   medal: '🏅',
@@ -136,6 +139,7 @@ export const ITEM_NAMES: Record<ItemKind, string> = {
   icecream: 'an ice cream',
   popcorn: 'popcorn',
   lemonade: 'a lemonade',
+  scarf: 'a team scarf',
   plush: 'a plush bear',
   trophy: 'a trophy',
   medal: 'a medal',

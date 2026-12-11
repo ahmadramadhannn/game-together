@@ -159,6 +159,57 @@ const PREVIEWS: Record<GameId, Painter> = {
     fillAt(ctx, '#ff9f43', () => ellipse(ctx, 111, 51, 2.2, 1.4));
   },
 
+  'game-football': (ctx, accent) => {
+    ctx.fillStyle = '#8fd08a';
+    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
+    // Mown stripes.
+    for (let i = 0; i < 8; i += 1) {
+      ctx.fillStyle = i % 2 ? 'rgba(58, 150, 88, 0.2)' : 'rgba(196, 238, 176, 0.18)';
+      ctx.fillRect(6 + i * 18, 8, 18, 54);
+    }
+    // Pitch lines.
+    strokeAt(ctx, 'rgba(255, 252, 238, 0.95)', 2, () => {
+      ctx.rect(8, 10, PREVIEW_W - 16, 50);
+      ctx.moveTo(PREVIEW_W / 2, 10);
+      ctx.lineTo(PREVIEW_W / 2, 60);
+    });
+    fillAt(ctx, 'rgba(255, 252, 238, 0.95)', () => ellipse(ctx, PREVIEW_W / 2, 35, 11, 8));
+    strokeAt(ctx, 'rgba(255, 252, 238, 0.95)', 2, () => ellipse(ctx, PREVIEW_W / 2, 35, 11, 8));
+    // Goal nets at both ends.
+    strokeAt(ctx, '#fff6e6', 2.5, () => {
+      ctx.rect(10, 24, 10, 24);
+      ctx.rect(PREVIEW_W - 20, 24, 10, 24);
+    });
+    strokeAt(ctx, 'rgba(70, 90, 70, 0.45)', 1, () => {
+      for (let i = 0; i < 4; i += 1) {
+        ctx.moveTo(10, 27 + i * 6);
+        ctx.lineTo(20, 27 + i * 6);
+        ctx.moveTo(PREVIEW_W - 20, 27 + i * 6);
+        ctx.lineTo(PREVIEW_W - 10, 27 + i * 6);
+      }
+    });
+    // Corner flags.
+    for (const [x, y] of [[8, 10], [PREVIEW_W - 8, 10], [8, 60], [PREVIEW_W - 8, 60]] as const) {
+      strokeAt(ctx, '#8a6748', 1.5, () => {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - 7);
+      });
+      fillAt(ctx, accent, () => {
+        ctx.moveTo(x, y - 7);
+        ctx.lineTo(x + 5, y - 5);
+        ctx.lineTo(x, y - 3);
+        ctx.closePath();
+      });
+    }
+    // A ball mid-pass, with two tiny players.
+    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 92, 42, 6, 6));
+    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 92, 42, 2.4, 2.4));
+    fillAt(ctx, accent, () => rr(ctx, 66, 30, 8, 12, 3));
+    fillAt(ctx, '#ffd7b5', () => ellipse(ctx, 70, 26, 3.4, 3.4));
+    fillAt(ctx, '#ff9b8b', () => rr(ctx, 116, 38, 8, 12, 3));
+    fillAt(ctx, '#ffd7b5', () => ellipse(ctx, 120, 34, 3.4, 3.4));
+  },
+
   'game-stars': (ctx) => {
     const sky = ctx.createLinearGradient(0, 0, 0, PREVIEW_H);
     sky.addColorStop(0, '#2b2a5e');

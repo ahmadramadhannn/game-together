@@ -127,7 +127,7 @@ interface SceneDef {
   /** Anchor the scheduler scores distance against. */
   x: number;
   y: number;
-  need: 1 | 2;
+  need: 1 | 2 | 4;
   /** Solo scenes may still gain a partner when one is near. */
   pairOk?: boolean;
   /** Stand points / loop / furniture for the plan builder. */
@@ -238,6 +238,16 @@ function buildScenes(): SceneDef[] {
   // Impromptu dancing in front of the bandstands.
   add({ id: 'dance-south', kind: 'dance', x: 2150, y: 2665, need: 2, spots: [[2080, 2665], [2220, 2665]] });
   add({ id: 'dance-fareast', kind: 'dance', x: 7600, y: 2405, need: 2, spots: [[7530, 2405], [7670, 2405]] });
+  // The matchday pitch: residents meet for a 1v1 or a full 2v2 kickabout,
+  // then drift over to the kiosk for a team scarf. (Pitch and kiosk live in
+  // game/world.ts and game/games/booths.ts; keep these spots in step.)
+  add({ id: 'football-1v1', kind: 'football', x: 5250, y: 1100, need: 2, spots: [[5060, 1040], [5440, 1040]] });
+  add({ id: 'football-2v2', kind: 'football', x: 5250, y: 1100, need: 4, spots: [[5010, 960], [5150, 1210], [5350, 1210], [5490, 960]] });
+  add({
+    id: 'scarf-kiosk', kind: 'scarf', x: 5820, y: 1345, need: 2, pairOk: true,
+    spots: [[5720, 1360], [5890, 1370]], sitId: 'bench-8', targetId: 'football-kiosk', snack: 'scarf',
+    facePt: [5820, 1180],
+  });
   // Say-cheese photo poses at the scenic spots.
   add({ id: 'pose-pond', kind: 'pose', x: 470, y: 1345, need: 2, spots: [[435, 1345], [505, 1345]], faceDir: 'down' });
   add({ id: 'pose-fountain', kind: 'pose', x: 1300, y: 1215, need: 2, spots: [[1240, 1215], [1360, 1215]], faceDir: 'up' });
@@ -318,6 +328,25 @@ const LINES: Record<string, string[]> = {
     'I have been craving this all morning.',
     'Today I am being brave: the big one.',
     'Smell that? Pure happiness.',
+  ],
+  scarf: [
+    'One scarf, please. The windy kind.',
+    'This scarf matches my boots exactly.',
+    'Go on, wrap it round. Very fetching, {name}.',
+    'Two scarves? One for me, one for the bench.',
+    'Kiosk scarves are the warmest in the park.',
+  ],
+  football: [
+    'Pass it here, {name}!',
+    'One more goal and I am buying us scarves.',
+    'Watch the keeper — she never blinks.',
+    'That was almost a worldie.',
+    'Back to your half, {name}.',
+    'My left foot is famous in this park.',
+    'Keep the ball moving, keep the ball moving!',
+    'First to five. No excuses.',
+    'The crowd is on its feet. Well. On the bench.',
+    'One-two, then shoot — I believe in us.',
   ],
   feed: [
     'Easy, ducks. There is plenty.',
@@ -510,6 +539,40 @@ function buildScene(scene: SceneDef, parts: LifeNpc[]): LifeStep[][] {
         faceDir('up'),
         { k: 'wait', ms: 32000 + Math.random() * 12000, lines: [LINES.kite[0]], chatEveryMs: 26000, emote: 'heart', emoteEveryMs: 18000 },
       ]];
+    case 'football': {
+      const dur = 30000 + Math.random() * 14000;
+      return parts.map((_, role) => {
+        const spot = scene.spots[Math.min(role, scene.spots.length - 1)];
+        return [
+          go(spot[0], spot[1]),
+          { k: 'face', x: scene.x, y: scene.y },
+          { k: 'sync' },
+          { k: 'wait', ms: dur, lines: lines('football', role), chatEveryMs: 6400, emote: role % 2 === 0 ? 'jump' : 'laugh', emoteEveryMs: 11000 },
+          { k: 'fx', fx: { t: 'emote', emote: 'heart' } },
+          { k: 'wait', ms: 1500 },
+        ];
+      });
+    }
+    case 'scarf': {
+      const stand = scene.spots[0];
+      const sit = SIT[scene.sitId!];
+      return parts.map((_, role) => {
+        const queue = role === 0 ? stand : scene.spots[1];
+        const steps: LifeStep[] = [
+          go(queue[0], queue[1]),
+          facePt(scene.facePt!),
+          ...(parts.length > 1 ? [{ k: 'wait', ms: role === 0 ? 2300 : 5400, lines: lines('scarf', role), chatEveryMs: 4000 } satisfies LifeStep] : []),
+          { k: 'fx', fx: { t: 'action', action: 'buy', target: scene.targetId!, item: snackItem(scene.snack!) } },
+          { k: 'wait', ms: 1300 },
+          go(sit.x, sit.y),
+          { k: 'sit', spotId: scene.sitId! },
+          { k: 'wait', ms: 14000 + Math.random() * 6000, emote: 'heart', emoteEveryMs: 12000 },
+          { k: 'stand', spotId: scene.sitId! },
+          go(sit.x + (role === 0 ? -56 : 56), sit.y + 46, 12000),
+        ];
+        return steps;
+      });
+    }
     case 'dance':
       return parts.map((_, role) => [
         go(scene.spots[role][0], scene.spots[role][1]),
@@ -560,7 +623,7 @@ function harvestItem(kind: ItemKind): Item {
 
 // --------------------------------------------------------------- stepping ---
 
-const PHYSICAL = new Set(['badminton', 'frisbee', 'kite', 'dance']);
+const PHYSICAL = new Set(['badminton', 'frisbee', 'kite', 'dance', 'football']);
 const MAX_ACTIVE = 8;
 
 function dirTo(x: number, y: number, tx: number, ty: number): Dir {
@@ -740,25 +803,29 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
         break;
       }
       case 'sync': {
+        // Wait for every peer sharing this scene, so a 2v2 only starts once
+        // all four have reached the pitch — not just one teammate.
         const p = partnerOf(env, npc);
+        const peers = env.npcs.filter((n) => n !== npc && n.plan && n.sceneId && n.sceneId === npc.sceneId);
         if (p) npc.dir = dirTo(npc.x, npc.y, p.x, p.y);
         npc.moving = false;
-        if (p?.syncReady || !p) advance();
+        const waiting = peers.length > 0 && !peers.every((n) => n.syncReady);
+        if (!waiting) advance();
         else if (now >= (npc.stepUntil ?? 0)) {
           // Partner still travelling (slow feet, long walk): wait a little
           // longer instead of starting the scene wherever we happen to be
           // standing — roadside badminton helps nobody.
-          const far = Math.hypot(p.x - npc.x, p.y - npc.y) > 300;
-          if (far && (npc.syncExtends ?? 0) < 2) {
+          const far = peers.filter((n) => Math.hypot(n.x - npc.x, n.y - npc.y) > 300);
+          if (far.length && (npc.syncExtends ?? 0) < 2) {
             npc.syncExtends = (npc.syncExtends ?? 0) + 1;
             npc.stepUntil = now + 20000;
             return;
           }
-          if (far) {
-            // Partner never made it: dissolve the scene instead of playing
-            // wherever we are standing. Both wander off and re-pick later.
+          if (far.length) {
+            // Someone never made it: dissolve the scene instead of playing
+            // wherever we are standing. Everyone wanders off and re-picks later.
             endPlan(npc, now);
-            if (p.plan) endPlan(p, now);
+            for (const peer of peers) if (peer.plan) endPlan(peer, now);
             return;
           }
           advance();
@@ -899,7 +966,9 @@ function assignScene(scene: SceneDef, parts: LifeNpc[], now: number): void {
     npc.role = role;
     npc.activity = scene.kind;
     npc.sceneId = scene.id;
-    npc.partnerId = parts.length > 1 ? parts[1 - role].id : undefined;
+    // Partner links form a ring: for pairs each faces the other, and for a
+    // 2v2 every player has a neighbour to face/sync with.
+    npc.partnerId = parts.length > 1 ? parts[(role + 1) % parts.length].id : undefined;
     npc.target = undefined;
     npc.moving = false;
     npc.syncReady = false;
@@ -913,34 +982,48 @@ function tryStartActivity(env: LifeEnv, now: number): void {
   const leader = free[Math.floor(Math.random() * free.length)];
   const busyScenes = new Set(env.npcs.map((n) => n.sceneId).filter(Boolean));
   const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 20);
-  let best: { scene: SceneDef; partner?: LifeNpc; score: number } | null = null;
+  // The matchday pitch hosts one kickabout at a time; a second overlapping
+  // 1v1 would muddle the same painted goals.
+  const pitchBusy = env.npcs.some((n) => n.activity === 'football');
+  let best: { scene: SceneDef; partners: LifeNpc[]; score: number } | null = null;
   for (const scene of shuffled) {
     if (busyScenes.has(scene.id)) continue;
     const physical = PHYSICAL.has(scene.kind);
+    const football = scene.kind === 'football';
     if (physical && wheeled(leader)) continue;
-    let partner: LifeNpc | undefined;
-    if (scene.need === 2) {
-      let bestD = 3800;
-      for (const cand of free) {
-        if (cand === leader || (physical && wheeled(cand))) continue;
-        const d = Math.hypot(cand.x - scene.x, cand.y - scene.y);
-        if (d < bestD) {
-          bestD = d;
-          partner = cand;
-        }
-      }
-      if (!partner && !scene.pairOk) continue;
-    }
+    if (football && pitchBusy) continue;
     const dLeader = Math.hypot(leader.x - scene.x, leader.y - scene.y);
-    // Paired lawn games (badminton/frisbee/dance) should feel like fixtures of
-    // the park, not rare sightings — give them a strong home advantage when a
-    // partner is available, or the courts sit empty most of the time.
-    const lawnBonus = partner && physical ? 800 : 0;
-    const score = dLeader + (partner ? Math.hypot(partner.x - scene.x, partner.y - scene.y) : 0) + Math.random() * 700 - lawnBonus;
-    if (!best || score < best.score) best = { scene, partner, score };
+    // Only residents already out on the eastern lawns bother trekking to
+    // the pitch or the touchline kiosk; the west has its own fixtures.
+    if (football && dLeader > 2800) continue;
+    if (scene.kind === 'scarf' && dLeader > 2600) continue;
+    const want = scene.need - 1;
+    const reach = scene.need === 4 ? 3000 : football ? 2800 : scene.kind === 'scarf' ? 2400 : 3800;
+    const partners = free
+      .filter((cand) => cand !== leader && !(physical && wheeled(cand)))
+      .map((cand) => ({ cand, d: Math.hypot(cand.x - scene.x, cand.y - scene.y) }))
+      .filter(({ d }) => d < reach)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, want)
+      .map(({ cand }) => cand);
+    // A pair scene may run solo (pairOk); a four-hander needs its full cast.
+    if (partners.length < want && !(scene.need === 2 && scene.pairOk)) continue;
+    // Paired lawn games (badminton/frisbee/dance/football) should feel like
+    // fixtures of the park, not rare sightings — give them a strong home
+    // advantage when partners are available, or the courts sit empty. The
+    // pitch is a destination, so it gets the biggest pull of all.
+    const homeBonus =
+      partners.length > 0 ? (football ? 3200 : scene.kind === 'scarf' ? 1900 : physical ? 800 : 0) : 0;
+    // Average partner distance keeps a full 2v2 from paying four times for
+    // the same trip.
+    const partnerDist = partners.length
+      ? partners.reduce((sum, p) => sum + Math.hypot(p.x - scene.x, p.y - scene.y), 0) / partners.length
+      : 0;
+    const score = dLeader + partnerDist + Math.random() * 700 - homeBonus;
+    if (!best || score < best.score) best = { scene, partners, score };
   }
   if (!best) return;
-  const parts = best.partner ? [leader, best.partner] : [leader];
+  const parts = [leader, ...best.partners];
   assignScene(best.scene, parts, now);
 }
 

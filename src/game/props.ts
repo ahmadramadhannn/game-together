@@ -722,8 +722,105 @@ function badmintonCourt(ctx: Ctx, w: number, h: number): void {
   });
 }
 
+/** A chalked five-a-side pitch painted flat on the Far East lawn. */
+function footballPitch(ctx: Ctx, w: number, h: number): void {
+  const left = 20;
+  const top = 20;
+  const right = w - 20;
+  const bottom = h - 20;
+  const cy = h / 2;
+  const mouth = 74;
+
+  // Mown turf with a rounded edge, clipped so stripes stay inside.
+  ctx.save();
+  ctx.beginPath();
+  rr(ctx, left, top, right - left, bottom - top, 30);
+  ctx.clip();
+  ctx.fillStyle = '#67b96f';
+  ctx.fillRect(left, top, right - left, bottom - top);
+  const stripes = 12;
+  for (let i = 0; i < stripes; i += 1) {
+    ctx.fillStyle = i % 2 ? 'rgba(47, 135, 78, 0.22)' : 'rgba(200, 240, 180, 0.16)';
+    ctx.fillRect(left + (i / stripes) * (right - left), top, (right - left) / stripes + 1, bottom - top);
+  }
+  // Worn patches where the play always ends up.
+  fillAt(ctx, 'rgba(198, 168, 108, 0.16)', () => ellipse(ctx, w / 2, cy, 104, 62));
+  fillAt(ctx, 'rgba(198, 168, 108, 0.2)', () => ellipse(ctx, left + 62, cy, 56, mouth));
+  fillAt(ctx, 'rgba(198, 168, 108, 0.2)', () => ellipse(ctx, right - 62, cy, 56, mouth));
+  ctx.restore();
+
+  const line = 'rgba(255, 252, 238, 0.92)';
+  strokeAt(ctx, line, 4, () => rr(ctx, left + 18, top + 18, right - left - 36, bottom - top - 36, 16));
+  strokeAt(ctx, line, 3, () => {
+    ctx.moveTo(w / 2, top + 18);
+    ctx.lineTo(w / 2, bottom - 18);
+  });
+  strokeAt(ctx, line, 3, () => ellipse(ctx, w / 2, cy, 68, 46));
+  fillAt(ctx, line, () => ellipse(ctx, w / 2, cy, 5, 5));
+
+  const boxW = 102;
+  const boxH = mouth * 2 + 62;
+  const sixW = 42;
+  const sixH = mouth * 2;
+  strokeAt(ctx, line, 3, () => {
+    ctx.rect(left + 18, cy - boxH / 2, boxW, boxH);
+    ctx.rect(right - 18 - boxW, cy - boxH / 2, boxW, boxH);
+    ctx.rect(left + 18, cy - sixH / 2, sixW, sixH);
+    ctx.rect(right - 18 - sixW, cy - sixH / 2, sixW, sixH);
+  });
+  fillAt(ctx, line, () => {
+    ellipse(ctx, left + 18 + boxW - 24, cy, 4, 4);
+    ellipse(ctx, right - 18 - boxW + 24, cy, 4, 4);
+  });
+
+  // Painted goal frames with net mesh, one at each goal line.
+  const goal = (x0: number, dir: 1 | -1) => {
+    const x1 = x0 + 34 * dir;
+    const gx = Math.min(x0, x1);
+    const gw = Math.abs(x1 - x0);
+    fillAt(ctx, 'rgba(255, 252, 238, 0.16)', () => ctx.rect(gx, cy - mouth, gw, mouth * 2));
+    strokeAt(ctx, '#fff6e6', 4, () => ctx.rect(gx, cy - mouth, gw, mouth * 2));
+    strokeAt(ctx, 'rgba(70, 90, 70, 0.5)', 1.4, () => {
+      for (let i = 1; i < 7; i += 1) {
+        const y = cy - mouth + (i / 7) * mouth * 2;
+        ctx.moveTo(gx, y);
+        ctx.lineTo(gx + gw, y);
+      }
+      for (let i = 1; i < 6; i += 1) {
+        const x = gx + (i / 6) * gw;
+        ctx.moveTo(x, cy - mouth);
+        ctx.lineTo(x, cy + mouth);
+      }
+    });
+    // A painted crossbar glint along the inner mouth.
+    strokeAt(ctx, 'rgba(255, 255, 255, 0.75)', 2, () => {
+      ctx.moveTo(x0, cy - mouth + 3);
+      ctx.lineTo(x0, cy + mouth - 3);
+    });
+  };
+  goal(left + 22, 1);
+  goal(right - 22, -1);
+
+  // Corner flags peeking above the grass.
+  for (const [cx, cy2] of [[left + 18, top + 18], [right - 18, top + 18], [left + 18, bottom - 18], [right - 18, bottom - 18]] as const) {
+    fillAt(ctx, '#8a6748', () => rr(ctx, cx - 2, cy2 - 30, 4, 30, 2));
+    fillAt(ctx, '#ff6b6b', () => {
+      ctx.beginPath();
+      ctx.moveTo(cx + 2, cy2 - 30);
+      ctx.lineTo(cx + 24, cy2 - 24);
+      ctx.lineTo(cx + 2, cy2 - 17);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  // Soft contact shadow around the whole pitch.
+  strokeAt(ctx, 'rgba(52, 38, 63, 0.16)', 6, () => rr(ctx, left + 1, top + 1, right - left - 2, bottom - top - 2, 30));
+}
+
 const DRAWERS: Record<string, Drawer> = {
   badmintoncourt: (ctx, w, h) => badmintonCourt(ctx, w, h),
+  footballpitch: (ctx, w, h) => footballPitch(ctx, w, h),
   tree: (ctx, w, h, variant) => tree(ctx, w, h, variant ?? 0),
   lamp: (ctx, w, h) => lamp(ctx, w, h),
   bench: (ctx, w, h) => bench(ctx, w, h),
@@ -756,6 +853,7 @@ const SIZES: Record<string, [number, number]> = {
   picnic: [130, 84],
   foodtruck: [280, 190],
   badmintoncourt: [340, 190],
+  footballpitch: [920, 520],
 };
 
 export function buildPropTexture(kind: string, variant = 0, label = ''): { key: string; texture: PropTexture } {

@@ -8,7 +8,7 @@ import { ParkNet, type NetStatus } from './net';
 import { buildFenceTexture, buildPropTexture, softDot, tinyStar } from './props';
 import { Carousel, Coaster, FerrisWheel, Fountain } from './rides';
 import { MiniGames, type MiniGameHost } from './minigames';
-import { GAME_BOOTHS, type GameId } from './games/booths';
+import { GAME_BOOTHS, SCARF_STAND, type GameId } from './games/booths';
 import { t } from '../i18n';
 import { RoomScene } from './rooms/room-shell';
 import type { RoomResult } from './rooms/room-base';
@@ -62,6 +62,7 @@ import {
   type Dir,
   type EmoteKind,
   type Item,
+  type ItemKind,
   type Look,
   type ParkState,
   type Person,
@@ -408,7 +409,7 @@ function vendorCartTexture(kind: SnackKind): HTMLCanvasElement {
 }
 
 /** Emoji badge texture for a bought snack (also used for distant buyers). */
-function snackTexture(kind: SnackKind): HTMLCanvasElement {
+function snackTexture(kind: ItemKind): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(48, 48);
   ctx.font = '36px serif';
   ctx.textAlign = 'center';
@@ -427,6 +428,21 @@ function shuttlecockTexture(): HTMLCanvasElement {
     ctx.moveTo(23, 19); ctx.lineTo(25, 29);
   });
   fillAt(ctx, '#ffd6a1', () => ellipse(ctx, 18, 20, 4.6, 4));
+  return canvas;
+}
+
+/** A little match ball for the residents' kickabouts. */
+function lifeFootballTexture(): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(40, 40);
+  fillAt(ctx, 'rgba(52, 38, 63, 0.22)', () => ellipse(ctx, 20, 35, 11, 3));
+  fillAt(ctx, '#fffaf0', () => ellipse(ctx, 20, 19, 15, 15));
+  strokeAt(ctx, '#3a3040', 1.8, () => ellipse(ctx, 20, 19, 15, 15));
+  fillAt(ctx, '#34263f', () => ellipse(ctx, 20, 19, 5, 5));
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    fillAt(ctx, '#34263f', () => ellipse(ctx, 20 + Math.cos(a) * 10.5, 19 + Math.sin(a) * 10.5, 3.1, 3.1));
+  }
+  fillAt(ctx, 'rgba(255,255,255,0.6)', () => ellipse(ctx, 14, 12, 4.4, 3.4, -0.4));
   return canvas;
 }
 
@@ -537,6 +553,9 @@ class ParkScene extends Phaser.Scene {
   /** Wandering snack vendors (locally simulated, like the ducks). */
   private vendors: Vendor[] = [];
   private vendorByActor = new Map<string, Vendor>();
+  /** Coach Rafa, the local host at the matchday pitch kiosk. */
+  private pitchHost?: Actor;
+  private hostTalkAt = 0;
   /** Where the visitor's body rests while sitting; null when on their feet. */
   private seat: { spotId: string; facing: Dir } | null = null;
   private facing: Dir = 'up';
@@ -810,7 +829,14 @@ class ParkScene extends Phaser.Scene {
         this.textures.addCanvas(key, texture.canvas);
       }
       built.add(key);
-      const img = this.add.image(p.x, p.y + 8, key).setOrigin(0.5, 1).setDepth(p.y);
+      const img = this.add.image(p.x, p.y + 8, key);
+      if (p.kind === 'footballpitch') {
+        // The pitch is a ground decal: above the streaming ground tiles,
+        // below every prop and visitor's feet.
+        img.setPosition(p.x, p.y).setOrigin(0.5, 0.5).setDepth(-1990);
+      } else {
+        img.setOrigin(0.5, 1).setDepth(p.y);
+      }
       if (p.flip) img.setFlipX(true);
       if (p.kind === 'tree' && variant !== 1) {
         this.tweens.add({
@@ -1065,6 +1091,44 @@ class ParkScene extends Phaser.Scene {
       this.vendors.push(vendor);
       this.vendorByActor.set(actor.id, vendor);
     }
+    // Coach Rafa waits by the touchline kiosk, rain or shine, ready to
+    // whistle up a 1v1 or a 2v2. Locally simulated like the vendors, so the
+    // pitch always has someone to challenge you.
+    if (!this.actors.has('pitch-host')) {
+      this.pitchHost = this.addActor({
+        id: 'pitch-host',
+        name: 'Coach Rafa',
+        look: { ...DEFAULT_LOOK, skin: 4, hairStyle: 'wavy', hairColor: 1, hat: 'cap', hatColor: 2, outfit: 'jacket', outfitColor: 4, shoes: 'sneakers', shoeColor: 7, accessory: 'glasses', vehicle: 'none' },
+        npc: true,
+        self: false,
+        x: 5920,
+        y: 1350,
+        dir: 'left',
+      });
+      this.pitchHost.speed = 0;
+    }
+  }
+
+  /** Rafa turns to greet visitors and offers the next challenge. */
+  private updatePitchHost(actor: Actor, time: number): void {
+    actor.moving = false;
+    const dx = this.self.x - actor.x;
+    const dy = this.self.y - actor.y;
+    if (Math.hypot(dx, dy) > 320) return;
+    const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    if (actor.dir !== dir) {
+      actor.dir = dir;
+      actor.view.setDir(dir);
+    }
+    if (time < this.hostTalkAt) return;
+    this.hostTalkAt = time + 16000;
+    const lines = [
+      'Poppy fancies a 1v1. You in?',
+      'Finn needs a partner for a 2v2. Whistle’s waiting.',
+      'First to five on the matchday pitch — the crowd loves a comeback.',
+      'Scarves are on the kiosk. Goals are on the grass.',
+    ];
+    actor.view.say(t(lines[Math.floor(Math.random() * lines.length)]));
   }
 
   private updateVendorActor(actor: Actor, dt: number, time: number): void {
@@ -1155,7 +1219,7 @@ class ParkScene extends Phaser.Scene {
 
   private clearServerPeople(): void {
     for (const [id, actor] of [...this.actors]) {
-      if (actor.self || this.soloNpcs.has(id)) continue;
+      if (actor.self || this.soloNpcs.has(id) || this.vendorByActor.has(id) || id === 'pitch-host') continue;
       this.removeRemoteParked(actor.id);
       actor.view.destroy();
       this.actors.delete(id);
@@ -1327,6 +1391,8 @@ class ParkScene extends Phaser.Scene {
         // Moved by stepSoloLife above; the view below does the rest.
       } else if (this.vendorByActor.has(actor.id)) {
         this.updateVendorActor(actor, dt, time);
+      } else if (actor.id === 'pitch-host') {
+        this.updatePitchHost(actor, time);
       } else {
         actor.moving = false;
       }
@@ -1567,6 +1633,29 @@ class ParkScene extends Phaser.Scene {
         { label: t('Not right now'), secondary: true },
       ],
     });
+  }
+
+  /** A souvenir scarf from the matchday kiosk, for the visitors too. */
+  private buyScarf(): boolean {
+    const price = SCARF_STAND.price;
+    const next = spendCoins(this.wallet, price);
+    if (!next) {
+      parkAudio.sfx('oops');
+      this.hooks.onToast(t('Not enough coins — win a match or harvest a few more ⭐.'));
+      return false;
+    }
+    this.setWallet(next);
+    const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind: 'scarf', variant: 'classic' };
+    this.myItems.push(item);
+    this.bumpTally('buy', 1);
+    parkAudio.sfx('coin');
+    this.hooks.onAct('buy', t('🧣 A team scarf for {price}⭐ — very matchday.', { price }));
+    this.net?.sendAction('buy', SCARF_STAND.targetId, item);
+    const key = 'harvest-item-scarf-classic';
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, snackTexture('scarf'));
+    const badge = this.add.image(this.self.x, this.self.y - 96, key).setDepth(91000).setScale(0.55);
+    this.tweens.add({ targets: badge, y: this.self.y - 132, alpha: { from: 1, to: 0 }, duration: 1300, onComplete: () => badge.destroy() });
+    return true;
   }
 
   private buySnack(target: string, kind: SnackKind): void {
@@ -2096,14 +2185,15 @@ class ParkScene extends Phaser.Scene {
       scene,
       toast: (text) => scene.hooks.onToast(text),
       setGame: (state) => scene.hooks.onGame(state),
-      enterRoom: (id) => scene.enterRoom(id),
+      enterRoom: (id, variant) => scene.enterRoom(id, variant),
       quitRoom: () => scene.quitRoom(),
+      buyScarf: () => scene.buyScarf(),
       refreshPrompt: () => scene.refreshPrompt(),
     };
   }
 
   /** Opens one of the games in its own room and pauses the park behind it. */
-  private enterRoom(id: GameId): void {
+  private enterRoom(id: GameId, variant?: string): void {
     if (this.roomScene || this.rideGame) return;
     const def = GAME_BOOTHS[id];
     this.returnSpot = { x: def.standX, y: def.standY };
@@ -2117,6 +2207,7 @@ class ParkScene extends Phaser.Scene {
     this.roomScene = room;
     this.scene.launch('game-room', {
       id,
+      variant,
       name: this.visitor.name,
       look: this.visitor.look,
       hud: (state: GameHudState | null) => this.hooks.onGame(state),
@@ -2526,6 +2617,43 @@ class ParkScene extends Phaser.Scene {
         e.line?.strokePath();
         continue;
       }
+      if (actor.activity === 'football') {
+        // Residents kick about in pairs or fours: pass the ball around the
+        // group, oldest id first, so every pair/team cycles the ball once.
+        const group = [...this.actors.values()]
+          .filter(
+            (a) =>
+              !a.self &&
+              a.activity === 'football' &&
+              !a.moving &&
+              Math.hypot(a.x - actor.x, a.y - actor.y) < 780,
+          )
+          .sort((a, b) => (a.id < b.id ? -1 : 1));
+        if (group.length < 2) continue;
+        const key = 'football:' + group.map((a) => a.id).join('+');
+        if (desired.has(key)) continue;
+        desired.add(key);
+        const e = entry(key);
+        if (!e.proj) {
+          if (!this.textures.exists('life-football')) this.textures.addCanvas('life-football', lifeFootballTexture());
+          e.proj = this.add.image(actor.x, actor.y - 12, 'life-football').setDepth(actor.y + 4).setScale(0.68);
+        }
+        const dur = 1150;
+        const seed = (hash(key) % 1000) / 1000;
+        const cycles = time / dur + seed;
+        const cycleIdx = Math.floor(cycles);
+        const t01 = cycles - cycleIdx;
+        const from = group[cycleIdx % group.length];
+        const to = group[(cycleIdx + 1) % group.length];
+        if (e.cycle !== cycleIdx) {
+          e.cycle = cycleIdx;
+          to.view.hop();
+        }
+        const arc = Math.sin(t01 * Math.PI) * 16;
+        e.proj.setPosition(from.x + (to.x - from.x) * t01, from.y + (to.y - from.y) * t01 - 13 - arc);
+        e.proj.setDepth(Math.max(from.y, to.y) + 3);
+        continue;
+      }
       if (actor.activity !== 'badminton' && actor.activity !== 'frisbee') continue;
       const partner = actor.partnerId ? this.actors.get(actor.partnerId) : undefined;
       if (!partner || partner.activity !== actor.activity || partner.partnerId !== actor.id) continue;
@@ -2757,7 +2885,7 @@ class ParkScene extends Phaser.Scene {
       if (item.kind !== 'fish' && !this.textures.exists(key)) {
         if ((item.kind as string) in HARVEST) {
           this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
-        } else if (item.kind === 'icecream' || item.kind === 'popcorn' || item.kind === 'lemonade') {
+        } else if (item.kind === 'icecream' || item.kind === 'popcorn' || item.kind === 'lemonade' || item.kind === 'scarf') {
           this.textures.addCanvas(key, snackTexture(item.kind));
         }
       }

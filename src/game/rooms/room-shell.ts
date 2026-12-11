@@ -16,6 +16,7 @@ import { HideSeekRoom } from './hideseek';
 import { MilkRoom } from './milk';
 import { SplashRoom } from './splash';
 import { StarCatchRoom } from './starcatch';
+import { FootballRoom } from './football';
 
 /**
  * One Phaser scene hosts every game room. The park launches it with a room id;
@@ -52,7 +53,7 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
 
   create(): void {
     this.startedAt = this.time.now;
-    this.room = this.buildRoom(this.launch.id);
+    this.room = this.buildRoom(this.launch.id, this.launch.variant);
     this.cameras.main.setBackgroundColor(this.room.bgColor);
     this.room.attach(this);
     this.room.create();
@@ -189,7 +190,7 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     });
   }
 
-  private buildRoom(id: GameId): RoomGame {
+  private buildRoom(id: GameId, variant?: string): RoomGame {
     switch (id) {
       case 'game-flag-dash':
         return new FlagDashRoom();
@@ -199,6 +200,8 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
         return new MilkRoom();
       case 'game-splash':
         return new SplashRoom();
+      case 'game-football':
+        return new FootballRoom(variant);
       default:
         return new StarCatchRoom();
     }

@@ -242,7 +242,7 @@ const lamps: PropDef[] = [
   { kind: 'lamp', x: 7200, y: 1620 },
   { kind: 'lamp', x: 7800, y: 1620 },
   { kind: 'lamp', x: 8400, y: 1620 },
-  { kind: 'lamp', x: 5200, y: 860 },
+  { kind: 'lamp', x: 4700, y: 900 },
   { kind: 'lamp', x: 6800, y: 860 },
   { kind: 'lamp', x: 8400, y: 860 },
   { kind: 'lamp', x: 6600, y: 2320 },
@@ -452,6 +452,9 @@ const extras: PropDef[] = [
   { kind: 'picnic', x: 8300, y: 3650 },
   { kind: 'picnic', x: 7000, y: 3950 },
   { kind: 'picnic', x: 8300, y: 3950 },
+  // The matchday pitch on the Far East lawn: residents meet here for 1v1
+  // and 2v2 kickabouts, and Coach Rafa's kiosk runs the visitor matches.
+  { kind: 'footballpitch', x: 5250, y: 1100 },
   // Badminton courts on five lawns — a painted court and a net on the
   // grass, ready for two residents to rally on. (Life spots live in
   // shared/life.ts; keep the court centres in step.)
@@ -520,6 +523,9 @@ function inLake(x: number, y: number, padX: number, padY: number): boolean {
 }
 
 const BLOCKED_RECTS: [number, number, number, number][] = [
+  // The matchday pitch, its kiosk and the scarf queue stay clear of the
+  // generated tree scatter (see shared/life.ts for the scene spots).
+  [4550, 770, 5980, 1430],
   // Lawn-activity clearings in the planted ground: badminton courts,
   // frisbee/kite lawns (see shared/life.ts).
   [1520, 2060, 1980, 2240],

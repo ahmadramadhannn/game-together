@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ActionPrompt, GameHudState } from './park';
-import { BOOTH_LIST, GAME_BOOTHS, standMarkerTexture, boothTexture, type BoothGuide, type GameBoothDef, type GameId } from './games/booths';
+import { BOOTH_LIST, GAME_BOOTHS, SCARF_STAND, standMarkerTexture, boothTexture, type BoothGuide, type GameBoothDef, type GameId } from './games/booths';
 import { boothPreviewCanvas } from './games/previews';
 import { openModal } from '../ui/modal';
 import { t } from '../i18n';
@@ -10,9 +10,11 @@ export interface MiniGameHost {
   scene: Phaser.Scene;
   toast(text: string): void;
   setGame(state: GameHudState | null): void;
-  enterRoom(id: GameId): void;
+  enterRoom(id: GameId, variant?: string): void;
   quitRoom(): void;
   refreshPrompt(): void;
+  /** Buys a souvenir scarf from the matchday kiosk; false when coins run short. */
+  buyScarf(): boolean;
 }
 
 export interface MiniPrompt {
@@ -122,6 +124,10 @@ export class MiniGames {
   handlePlayTarget(target: string): boolean {
     const def = (GAME_BOOTHS as Record<string, GameBoothDef | undefined>)[target];
     if (!def) return false;
+    if (def.id === 'game-football') {
+      this.openFootballChallenge(def);
+      return true;
+    }
     openModal({
       title: `${def.icon} ${t(def.name)}`,
       body: guideBody(def.guide),
@@ -139,6 +145,37 @@ export class MiniGames {
       ],
     });
     return true;
+  }
+
+  /** Coach Rafa's challenges: pick a one-on-one or a two-a-side. */
+  private openFootballChallenge(def: GameBoothDef): void {
+    openModal({
+      title: `${def.icon} ${t(def.name)}`,
+      body: `
+        <p>${t('Coach Rafa blows the whistle. “Poppy fancies a 1v1, and Milo and Juniper are looking for two more for a 2v2.”')}</p>
+        <p>${t('One minute and a quarter, first to five, and the whole park is watching.')}</p>
+      `,
+      visual: boothPreviewCanvas(def.id, def.accent),
+      actions: [
+        {
+          label: t('2v2 with Finn'),
+          onClick: () => {
+            this.host.setGame(null);
+            this.host.enterRoom(def.id, '2v2');
+          },
+        },
+        {
+          label: t('1v1 vs Poppy'),
+          primary: true,
+          onClick: () => {
+            this.host.setGame(null);
+            this.host.enterRoom(def.id, '1v1');
+          },
+        },
+        { label: t('🧣 Buy a team scarf · {price}⭐', { price: SCARF_STAND.price }), onClick: () => this.host.buyScarf() },
+        { label: t('Not now'), secondary: true },
+      ],
+    });
   }
 
   isGameActive(): boolean {

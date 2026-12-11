@@ -6,7 +6,10 @@ import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt } from '../art';
 import { paintBoothPreview, PREVIEW_H, PREVIEW_W } from './previews';
 import { t } from '../../i18n';
 
-export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars';
+export type GameId = 'game-flag-dash' | 'game-hide-seek' | 'game-cow' | 'game-splash' | 'game-stars' | 'game-football';
+
+/** The park's matchday pitch, painted on the Far East lawn. */
+export const FOOTBALL_PITCH = { x: 5250, y: 1100, w: 920, h: 520 } as const;
 
 /** What the guide card tells a visitor before they step into a game. */
 export interface BoothGuide {
@@ -140,6 +143,31 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     standY: 1380,
     radius: 104,
   },
+  'game-football': {
+    id: 'game-football',
+    name: 'Matchday Pitch',
+    short: 'FOOTBALL',
+    guide: {
+      summary: 'A proper little pitch on the Far East lawn. Coach Rafa’s neighbours are always up for a match — take on Poppy one-on-one, or team up with Finn for two-a-side.',
+      looks: 'A chalked green pitch with mown stripes, two goal nets, corner flags and a kiosk at the touchline. The park regulars drift over for a kickabout between snacks.',
+      howToPlay: [
+        'Walk into the ball to nudge it along.',
+        'Press Space or E near the ball to kick it towards the far goal.',
+        'In 2v2, Finn covers the left side while you push forward.',
+        'Score more than the other side before the 75 seconds are up.',
+      ],
+      controls: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move', '<kbd>Space</kbd> or <kbd>E</kbd> to kick', '<kbd>Esc</kbd> to leave the pitch'],
+      goal: 'Beat Poppy at 1v1 or Milo and Juniper at 2v2. A win pays 24 coins plus 3 per goal, and a winner’s medal or trophy; every match pays at least 6 coins.',
+    },
+    icon: '⚽',
+    accent: '#6fce8f',
+    accentDeep: '#3f9c63',
+    x: 5820,
+    y: 1235,
+    standX: 5820,
+    standY: 1345,
+    radius: 112,
+  },
   'game-stars': {
     id: 'game-stars',
     name: 'Star Catch',
@@ -165,6 +193,9 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     radius: 104,
   },
 };
+
+/** The touchline kiosk sells team scarves between matches. */
+export const SCARF_STAND = { targetId: 'football-kiosk', price: 4, x: 5820, y: 1345 } as const;
 
 export const BOOTH_LIST: GameBoothDef[] = Object.values(GAME_BOOTHS);
 
