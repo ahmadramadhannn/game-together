@@ -14,7 +14,7 @@ const MILK_SPOT = { x: 698, y: 512 };
 const BUCKET = { x: 762, y: 514 };
 const UDDER = { x: 752, y: 392 };
 
-function cowTexture(bliss: boolean): HTMLCanvasElement {
+export function cowTexture(bliss: boolean): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(380, 272);
   const base = 264;
   fillAt(ctx, 'rgba(40, 30, 20, 0.22)', () => ellipse(ctx, 196, base - 2, 122, 12));
@@ -110,7 +110,7 @@ function cowTexture(bliss: boolean): HTMLCanvasElement {
   return canvas;
 }
 
-function bucketTexture(): HTMLCanvasElement {
+export function bucketTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(88, 74);
   fillAt(ctx, 'rgba(40,30,20,0.18)', () => ellipse(ctx, 44, 70, 30, 5));
   fillAt(ctx, '#9fb2bd', () => {

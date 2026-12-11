@@ -40,7 +40,7 @@ export interface GameBoothDef {
 }
 
 export const BOOTH_W = 280;
-export const BOOTH_H = 250;
+export const BOOTH_H = 270;
 
 /**
  * The five booths are spread across the park on purpose: races in the South
@@ -210,27 +210,27 @@ export const BOOTH_LIST: GameBoothDef[] = Object.values(GAME_BOOTHS);
 /** Paint a warm, open-front fairground kiosk. */
 export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(BOOTH_W, BOOTH_H);
-  const base = 244;
+  const base = 264;
 
   // Ground shadow and a soft pool of warm light under the counter.
   fillAt(ctx, 'rgba(52, 38, 63, 0.18)', () => ellipse(ctx, 140, base, 112, 17));
-  const glow = ctx.createRadialGradient(140, 220, 8, 140, 220, 118);
+  const glow = ctx.createRadialGradient(140, 240, 8, 140, 240, 118);
   glow.addColorStop(0, rgba(def.accent, 0.3));
   glow.addColorStop(1, rgba(def.accent, 0));
-  fillAt(ctx, glow, () => ellipse(ctx, 140, 222, 118, 44));
+  fillAt(ctx, glow, () => ellipse(ctx, 140, 242, 118, 44));
 
   // Two stout posts and a cream back wall.
   fillAt(ctx, '#6b4a37', () => {
-    rr(ctx, 38, 74, 16, 168, 7);
+    rr(ctx, 38, 74, 16, 186, 7);
     ctx.fill();
-    rr(ctx, 226, 74, 16, 168, 7);
+    rr(ctx, 226, 74, 16, 186, 7);
     ctx.fill();
   });
   fillAt(ctx, '#f6e2bd', () => {
-    rr(ctx, 48, 66, 184, 166, 12);
+    rr(ctx, 48, 66, 184, 186, 12);
     ctx.fill();
   });
-  strokeAt(ctx, 'rgba(90, 60, 40, 0.22)', 3, () => rr(ctx, 48, 66, 184, 166, 12));
+  strokeAt(ctx, 'rgba(90, 60, 40, 0.22)', 3, () => rr(ctx, 48, 66, 184, 186, 12));
 
   // Striped awning with a scalloped valance.
   const stripes = 8;
@@ -285,32 +285,32 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
   // will play instead of describing it.
   ctx.save();
   ctx.beginPath();
-  rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10);
+  rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10);
   ctx.clip();
-  ctx.translate(62, 116);
+  ctx.translate(52, 116);
   paintBoothPreview(ctx, def.id, def.accent);
   ctx.restore();
-  strokeAt(ctx, '#fff6e2', 5, () => rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10));
-  strokeAt(ctx, def.accentDeep, 2, () => rr(ctx, 62, 116, PREVIEW_W, PREVIEW_H, 10));
+  strokeAt(ctx, '#fff6e2', 5, () => rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10));
+  strokeAt(ctx, def.accentDeep, 2, () => rr(ctx, 52, 116, PREVIEW_W, PREVIEW_H, 10));
 
   // Counter with its top lip; the short name sits on the front.
   fillAt(ctx, '#8b5a3c', () => {
-    rr(ctx, 34, 198, 212, 40, 10);
+    rr(ctx, 34, 218, 212, 40, 10);
     ctx.fill();
   });
   fillAt(ctx, '#c88757', () => {
-    rr(ctx, 30, 194, 220, 18, 8);
+    rr(ctx, 30, 214, 220, 18, 8);
     ctx.fill();
   });
   fillAt(ctx, '#f2b97f', () => {
-    rr(ctx, 36, 196, 208, 6, 3);
+    rr(ctx, 36, 216, 208, 6, 3);
     ctx.fill();
   });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff6de';
   ctx.font = '800 16px "Baloo 2", "Nunito", system-ui, sans-serif';
-  ctx.fillText(t(def.short), 140, 220);
+  ctx.fillText(t(def.short), 140, 240);
 
   // Bunting across the front posts.
   strokeAt(ctx, 'rgba(90, 60, 40, 0.55)', 2, () => {
@@ -333,8 +333,8 @@ export function boothTexture(def: GameBoothDef): HTMLCanvasElement {
   }
 
   // Ground contact shading.
-  fillAt(ctx, 'rgba(63, 42, 27, 0.16)', () => ellipse(ctx, 140, 242, 92, 6));
-  fillAt(ctx, shade(def.accentDeep, -22), () => ctx.fillRect(44, 238, 192, 4));
+  fillAt(ctx, 'rgba(63, 42, 27, 0.16)', () => ellipse(ctx, 140, 262, 92, 6));
+  fillAt(ctx, shade(def.accentDeep, -22), () => ctx.fillRect(44, 258, 192, 4));
 
   return canvas;
 }

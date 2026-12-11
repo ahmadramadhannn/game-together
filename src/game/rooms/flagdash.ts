@@ -24,7 +24,7 @@ const FLAG_POINTS = ANGLES.map((deg) => {
 });
 const START = FLAG_POINTS[0];
 
-function flagTexture(index: number, finish: boolean): HTMLCanvasElement {
+export function flagTexture(index: number, finish: boolean): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(96, 150);
   const base = 142;
   const colours = ['#ff7a6f', '#ffc857', '#58c7e8', '#a78bfa', '#8dd5c7'];
@@ -72,7 +72,7 @@ function flagTexture(index: number, finish: boolean): HTMLCanvasElement {
   return canvas;
 }
 
-function groundRingTexture(): HTMLCanvasElement {
+export function groundRingTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(150, 90);
   fillAt(ctx, 'rgba(255, 214, 94, 0.22)', () => ellipse(ctx, 75, 46, 62, 26));
   strokeAt(ctx, '#ffc857', 5, () => ellipse(ctx, 75, 46, 54, 21));

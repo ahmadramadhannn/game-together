@@ -1,260 +1,180 @@
-// Painted "what you'll play" windows for the game booths. Each painter draws
-// into a PREVIEW_W x PREVIEW_H box, so a booth shows the game itself instead of
-// describing it in words. A new game only needs one entry in PREVIEWS.
+// Booth windows show the game itself: each painter draws the same sprites the
+// room uses (cow, flags, buoys, stars, pitch, props), scaled into a
+// PREVIEW_W x PREVIEW_H box and dressed with a little bunting. A new game only
+// needs one entry in PREVIEWS.
 
-import { canvasOf, ellipse, fillAt, rr, star, strokeAt, type Ctx } from '../art';
+import { canvasOf, ellipse, fillAt, rr, strokeAt, type Ctx } from '../art';
 import type { GameId } from './booths';
+import { bucketTexture, cowTexture } from '../rooms/milk';
+import { flagTexture, groundRingTexture } from '../rooms/flagdash';
+import { buoyTexture } from '../rooms/splash';
+import { landingRingTexture, starTexture } from '../rooms/starcatch';
+import { footballTexture, paintPitch } from '../rooms/football';
+import { propTexture } from '../rooms/hideseek';
 
-export const PREVIEW_W = 156;
-export const PREVIEW_H = 70;
+export const PREVIEW_W = 176;
+export const PREVIEW_H = 96;
 
 type Painter = (ctx: Ctx, accent: string) => void;
+
+/** Draws a sprite so its bottom edge sits on `bottom`, scaled to `h` tall. */
+function standOn(ctx: Ctx, src: HTMLCanvasElement, cx: number, bottom: number, h: number): void {
+  const w = (src.width * h) / src.height;
+  ctx.drawImage(src, cx - w / 2, bottom - h, w, h);
+}
+
+/** Point on the bunting string: a gentle sag across the window top. */
+function buntingY(t: number): number {
+  return (1 - t) * (1 - t) * 4 + 2 * (1 - t) * t * 14 + t * t * 4;
+}
+
+function bunting(ctx: Ctx, accent: string): void {
+  strokeAt(ctx, 'rgba(60, 40, 30, 0.45)', 1.5, () => {
+    ctx.moveTo(0, 4);
+    ctx.quadraticCurveTo(PREVIEW_W / 2, 14, PREVIEW_W, 4);
+  });
+  const colours = [accent, '#ffd65e', '#8dd5c7', '#f4a7b9'];
+  const count = 9;
+  for (let i = 0; i < count; i += 1) {
+    const t = (i + 0.5) / count;
+    const x = t * PREVIEW_W;
+    const y = buntingY(t);
+    fillAt(ctx, colours[i % colours.length], () => {
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.lineTo(x, y + 8);
+      ctx.closePath();
+    });
+  }
+}
+
+function petals(ctx: Ctx, points: Array<[number, number]>, colour: string): void {
+  for (const [x, y] of points) {
+    fillAt(ctx, colour, () => ellipse(ctx, x, y, 2.4, 2.4));
+    fillAt(ctx, '#fff3b0', () => ellipse(ctx, x, y, 1, 1));
+  }
+}
 
 const PREVIEWS: Record<GameId, Painter> = {
   'game-flag-dash': (ctx, accent) => {
     ctx.fillStyle = '#b8e6ff';
-    ctx.fillRect(0, 0, PREVIEW_W, 30);
+    ctx.fillRect(0, 0, PREVIEW_W, 28);
     ctx.fillStyle = '#9bd674';
-    ctx.fillRect(0, 30, PREVIEW_W, PREVIEW_H - 30);
-    // The winding track.
+    ctx.fillRect(0, 28, PREVIEW_W, PREVIEW_H - 28);
+    // The winding track, sampled along its curve for the flags.
+    const track = (t: number): [number, number] => [
+      (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 96 + t * t * 168,
+      (1 - t) * (1 - t) * 84 + 2 * (1 - t) * t * 14 + t * t * 84,
+    ];
     ctx.save();
     ctx.setLineDash([6, 5]);
-    strokeAt(ctx, '#f4e3b5', 7, () => {
-      ctx.moveTo(8, 60);
-      ctx.quadraticCurveTo(70, 6, 148, 46);
+    strokeAt(ctx, '#f4e3b5', 6, () => {
+      ctx.moveTo(8, 84);
+      ctx.quadraticCurveTo(96, 14, 168, 84);
     });
     ctx.restore();
-    // Five flags in order along the track.
-    const flags: Array<[number, number]> = [
-      [21, 50],
-      [46, 36],
-      [74, 30],
-      [103, 30],
-      [133, 39],
-    ];
-    const colors = [accent, '#ffd65e', accent, '#8dd5c7', '#ffd65e'];
-    flags.forEach(([x, y], i) => {
-      strokeAt(ctx, '#5a4030', 2, () => {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y - 18);
-      });
-      fillAt(ctx, colors[i], () => {
-        ctx.moveTo(x, y - 18);
-        ctx.lineTo(x + 11, y - 14);
-        ctx.lineTo(x, y - 10);
-        ctx.closePath();
-      });
-    });
-    // A runner mid-lap.
-    fillAt(ctx, accent, () => rr(ctx, 56, 36, 9, 10, 3));
-    fillAt(ctx, '#ffd7b5', () => ellipse(ctx, 60.5, 32, 4, 4));
+    standOn(ctx, groundRingTexture(), 88, 92, 34);
+    bunting(ctx, accent);
+    // Five numbered flags along the track, the chequered finish last.
+    for (let i = 0; i < 5; i += 1) {
+      const [x, y] = track(0.12 + i * 0.19);
+      const flag = flagTexture(i, i === 4);
+      const h = 58;
+      const top = y - (h * 142) / 150;
+      ctx.drawImage(flag, x - (flag.width * h) / flag.height / 2, top, (flag.width * h) / flag.height, h);
+    }
   },
 
   'game-hide-seek': (ctx) => {
     ctx.fillStyle = '#b7e4a0';
     ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-    // Barrel with iron bands.
-    fillAt(ctx, '#b07a4a', () => rr(ctx, 48, 30, 26, 40, 6));
-    fillAt(ctx, '#6f4a2c', () => {
-      ctx.rect(48, 39, 26, 3);
-      ctx.rect(48, 57, 26, 3);
-    });
-    // Two hedges to hide behind.
-    bush(ctx, 22, 50, 20);
-    bush(ctx, 128, 56, 16);
-    // A bush with two eyes peeking over the top.
-    bush(ctx, 100, 50, 19);
-    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 94, 32, 5, 6));
-    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 106, 32, 5, 6));
-    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 95, 33, 2.4, 2.8));
-    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 107, 33, 2.4, 2.8));
+    bunting(ctx, '#f4a7b9');
+    // Hedge and bush to hide behind, the barrel in the middle.
+    standOn(ctx, propTexture('hedge'), 26, 86, 46);
+    standOn(ctx, propTexture('barrel'), 84, 88, 48);
+    standOn(ctx, propTexture('bush'), 146, 86, 46);
+    // A hider peeks over the bush.
+    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 140, 50, 4.5, 5.5));
+    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 152, 50, 4.5, 5.5));
+    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 141, 51, 2.2, 2.6));
+    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 153, 51, 2.2, 2.6));
+    petals(ctx, [[14, 74], [40, 80], [120, 82], [168, 76]], '#ff8fa3');
   },
 
-  'game-cow': (ctx) => {
+  'game-cow': (ctx, accent) => {
     ctx.fillStyle = '#dff3ff';
-    ctx.fillRect(0, 0, PREVIEW_W, 26);
+    ctx.fillRect(0, 0, PREVIEW_W, 30);
     ctx.fillStyle = '#a9dc8a';
-    ctx.fillRect(0, 26, PREVIEW_W, PREVIEW_H - 26);
-    fillAt(ctx, 'rgba(40, 60, 30, 0.2)', () => ellipse(ctx, 68, 63, 40, 4));
-    // Tail.
-    strokeAt(ctx, '#e6d7c0', 3, () => {
-      ctx.moveTo(38, 34);
-      ctx.quadraticCurveTo(28, 40, 32, 52);
-    });
-    // Legs and hooves.
-    for (const x of [48, 58, 76, 86]) {
-      fillAt(ctx, '#f7ecd9', () => rr(ctx, x - 3, 44, 6, 16, 2));
-      fillAt(ctx, '#8a5a32', () => rr(ctx, x - 3.5, 58, 7, 4, 2));
-    }
-    // Body with brown patches.
-    fillAt(ctx, '#fff8ea', () => ellipse(ctx, 64, 38, 30, 16));
-    fillAt(ctx, '#b0713f', () => {
-      ellipse(ctx, 56, 34, 9, 7);
-      ellipse(ctx, 74, 42, 8, 5);
-      ellipse(ctx, 66, 29, 5, 3);
-    });
-    fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 66, 52, 6, 4));
-    // Head, patch, snout and eye.
-    fillAt(ctx, '#fff8ea', () => ellipse(ctx, 92, 30, 12, 10));
-    fillAt(ctx, '#b0713f', () => ellipse(ctx, 88, 24, 4, 3));
-    fillAt(ctx, '#f2a7b8', () => ellipse(ctx, 100, 35, 5, 3.5));
-    fillAt(ctx, '#3a2a20', () => ellipse(ctx, 95, 26, 1.6, 1.8));
-    // Rose collar.
-    strokeAt(ctx, '#e0574f', 3, () => {
-      ctx.moveTo(84, 36);
-      ctx.quadraticCurveTo(88, 42, 92, 38);
-    });
-    // Milk stream into the bucket, then the bucket itself.
-    strokeAt(ctx, '#ffffff', 2.5, () => {
-      ctx.moveTo(70, 56);
-      ctx.quadraticCurveTo(100, 62, 122, 46);
-    });
-    fillAt(ctx, '#cfd9e0', () => {
-      ctx.moveTo(120, 44);
-      ctx.lineTo(146, 44);
-      ctx.lineTo(142, 64);
-      ctx.lineTo(124, 64);
-      ctx.closePath();
-    });
-    fillAt(ctx, '#f6fbff', () => ellipse(ctx, 133, 44, 13, 4));
-    strokeAt(ctx, '#9aa8b3', 2, () => {
-      ctx.moveTo(120, 44);
-      ctx.lineTo(146, 44);
-    });
+    ctx.fillRect(0, 30, PREVIEW_W, PREVIEW_H - 30);
+    bunting(ctx, accent);
+    fillAt(ctx, 'rgba(40, 60, 30, 0.22)', () => ellipse(ctx, 72, 90, 52, 5));
+    standOn(ctx, cowTexture(false), 70, 90, 74);
+    standOn(ctx, bucketTexture(), 146, 90, 28);
+    petals(ctx, [[18, 44], [34, 62], [158, 48], [24, 84], [162, 84]], '#ffb3c7');
   },
 
-  'game-splash': (ctx) => {
-    ctx.fillStyle = '#f3dfb0';
+  'game-splash': (ctx, accent) => {
+    const water = ctx.createLinearGradient(0, 0, 0, PREVIEW_H);
+    water.addColorStop(0, '#8fe6f5');
+    water.addColorStop(1, '#2a9ccf');
+    ctx.fillStyle = water;
     ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-    fillAt(ctx, '#5cc8ea', () => rr(ctx, 6, 6, 144, 58, 10));
-    strokeAt(ctx, 'rgba(255, 255, 255, 0.5)', 2, () => {
-      ctx.moveTo(18, 18);
-      ctx.quadraticCurveTo(24, 14, 30, 18);
-      ctx.moveTo(110, 40);
-      ctx.quadraticCurveTo(116, 36, 122, 40);
-      ctx.moveTo(40, 58);
-      ctx.quadraticCurveTo(46, 54, 52, 58);
-    });
-    // The buoy course, drawn as a dashed lane.
-    const buoys: Array<[number, number]> = [
-      [26, 46],
-      [52, 24],
-      [84, 46],
-      [114, 26],
-      [136, 48],
-    ];
-    ctx.save();
-    ctx.setLineDash([3, 4]);
-    strokeAt(ctx, 'rgba(255, 255, 255, 0.8)', 2, () => {
-      buoys.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    });
-    ctx.restore();
-    buoys.forEach(([x, y], i) => {
-      fillAt(ctx, i % 2 === 0 ? '#ff6b5e' : '#ffffff', () => ellipse(ctx, x, y, 6, 6));
-      strokeAt(ctx, '#2f9ec2', 1.5, () => ellipse(ctx, x, y, 6, 6));
-    });
-    // A rubber duck to splash through.
-    fillAt(ctx, '#ffd166', () => ellipse(ctx, 100, 56, 9, 5));
-    fillAt(ctx, '#ffd166', () => ellipse(ctx, 107, 50, 4.5, 4.5));
-    fillAt(ctx, '#ff9f43', () => ellipse(ctx, 111, 51, 2.2, 1.4));
+    // Tiled pool edge.
+    strokeAt(ctx, '#f1e2bd', 6, () => rr(ctx, 3, 3, PREVIEW_W - 6, PREVIEW_H - 6, 8));
+    // Wave ripples.
+    for (const [x, y] of [[30, 20], [120, 60], [150, 22], [60, 78]] as const) {
+      strokeAt(ctx, 'rgba(255, 255, 255, 0.7)', 2, () => {
+        ctx.moveTo(x - 10, y);
+        ctx.quadraticCurveTo(x, y - 4, x + 10, y);
+      });
+    }
+    bunting(ctx, accent);
+    const buoy = buoyTexture(false);
+    const doneBuoy = buoyTexture(true);
+    standOn(ctx, buoy, 34, 60, 36);
+    standOn(ctx, doneBuoy, 88, 46, 34);
+    standOn(ctx, buoy, 142, 74, 36);
+    standOn(ctx, buoy, 66, 90, 30);
+  },
+
+  'game-stars': (ctx, accent) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, PREVIEW_H);
+    sky.addColorStop(0, '#2b2358');
+    sky.addColorStop(1, '#6b5a9c');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
+    bunting(ctx, accent);
+    // Plaza the stars land on.
+    fillAt(ctx, '#8c7aa8', () => ellipse(ctx, 88, 84, 72, 14));
+    standOn(ctx, landingRingTexture(), 88, 90, 38);
+    const star = starTexture();
+    for (const [x, y, h] of [[24, 34, 22], [82, 24, 26], [140, 40, 22], [60, 60, 18], [118, 62, 20]] as const) {
+      standOn(ctx, star, x, y + h, h);
+    }
   },
 
   'game-football': (ctx, accent) => {
-    ctx.fillStyle = '#8fd08a';
-    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-    // Mown stripes.
-    for (let i = 0; i < 8; i += 1) {
-      ctx.fillStyle = i % 2 ? 'rgba(58, 150, 88, 0.2)' : 'rgba(196, 238, 176, 0.18)';
-      ctx.fillRect(6 + i * 18, 8, 18, 54);
-    }
-    // Pitch lines.
-    strokeAt(ctx, 'rgba(255, 252, 238, 0.95)', 2, () => {
-      ctx.rect(8, 10, PREVIEW_W - 16, 50);
-      ctx.moveTo(PREVIEW_W / 2, 10);
-      ctx.lineTo(PREVIEW_W / 2, 60);
-    });
-    fillAt(ctx, 'rgba(255, 252, 238, 0.95)', () => ellipse(ctx, PREVIEW_W / 2, 35, 11, 8));
-    strokeAt(ctx, 'rgba(255, 252, 238, 0.95)', 2, () => ellipse(ctx, PREVIEW_W / 2, 35, 11, 8));
-    // Goal nets at both ends.
-    strokeAt(ctx, '#fff6e6', 2.5, () => {
-      ctx.rect(10, 24, 10, 24);
-      ctx.rect(PREVIEW_W - 20, 24, 10, 24);
-    });
-    strokeAt(ctx, 'rgba(70, 90, 70, 0.45)', 1, () => {
-      for (let i = 0; i < 4; i += 1) {
-        ctx.moveTo(10, 27 + i * 6);
-        ctx.lineTo(20, 27 + i * 6);
-        ctx.moveTo(PREVIEW_W - 20, 27 + i * 6);
-        ctx.lineTo(PREVIEW_W - 10, 27 + i * 6);
-      }
-    });
-    // Corner flags.
-    for (const [x, y] of [[8, 10], [PREVIEW_W - 8, 10], [8, 60], [PREVIEW_W - 8, 60]] as const) {
-      strokeAt(ctx, '#8a6748', 1.5, () => {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y - 7);
-      });
-      fillAt(ctx, accent, () => {
-        ctx.moveTo(x, y - 7);
-        ctx.lineTo(x + 5, y - 5);
-        ctx.lineTo(x, y - 3);
-        ctx.closePath();
-      });
-    }
-    // A ball mid-pass, with two tiny players.
-    fillAt(ctx, '#fffdf5', () => ellipse(ctx, 92, 42, 6, 6));
-    fillAt(ctx, '#3a2a40', () => ellipse(ctx, 92, 42, 2.4, 2.4));
-    fillAt(ctx, accent, () => rr(ctx, 66, 30, 8, 12, 3));
-    fillAt(ctx, '#ffd7b5', () => ellipse(ctx, 70, 26, 3.4, 3.4));
-    fillAt(ctx, '#ff9b8b', () => rr(ctx, 116, 38, 8, 12, 3));
-    fillAt(ctx, '#ffd7b5', () => ellipse(ctx, 120, 34, 3.4, 3.4));
-  },
-
-  'game-stars': (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, PREVIEW_H);
-    sky.addColorStop(0, '#2b2a5e');
-    sky.addColorStop(1, '#4a3b86');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-    // Ground strip of the terrace.
-    fillAt(ctx, '#6b5a9c', () => ctx.rect(0, 62, PREVIEW_W, 8));
-    // Background twinkles.
-    for (const [x, y] of [
-      [14, 12],
-      [58, 8],
-      [92, 20],
-      [146, 24],
-      [70, 40],
-      [142, 62],
-    ]) {
-      fillAt(ctx, 'rgba(255, 255, 255, 0.75)', () => ellipse(ctx, x, y, 1.2, 1.2));
-    }
-    // Falling stars with glowing trails.
-    const falling: Array<[number, number, number]> = [
-      [28, 30, 8],
-      [76, 18, 6],
-      [110, 40, 9],
-      [136, 14, 6],
-    ];
-    for (const [x, y, r] of falling) {
-      strokeAt(ctx, 'rgba(255, 236, 160, 0.45)', 2, () => {
-        ctx.moveTo(x + 8, y - 12);
-        ctx.lineTo(x, y - r);
-      });
-      fillAt(ctx, 'rgba(255, 214, 94, 0.28)', () => ellipse(ctx, x, y, r * 1.9, r * 1.9));
-      fillAt(ctx, '#ffd65e', () => star(ctx, x, y, r));
-    }
+    // The pitch is 1600x980; cover the window and centre the spot.
+    const scale = Math.max(PREVIEW_W / 1600, PREVIEW_H / 980);
+    ctx.save();
+    ctx.translate((PREVIEW_W - 1600 * scale) / 2, (PREVIEW_H - 980 * scale) / 2);
+    ctx.scale(scale, scale);
+    paintPitch(ctx);
+    ctx.restore();
+    bunting(ctx, accent);
+    fillAt(ctx, 'rgba(40, 60, 30, 0.25)', () => ellipse(ctx, 88, 58, 9, 3));
+    standOn(ctx, footballTexture(), 88, 60, 20);
   },
 };
 
-function bush(ctx: Ctx, x: number, y: number, r: number): void {
-  fillAt(ctx, '#4f9a58', () => ellipse(ctx, x, y, r, r * 0.8));
-  fillAt(ctx, '#6fbf6a', () => ellipse(ctx, x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.4));
-}
-
-/** Paints the game's window; the caller clips to the window's rounded frame. */
+/** Paints the game's window, clipped to its own box. */
 export function paintBoothPreview(ctx: Ctx, id: GameId, accent: string): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, PREVIEW_W, PREVIEW_H);
+  ctx.clip();
   PREVIEWS[id](ctx, accent);
+  ctx.restore();
 }
 
 /** A larger, crisp copy of a booth's window for the guide card. */

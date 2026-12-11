@@ -28,7 +28,7 @@ interface Falling {
   done: boolean;
 }
 
-function starTexture(): HTMLCanvasElement {
+export function starTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(96, 96);
   const glow = ctx.createRadialGradient(48, 48, 6, 48, 48, 46);
   glow.addColorStop(0, 'rgba(255, 238, 160, 0.8)');
@@ -41,7 +41,7 @@ function starTexture(): HTMLCanvasElement {
   return canvas;
 }
 
-function landingRingTexture(): HTMLCanvasElement {
+export function landingRingTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(136, 76);
   fillAt(ctx, 'rgba(255, 236, 160, 0.34)', () => ellipse(ctx, 68, 38, 58, 24));
   ctx.save();

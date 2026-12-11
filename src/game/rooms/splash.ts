@@ -20,7 +20,7 @@ const BUOYS = [
   { x: 400, y: 640 },
 ];
 
-function buoyTexture(done: boolean): HTMLCanvasElement {
+export function buoyTexture(done: boolean): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(110, 96);
   const ring = done ? '#3fbf8f' : '#ff6b6b';
   fillAt(ctx, 'rgba(30, 80, 100, 0.22)', () => ellipse(ctx, 55, 82, 40, 9));

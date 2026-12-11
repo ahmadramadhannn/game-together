@@ -38,7 +38,7 @@ const BENCH = { x: 664, y: 596 };
 
 const GIGGLES = ['hehe…', 'tee-hee!', 'psst! over here…', "you'll never find me!", 'giggle…'];
 
-function propTexture(kind: PropKind): HTMLCanvasElement {
+export function propTexture(kind: PropKind): HTMLCanvasElement {
   const size = { hedge: [150, 150], barrel: [110, 140], crate: [140, 120], well: [170, 160], statue: [130, 190], bench: [180, 120], bush: [150, 130], wheelbarrow: [190, 130] }[kind];
   const [w, h] = size;
   const { canvas, ctx } = canvasOf(w, h);

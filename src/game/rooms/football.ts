@@ -34,7 +34,7 @@ interface TeamAce {
 }
 
 /** A white-and-charcoal football, painted flat for the pitch. */
-function footballTexture(): HTMLCanvasElement {
+export function footballTexture(): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(48, 48);
   const pentagon = (x: number, y: number, r: number, rot: number) => {
     ctx.beginPath();
@@ -59,7 +59,7 @@ function footballTexture(): HTMLCanvasElement {
   return canvas;
 }
 
-function paintPitch(ctx: Ctx): void {
+export function paintPitch(ctx: Ctx): void {
   grassBase(ctx, W, H, 23, '#91ce86');
   const line = 'rgba(255, 252, 238, 0.94)';
 
