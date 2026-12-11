@@ -32,6 +32,8 @@ export interface HudOptions {
   onHelp: () => void;
   onAct: (kind: ActionKind | 'mount') => void;
   onVehicleToggle?: () => void;
+  /** Photo mode button (feedback 5). */
+  onPhoto?: () => void;
   /** Copter altitude buttons, held states (touch + mouse). */
   onFlyClimb?: (held: boolean) => void;
   onFlyDescend?: (held: boolean) => void;
@@ -362,6 +364,15 @@ export class ParkHud {
     mapBtn.setAttribute('aria-label', t('🗺️ Park map'));
     mapBtn.addEventListener('click', () => this.showFullMap());
     el('hud-help').parentElement?.appendChild(mapBtn);
+    // Photo mode — hide the HUD and save a PNG (feedback 5).
+    const photoBtn = document.createElement('button');
+    photoBtn.className = 'hud-btn';
+    photoBtn.type = 'button';
+    photoBtn.textContent = '📸';
+    photoBtn.title = t('Photo mode');
+    photoBtn.setAttribute('aria-label', t('Photo mode'));
+    photoBtn.addEventListener('click', () => this.opts.onPhoto?.());
+    el('hud-help').parentElement?.appendChild(photoBtn);
     this.canvas.addEventListener('click', () => this.showFullMap());
     this.soundBtns.forEach((btn) => btn.addEventListener('click', () => this.toggleSound()));
 

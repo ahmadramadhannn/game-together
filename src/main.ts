@@ -211,6 +211,92 @@ const creator = new Creator({
   },
 });
 
+// ---- Photo mode (feedback 5) --------------------------------------
+const PHOTO_FRAMES = [
+  { name: 'None', sticker: '', edge: '' },
+  { name: '🌸 Blossom', sticker: '🌸', edge: '#ff9ecb' },
+  { name: '🎡 Carnival', sticker: '🎡', edge: '#ffc857' },
+  { name: '⭐ Star', sticker: '⭐', edge: '#6bcbef' },
+];
+let photoFrameIdx = 0;
+let photoBar: HTMLDivElement | null = null;
+
+function setPhotoMode(on: boolean): void {
+  document.body.classList.toggle('photo-mode', on);
+  if (!photoBar) {
+    photoBar = document.createElement('div');
+    photoBar.className = 'photo-bar';
+    photoBar.hidden = true;
+    const frameBtn = document.createElement('button');
+    frameBtn.type = 'button';
+    frameBtn.className = 'photo-btn';
+    const refreshFrame = (): void => {
+      frameBtn.textContent = '🖼️ ' + t(PHOTO_FRAMES[photoFrameIdx].name);
+    };
+    frameBtn.addEventListener('click', () => {
+      photoFrameIdx = (photoFrameIdx + 1) % PHOTO_FRAMES.length;
+      refreshFrame();
+      parkAudio.blip(1.3);
+    });
+    refreshFrame();
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'photo-btn photo-save';
+    saveBtn.textContent = t('📸 Save photo');
+    saveBtn.addEventListener('click', savePhoto);
+    const exitBtn = document.createElement('button');
+    exitBtn.type = 'button';
+    exitBtn.className = 'photo-btn';
+    exitBtn.textContent = t('✕ Done');
+    exitBtn.addEventListener('click', () => setPhotoMode(false));
+    photoBar.append(frameBtn, saveBtn, exitBtn);
+    document.body.appendChild(photoBar);
+  }
+  photoBar.hidden = !on;
+  if (on) parkAudio.blip(1.3);
+}
+
+/** Exports the canvas as a PNG, with the chosen frame + sticker burned in. */
+function savePhoto(): void {
+  const src = handle?.photoCanvas();
+  if (!src || src.width === 0) return;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d')!;
+  ctx.drawImage(src, 0, 0);
+  const frame = PHOTO_FRAMES[photoFrameIdx];
+  if (frame.edge) {
+    const lw = Math.max(14, Math.round(out.width * 0.014));
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = frame.edge;
+    ctx.strokeRect(lw / 2, lw / 2, out.width - lw, out.height - lw);
+    const stickerPx = Math.round(out.width * 0.075);
+    ctx.font = `${stickerPx}px serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(frame.sticker, out.width - lw - stickerPx * 0.3, lw + stickerPx * 0.25);
+    ctx.font = `700 ${Math.round(out.height * 0.032)}px "Baloo 2", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.shadowColor = 'rgba(52,38,63,0.65)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#fff6e6';
+    ctx.fillText('Togetherland', lw * 1.4, out.height - lw * 1.2);
+    ctx.shadowBlur = 0;
+  }
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = 'togetherland-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.png';
+  a.click();
+  parkAudio.blip(1.1);
+  hud?.toast(t('📸 Photo saved — share the fun!'));
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('photo-mode')) setPhotoMode(false);
+});
+
 let handle: ParkHandle | null = null;
 let hud: ParkHud | null = null;
 let batterySaverNow = false;
@@ -451,6 +537,7 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
       onVehicleToggle: () => hud?.setVehicle(active.toggleVehicle()),
+      onPhoto: () => setPhotoMode(true),
       onFlyClimb: (held) => active.setFlyClimb(held),
       onFlyDescend: (held) => active.setFlyDescend(held),
       onGameQuit: () => active.quitGame(),
@@ -542,6 +629,7 @@ function askLeave(): void {
 }
 
 function leavePark(): void {
+  setPhotoMode(false);
   parkAudio.stopMusic();
   hud?.destroy();
   hud = null;

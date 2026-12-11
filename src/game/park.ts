@@ -296,6 +296,8 @@ export interface ParkHandle {
   quitGame: () => void;
   /** Space/E/button press during a game: stop a ride marker, squeeze, … */
   pressGameAction: () => void;
+  /** The live game canvas, for photo-mode PNG export. */
+  photoCanvas: () => HTMLCanvasElement | null;
   /** Buys a ticket pack (see TICKET_PACKS); false when coins run short. */
   buyTickets: (packIndex: number) => boolean;
   /** Claims the broke-visitor gift of tickets, when eligible. */
@@ -5206,7 +5208,9 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
       : { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
     // Phones: MSAA is expensive on mobile GPUs and the HUD already draws crisp edges;
     // 'high-performance' contexts die more easily under memory pressure there.
-    render: { antialias: !TOUCH, powerPreference: TOUCH ? 'default' : 'high-performance' },
+    // preserveDrawingBuffer lets photo mode export the canvas as a PNG
+    // (feedback 5); the small retained-buffer cost is worth it.
+    render: { antialias: !TOUCH, powerPreference: TOUCH ? 'default' : 'high-performance', preserveDrawingBuffer: true },
     banner: false,
     scene: [scene, new RoomScene()],
   });
@@ -5286,6 +5290,7 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
     setChatting: (open) => scene.setChatting(open),
     quitGame: () => scene.quitGame(),
     pressGameAction: () => scene.pressGameAction(),
+    photoCanvas: () => (game.canvas as HTMLCanvasElement | null) ?? null,
     buyTickets: (i) => scene.buyTickets(i),
     claimWelcomeGift: () => scene.claimWelcomeGift(),
     getWallet: () => scene.getWallet(),

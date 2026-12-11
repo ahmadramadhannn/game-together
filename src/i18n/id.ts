@@ -768,4 +768,11 @@ export const ID: Record<string, string> = {
   'The ticket booth by the gates tops up your tickets — follow me!': 'Loket tiket dekat gerbang buat isi ulang tiketmu — ikut aku!',
   'Almost there — see the 🎟️ booth?': 'Sebentar lagi — lihat loket 🎟️ itu?',
   "That's the ticket booth! Have the best day 👋": 'Itu loket tiketnya! Selamat bersenang-senang ya 👋',
+  'Photo mode': 'Mode foto',
+  '📸 Save photo': '📸 Simpan foto',
+  '✕ Done': '✕ Selesai',
+  '🌸 Blossom': '🌸 Blossom',
+  '🎡 Carnival': '🎡 Karnaval',
+  '⭐ Star': '⭐ Bintang',
+  '📸 Photo saved — share the fun!': '📸 Foto tersimpan — bagikan keseruannya!',
 };

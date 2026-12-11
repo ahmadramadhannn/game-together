@@ -3282,3 +3282,45 @@ body.big-text .game-title { font-size: 18px; }
 body.big-text .game-big { font-size: 22px; }
 body.big-text .game-sub { font-size: 16px; }
 body.big-text .minimap-event { font-size: 14px; }
+
+/* Photo mode (feedback 5): clean frame, letterbox bars, slim bar. */
+body.photo-mode #hud, body.photo-mode .zone-banner, body.photo-mode .toast {
+  visibility: hidden;
+}
+body.photo-mode .photo-bar { visibility: visible; }
+body.photo-mode::before, body.photo-mode::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 6.5vh;
+  background: #2a2036;
+  z-index: 120;
+  pointer-events: none;
+}
+body.photo-mode::before { top: 0; }
+body.photo-mode::after { bottom: 0; }
+.photo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(6.5vh + 10px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 130;
+}
+.photo-bar[hidden] { display: none; }
+.photo-btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 246, 230, 0.9);
+  background: rgba(52, 38, 63, 0.85);
+  color: #fff6e6;
+  cursor: pointer;
+}
+.photo-btn:hover { background: rgba(74, 54, 90, 0.9); }
+.photo-save { background: #e2607a; }
+.photo-save:hover { background: #ec758d; }
