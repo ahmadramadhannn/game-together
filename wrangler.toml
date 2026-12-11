@@ -29,4 +29,4 @@ new_sqlite_classes = ["Park"]
 # (see worker/maintenance.ts) and parks the Durable Object. Flip to "false"
 # and redeploy (`npm run deploy`) to reopen the gates.
 [vars]
-MAINTENANCE = "false"
+MAINTENANCE = "true"
