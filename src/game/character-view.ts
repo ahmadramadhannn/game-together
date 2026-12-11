@@ -261,6 +261,11 @@ export class CharacterView {
   private idleAt = 0;
   private hopUntil = 0;
   private hopStart = 0;
+  private lookStart = 0;
+  private lookUntil = 0;
+  private trickStart = 0;
+  private trickUntil = 0;
+  private trickKind: 'spin' | 'wheelie' | null = null;
   private spriteDepth = Number.NaN;
   private shadowDepth = Number.NaN;
   private focusX = 0;
@@ -409,6 +414,23 @@ export class CharacterView {
     this.hopUntil = now + 650;
   }
 
+  /** A little look-around wiggle for a visitor standing still a while. */
+  lookAround(): void {
+    const now = this.scene.time.now;
+    this.lookStart = now;
+    this.lookUntil = now + 1300;
+  }
+
+  /** A ride trick (feedback 5): a full spin or a bike wheelie, with a hop. */
+  trick(kind: 'spin' | 'wheelie'): void {
+    const now = this.scene.time.now;
+    if (now < this.trickUntil) return;
+    this.hop();
+    this.trickKind = kind;
+    this.trickStart = now;
+    this.trickUntil = now + (kind === 'spin' ? 620 : 700);
+  }
+
   say(text: string, ms?: number): void {
     const canvas = makeBubble(text);
     if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
@@ -487,6 +509,13 @@ export class CharacterView {
     const bob = alt > 2 ? hoverBob : a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14;
+    const lookAngle = time < this.lookUntil ? Math.sin(((time - this.lookStart) / 1300) * Math.PI * 2) * 5 : 0;
+    let trickAngle = 0;
+    if (this.trickKind && time < this.trickUntil) {
+      const p = Math.min(1, (time - this.trickStart) / (this.trickKind === 'spin' ? 620 : 700));
+      trickAngle = this.trickKind === 'spin' ? -(1 - Math.pow(1 - p, 3)) * 360 : -16 * Math.sin(p * Math.PI);
+    }
+    const extraAngle = lookAngle + trickAngle;
 
     // Sitting drops the body onto the seat instead of leaving it hovering.
     // A rider's feet are already placed on the vehicle floor by the park.
@@ -534,9 +563,9 @@ export class CharacterView {
       if (rotorOn) {
         const bank = a.moving ? (a.dir === 'left' ? -4 : a.dir === 'right' ? 4 : 0) : 0;
         const sway = Math.sin(time * 0.0016 + a.y * 0.01) * 1.6 * altK;
-        this.sprite.setAngle(bank + sway);
+        this.sprite.setAngle(bank + sway + extraAngle);
       } else {
-        this.sprite.setAngle((a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0) * 1.5);
+        this.sprite.setAngle((a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0) * 1.5 + extraAngle);
       }
     } else {
       if (this.sprite.anims.isPlaying) this.sprite.stop();
@@ -545,7 +574,7 @@ export class CharacterView {
       if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
       if (time > this.blinkAt + 160) this.blinkAt = time + 2600 + Math.random() * 4200;
       // A passenger leans with the vehicle's sway instead of snapping upright.
-      this.sprite.setAngle(a.riding ? (a.rideAngle ?? 0) * 0.85 : 0);
+      this.sprite.setAngle((a.riding ? (a.rideAngle ?? 0) * 0.85 : 0) + extraAngle);
     }
 
     if (a.riding) {
@@ -555,7 +584,13 @@ export class CharacterView {
       this.sprite.setScale(s * 1.02, s * (0.74 - hopT * 0.04));
     } else if (a.swimming) this.sprite.setScale(1.04 + hopT * 0.03, 0.74 - hopT * 0.05);
     else if (a.seated) this.sprite.setScale(1.06 + hopT * 0.04, 0.76 - hopT * 0.05);
-    else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
+    else if (time < this.hopUntil) {
+      // Squash-and-stretch: stretch up through the air, squash on landing.
+      const p = Math.min(1, (time - this.hopStart) / 650);
+      const stretch = Math.sin(p * Math.PI);
+      const land = p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) : 0;
+      this.sprite.setScale(1 - stretch * 0.08 + land * 0.13, 1 + stretch * 0.12 - land * 0.14);
+    } else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
 
     this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - alt);
     if (this.tagHidden) this.tag.setAlpha(0);

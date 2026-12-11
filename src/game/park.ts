@@ -745,6 +745,9 @@ class ParkScene extends Phaser.Scene {
   private questGuideTick = 0;
   private guideTarget: { x: number; y: number; name: string } | null = null;
   private stillTime = 0;
+  private idleLookAt = 0;
+  private wasSelfMoving = false;
+  private dustAt = 0;
   private pigeons: {
     img: Phaser.GameObjects.Image;
     x: number;
@@ -2216,6 +2219,19 @@ class ParkScene extends Phaser.Scene {
     const rawDt2 = Math.max(delta / 1000, 0.001);
     this.stillTime = noInput ? this.stillTime + rawDt2 : Math.max(0, this.stillTime - rawDt2 * 2);
     this.wildlife?.setPlayer(this.self.x, this.self.y, this.stillTime);
+    // Standing still a while (feedback 5): glance around now and then.
+    if (this.stillTime > 5 && time > this.idleLookAt) {
+      this.idleLookAt = time + 4500;
+      this.self.view.lookAround();
+    }
+    // Dust puffs when setting off (and trailing while sprinting) (feedback 5).
+    const dustGrounded = !this.self.swimming && !this.self.seated && (this.self.flyAlt ?? 0) < 3;
+    if (dustGrounded && this.self.moving && !this.wasSelfMoving) this.spawnDust(3);
+    else if (dustGrounded && this.self.moving && this.frameInput.sprint && time > this.dustAt) {
+      this.dustAt = time + 160;
+      this.spawnDust(2);
+    }
+    this.wasSelfMoving = this.self.moving;
     this.frameCount += 1;
     this.cullTimer += delta;
     if (this.cullTimer > 500) {
@@ -3213,6 +3229,31 @@ class ParkScene extends Phaser.Scene {
     if (result.prize) recordLastWin(result.message);
     this.hooks.onToast(result.message);
     this.refreshPrompt();
+  }
+
+  /** Little dust puffs kicked up at the visitor's feet (feedback 5). */
+  private spawnDust(n: number): void {
+    if (this.batterySaver) return;
+    const l = Math.max(0.25, this.frameInput.len);
+    const bx = (-this.frameInput.vx / l) * 16;
+    const by = (-this.frameInput.vy / l) * 12;
+    for (let i = 0; i < n; i += 1) {
+      const img = this.add.image(this.self.x + (Math.random() * 16 - 8), this.self.y + 2, 'ambient-dot')
+        .setDepth(Math.round(this.self.y) - 2)
+        .setTint(0xdcc9a0)
+        .setAlpha(0.5)
+        .setScale(0.5 + Math.random() * 0.4);
+      this.tweens.add({
+        targets: img,
+        x: img.x + bx + (Math.random() * 10 - 5),
+        y: img.y + by - 4 - Math.random() * 8,
+        alpha: 0,
+        scale: 1.5 + Math.random() * 0.8,
+        duration: 420 + Math.random() * 200,
+        ease: 'Quad.out',
+        onComplete: () => img.destroy(),
+      });
+    }
   }
 
   /** Win juice: a hop and a burst of confetti over the visitor. */
@@ -4329,6 +4370,12 @@ class ParkScene extends Phaser.Scene {
 
   playerEmote(kind: EmoteKind): void {
     this.self.view.emote(kind);
+    // Space on a board or bike is a trick, not just a hop (feedback 5).
+    if (kind === 'jump' && this.selfMounted && !this.self.riding && !this.self.seated && !this.self.swimming && (this.self.flyAlt ?? 0) < 3) {
+      const v = this.self.look.vehicle;
+      if (v === 'skateboard' || v === 'scooter' || v === 'unicycle' || v === 'hoverboard') this.self.view.trick('spin');
+      else if (v === 'bicycle' || v === 'longbike') this.self.view.trick('wheelie');
+    }
     parkAudio.sfx(kind === 'jump' ? 'hop' : 'emote');
     this.net?.sendEmote(kind);
     // Residents copy your emote — a little friendliness goes a long way.
