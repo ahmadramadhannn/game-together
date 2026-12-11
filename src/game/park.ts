@@ -319,6 +319,7 @@ import {
 } from './friendship';
 import { addStamp, stampDef } from './passport';
 import { GAME_LABELS, recordResult } from './bests';
+import { reduceMotion } from './settings';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -1307,7 +1308,7 @@ class ParkScene extends Phaser.Scene {
   private buildWeatherDrops(): void {
     for (const d of this.weatherDrops) d.destroy();
     this.weatherDrops = [];
-    if (this.weather === 'clear' || this.batterySaver) return;
+    if (this.weather === 'clear' || this.batterySaver || reduceMotion()) return;
     const cam = this.cameras.main;
     if (this.weather === 'rain') {
       if (!this.textures.exists('weather-streak')) {
@@ -1429,7 +1430,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   private updateBubbles(dt: number): void {
-    if (this.batterySaver) return;
+    if (this.batterySaver || reduceMotion()) return;
     if (this.bubbles.length < 22 && Math.random() < 0.5) this.spawnBubble();
     for (let i = this.bubbles.length - 1; i >= 0; i -= 1) {
       const b = this.bubbles[i];
@@ -2010,7 +2011,9 @@ class ParkScene extends Phaser.Scene {
     // Grass-green backdrop while far ground tiles stream in.
     cam.setBackgroundColor(GROUND_COLORS.grass);
     cam.setBounds(0, 0, WORLD.w, WORLD.h);
-    cam.startFollow(this.self.view.object, true, 0.09, 0.09);
+    // Reduce-motion visitors get a tighter follow (less camera drift).
+    const followLerp = reduceMotion() ? 0.45 : 0.09;
+    cam.startFollow(this.self.view.object, true, followLerp, followLerp);
     cam.setDeadzone(120, 80);
     cam.setFollowOffset(0, 24);
     this.handleResize();
@@ -3537,7 +3540,7 @@ class ParkScene extends Phaser.Scene {
 
   /** Little dust puffs kicked up at the visitor's feet (feedback 5). */
   private spawnDust(n: number): void {
-    if (this.batterySaver) return;
+    if (this.batterySaver || reduceMotion()) return;
     const l = Math.max(0.25, this.frameInput.len);
     const bx = (-this.frameInput.vx / l) * 16;
     const by = (-this.frameInput.vy / l) * 12;
@@ -3564,7 +3567,7 @@ class ParkScene extends Phaser.Scene {
   private celebrateWin(): void {
     if (!this.self) return;
     this.self.view.hop();
-    if (this.batterySaver) return;
+    if (this.batterySaver || reduceMotion()) return;
     if (!this.textures.exists('ambient-dot')) return;
     const colors = [0xff6b81, 0xffd93d, 0x6bcbef, 0x95e06c, 0xc39bff, 0xffa26b];
     const cx = this.self.x;

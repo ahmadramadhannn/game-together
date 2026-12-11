@@ -1276,7 +1276,13 @@ h1 {
   top: 2px;
   bottom: 2px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffe9a8, #ffc857);
+  /* Shape + pattern, not colour alone (feedback 12): diagonal
+     hatching and a dashed outline mark the gold band. */
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.55) 0 5px, rgba(255, 255, 255, 0) 5px 11px),
+    linear-gradient(180deg, #ffe9a8, #ffc857);
+  outline: 2px dashed rgba(146, 96, 20, 0.8);
+  outline-offset: 1px;
   box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.85) inset;
 }
 
@@ -3264,3 +3270,15 @@ body.hud-idle .topbar, body.hud-idle .minimap-wrap, body.hud-idle .hud-controls-
 
 /* Landing fun line (feedback 9), injected by main.ts. */
 .landing-fun-line { text-align: center; font-weight: 700; font-size: 15px; margin: 2px 6px 10px; opacity: 0.85; }
+
+/* Large-text mode (feedback 12). */
+body.big-text .hud-btn { font-size: 18px; }
+body.big-text .topbar { font-size: 17px; }
+body.big-text .chat-entry { font-size: 16px; }
+body.big-text .toast { font-size: 17px; }
+body.big-text .hud-controls-hint { font-size: 15px; }
+body.big-text .zone-banner { font-size: 21px; }
+body.big-text .game-title { font-size: 18px; }
+body.big-text .game-big { font-size: 22px; }
+body.big-text .game-sub { font-size: 16px; }
+body.big-text .minimap-event { font-size: 14px; }

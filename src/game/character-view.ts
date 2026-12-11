@@ -3,6 +3,7 @@ import { FLY_MAX_ALT } from '../data/customization';
 import { characterFrame, lookKey } from './painter';
 import { EMOTE_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
 import type { LifeStep } from '../shared/life';
+import { reduceMotion, textScale } from './settings';
 
 export interface Actor {
   id: string;
@@ -97,12 +98,13 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 function makeTag(name: string, self: boolean): HTMLCanvasElement {
   const dpr = 2;
+  const sc = textScale();
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  ctx.font = '800 21px "Baloo 2", Nunito, system-ui, sans-serif';
+  ctx.font = `800 ${21 * sc}px "Baloo 2", Nunito, system-ui, sans-serif`;
   const textW = Math.ceil(ctx.measureText(name).width);
-  const w = textW + 40 + (self ? 22 : 0);
-  const h = 38;
+  const w = textW + (40 + (self ? 22 : 0)) * sc;
+  const h = 38 * sc;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   ctx.scale(dpr, dpr);
@@ -114,13 +116,13 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
   ctx.stroke();
   let tx = w / 2 + (self ? 11 : 0);
   if (self) {
-    const sx = 20;
+    const sx = 20 * sc;
     const sy = h / 2;
     ctx.fillStyle = '#ffc857';
     ctx.beginPath();
     for (let i = 0; i < 10; i += 1) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rad = i % 2 === 0 ? 7.5 : 3.5;
+      const rad = (i % 2 === 0 ? 7.5 : 3.5) * sc;
       const px = sx + Math.cos(a) * rad;
       const py = sy + Math.sin(a) * rad;
       if (i === 0) ctx.moveTo(px, py);
@@ -131,7 +133,7 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
     tx = w / 2 + 11;
   }
   ctx.fillStyle = '#fff6e6';
-  ctx.font = '800 21px "Baloo 2", Nunito, system-ui, sans-serif';
+  ctx.font = `800 ${21 * sc}px "Baloo 2", Nunito, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(name, tx, h / 2 + 1);
@@ -140,9 +142,10 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
 
 function makeBubble(text: string): HTMLCanvasElement {
   const dpr = 2;
-  const font = '600 21px "Nunito", system-ui, sans-serif';
-  const pad = 12;
-  const maxW = 185;
+  const sc = textScale();
+  const font = `600 ${21 * sc}px "Nunito", system-ui, sans-serif`;
+  const pad = 12 * sc;
+  const maxW = 185 * sc;
   const maxLines = 4;
   const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = font;
@@ -168,7 +171,7 @@ function makeBubble(text: string): HTMLCanvasElement {
   }
   const textW = Math.max(...lines.map((l) => measure.measureText(l).width));
   const w = Math.ceil(textW + pad * 2);
-  const lh = 26;
+  const lh = 26 * sc;
   const h = lines.length * lh + pad * 2 + 10;
   const canvas = document.createElement('canvas');
   canvas.width = (w + 16) * dpr;
@@ -518,9 +521,9 @@ export class CharacterView {
     // A copter in the air never sits still: a slow hover bob/sway that grows
     // with altitude replaces the grounded idle bob.
     const hoverBob = alt > 2 ? Math.sin(time * 0.0024 + a.x * 0.013 + a.y * 0.007) * (2 + 3 * altK) : 0;
-    const bob = alt > 2 ? hoverBob : a.moving || a.riding ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
+    const bob = alt > 2 ? hoverBob : a.moving || a.riding || reduceMotion() ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
-    const hopY = -hopT * 14;
+    const hopY = -hopT * 14 * (reduceMotion() ? 0.4 : 1);
     const lookAngle = time < this.lookUntil ? Math.sin(((time - this.lookStart) / 1300) * Math.PI * 2) * 5 : 0;
     let trickAngle = 0;
     if (this.trickKind && time < this.trickUntil) {

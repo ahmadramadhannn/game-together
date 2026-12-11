@@ -4,6 +4,7 @@ import './style.css';
 // instead of parsing a ~1.7MB bundle before anything is interactive.
 import type { createPark, ParkHandle } from './game/park';
 import { parkAudio } from './game/audio';
+import { initSettings, reduceMotion, setReduceMotion, setTextScale, textScale } from './game/settings';
 import { loadProfile } from './data/profile';
 import { Creator } from './ui/creator';
 import { ParkHud } from './ui/hud';
@@ -13,6 +14,12 @@ import { currentLang, pick, setLang, t, translateDom } from './i18n';
 document.documentElement.classList.add('js-ready');
 translateDom();
 wireModal();
+initSettings();
+// Accessibility (feedback 12): allow pinch-zooming the menus.
+const viewportMeta = document.querySelector('meta[name="viewport"]');
+if (viewportMeta) {
+  viewportMeta.setAttribute('content', viewportMeta.getAttribute('content')?.replace(/,?\s*(user-scalable\s*=\s*no|maximum-scale\s*=\s*[\d.]+)/gi, '') ?? 'width=device-width, initial-scale=1');
+}
 // Landing clarity (feedback 9): say what's behind the doors, and show
 // the fun up front — injected here so index.html stays untouched.
 for (const id of ['enter-online', 'mobile-enter']) {
@@ -457,6 +464,20 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
           title: t('How to play'),
           body: helpBody() + `<div class="vol-row"><label>🎵 ${t('Music')} <input id="vol-music" type="range" min="0" max="100" value="${Math.round(parkAudio.musicVolume * 100)}"></label><label>🔊 ${t('Sound effects')} <input id="vol-sfx" type="range" min="0" max="100" value="${Math.round(parkAudio.sfxVolume * 100)}"></label></div>`,
           actions: [
+            {
+              label: `${t('Reduce motion')}: ${reduceMotion() ? t('On') : t('Off')}`,
+              onClick: () => {
+                setReduceMotion(!reduceMotion());
+                hud?.toast(reduceMotion() ? t('🍃 Reduce motion on — calmer camera, fewer particles.') : t('🍃 Reduce motion off.'));
+              },
+            },
+            {
+              label: `${t('Text size')}: ${textScale() > 1 ? t('Large') : t('Normal')}`,
+              onClick: () => {
+                setTextScale(textScale() <= 1);
+                hud?.toast(t('🔠 Text size updated — name tags and bubbles follow too.'));
+              },
+            },
             {
               label: `${t('Battery saver')}: ${batterySaverNow ? t('On') : t('Off')}`,
               onClick: () => {

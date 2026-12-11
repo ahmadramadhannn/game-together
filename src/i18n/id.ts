@@ -755,4 +755,11 @@ export const ID: Record<string, string> = {
   'Play with friends': 'Main bareng teman',
   'Play alone': 'Main sendiri',
   '🎡 rides · ⭐ booth games · 🎣 fishing · 🍎 harvesting · 🪑 people-watching': '🎡 wahana · ⭐ permainan booth · 🎣 mancing · 🍎 panen · 🪑 santai nonton orang',
+  'Reduce motion': 'Kurangi gerakan',
+  '🍃 Reduce motion on — calmer camera, fewer particles.': '🍃 Kurangi gerakan aktif — kamera lebih tenang, partikel lebih sedikit.',
+  '🍃 Reduce motion off.': '🍃 Kurangi gerakan nonaktif.',
+  'Text size': 'Ukuran teks',
+  'Large': 'Besar',
+  'Normal': 'Biasa',
+  '🔠 Text size updated — name tags and bubbles follow too.': '🔠 Ukuran teks diperbarui — label nama dan gelembung chat ikut membesar.',
 };
