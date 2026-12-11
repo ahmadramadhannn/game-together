@@ -121,6 +121,7 @@ const HELP_BODY_EN = `
     <li><kbd>Enter</kbd> to chat, <kbd>Esc</kbd> to close the chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> to wave, send love, dance, laugh or twinkle-hop</li>
     <li><kbd>Space</kbd> for a little hop</li>
+    <li><strong>🚁 The mini copter really flies:</strong> hop on and it lifts off to a hover — roll forward to cruise over the trees and stalls. Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to land (it refuses to land on ponds, stalls or trunks — fly to clear ground first). Touch screens get ▲▼ hold-buttons.</li>
     <li><kbd>E</kbd> (or the floating button) to sit, fish, pick fruit and flowers, feed the ducks, grab a balloon, buy a snack or board a ride</li>
     <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
   </ul>
@@ -138,6 +139,7 @@ const HELP_BODY_ID = `
     <li><kbd>Enter</kbd> buat ngobrol, <kbd>Esc</kbd> buat nutup chat</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> buat dadah-dadah, kirim love, joget, ketawa, atau lompat-lompat</li>
     <li><kbd>Spasi</kbd> buat lompat dikit</li>
+    <li><strong>🚁 Helikopter mininya beneran terbang:</strong> naik dan dia langsung ngangkat ke posisi melayang — jalanin ke depan buat terbang ngelewatin pohon sama stan. Tahan <kbd>Spasi</kbd> buat naik, <kbd>C</kbd> buat turun (dia nggak mau mendarat di kolam, stan, atau batang pohon — terbang dulu ke tanah lapang). Di layar sentuh ada tombol ▲▼ yang ditahan.</li>
     <li><kbd>E</kbd> (atau tombol yang melayang) buat duduk, mancing, metik buah dan bunga, kasih makan bebek, ambil balon, beli jajan, atau naik wahana</li>
     <li>Pas naik wahana, berhentiin penandanya pas di garis emas pakai <kbd>Spasi</kbd>, <kbd>E</kbd> atau tombol Stop</li>
   </ul>
@@ -415,6 +417,8 @@ async function enterPark(payload: { name: string; pass?: string; look: Parameter
       onEmote: (kind) => active.emote(kind),
       onAct: (kind) => active.act(kind),
       onVehicleToggle: () => hud?.setVehicle(active.toggleVehicle()),
+      onFlyClimb: (held) => active.setFlyClimb(held),
+      onFlyDescend: (held) => active.setFlyDescend(held),
       onGameQuit: () => active.quitGame(),
       onGameStop: () => active.pressGameAction(),
       onChatOpen: (open) => active.setChatting(open),

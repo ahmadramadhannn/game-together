@@ -5,7 +5,7 @@ import { isModalOpen } from './modal';
 import { t } from '../i18n';
 import { EMOTE_ICONS, ITEM_ICONS, type ActionKind, type EmoteKind, type Item, type Look, type ParkState } from '../shared/protocol';
 import type { ActionPrompt, GameHudState, ParkVehicleState } from '../game/park';
-import { vehicleDef } from '../data/customization';
+import { vehicleDef, vehicleFlies } from '../data/customization';
 
 export type { GameHudState };
 
@@ -22,6 +22,9 @@ export interface HudOptions {
   onHelp: () => void;
   onAct: (kind: ActionKind | 'mount') => void;
   onVehicleToggle?: () => void;
+  /** Copter altitude buttons, held states (touch + mouse). */
+  onFlyClimb?: (held: boolean) => void;
+  onFlyDescend?: (held: boolean) => void;
   onGameQuit: () => void;
   onGameStop: () => void;
   snapshot: () => ParkSnapshot[];
@@ -161,6 +164,9 @@ export class ParkHud {
   private readonly mapLabel: HTMLElement;
   private readonly soundBtns: HTMLButtonElement[];
   private readonly vehicleBtn: HTMLButtonElement;
+  private readonly flyBox: HTMLElement;
+  private flyClimbHeld = false;
+  private flyDescendHeld = false;
   private readonly actionBtn: HTMLButtonElement;
   private readonly actionIcon: HTMLElement;
   private readonly actionLabel: HTMLElement;
@@ -209,6 +215,9 @@ export class ParkHud {
     this.soundBtns = [el<HTMLButtonElement>('hud-sound')];
     this.vehicleBtn = el<HTMLButtonElement>('hud-vehicle');
     this.vehicleBtn.addEventListener('click', () => this.opts.onVehicleToggle?.());
+    this.flyBox = el<HTMLElement>('hud-fly');
+    this.bindFlyButton('hud-climb', (held) => this.setFlyHeld('climb', held));
+    this.bindFlyButton('hud-descend', (held) => this.setFlyHeld('descend', held));
     this.actionBtn = el<HTMLButtonElement>('hud-action');
     this.actionIcon = el('hud-action-icon');
     this.actionLabel = el('hud-action-label');
@@ -269,6 +278,45 @@ export class ParkHud {
 
     this.drawMap();
     this.mapTimer = window.setInterval(() => this.drawMap(), 280);
+  }
+
+  /** Hold-to-climb/land buttons: pointer down presses, any release lets go. */
+  private bindFlyButton(id: string, notify: (held: boolean) => void): void {
+    const btn = el<HTMLButtonElement>(id);
+    const off = (): void => {
+      btn.classList.remove('is-held');
+      notify(false);
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      btn.classList.add('is-held');
+      notify(true);
+    });
+    btn.addEventListener('pointerup', off);
+    btn.addEventListener('pointercancel', off);
+    btn.addEventListener('lostpointercapture', off);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  private setFlyHeld(which: 'climb' | 'descend', held: boolean): void {
+    if (which === 'climb') {
+      if (this.flyClimbHeld === held) return;
+      this.flyClimbHeld = held;
+      this.opts.onFlyClimb?.(held);
+    } else {
+      if (this.flyDescendHeld === held) return;
+      this.flyDescendHeld = held;
+      this.opts.onFlyDescend?.(held);
+    }
+  }
+
+  /** Releases held altitude buttons (e.g. when the copter parks mid-hold). */
+  private releaseFlyButtons(): void {
+    this.setFlyHeld('climb', false);
+    this.setFlyHeld('descend', false);
+    document.getElementById('hud-climb')?.classList.remove('is-held');
+    document.getElementById('hud-descend')?.classList.remove('is-held');
   }
 
   private bindJoystick(): void {
@@ -454,6 +502,10 @@ export class ParkHud {
   setVehicle(state: ParkVehicleState): void {
     const def = vehicleDef(state.vehicle);
     this.vehicleBtn.hidden = def.id === 'none';
+    // Altitude buttons only while actually riding the copter.
+    const showFly = vehicleFlies(def.id) && state.mounted;
+    this.flyBox.hidden = !showFly;
+    if (!showFly) this.releaseFlyButtons();
     if (def.id === 'none') return;
     this.vehicleBtn.textContent = def.icon;
     this.vehicleBtn.classList.toggle('is-parked', !state.mounted);
@@ -591,6 +643,7 @@ export class ParkHud {
   }
 
   destroy(): void {
+    this.releaseFlyButtons();
     document.removeEventListener('keydown', this.keyHandler);
     window.clearInterval(this.mapTimer);
     this.opts.onChatOpen(false);
