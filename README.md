@@ -21,6 +21,7 @@ Built with **Phaser 4**, **TypeScript**, **Vite** and a tiny **WebSocket** park 
 - **Solo mode** — if the server is taking a nap, the park stays full of friends and quietly reconnects when it can.
 - **A little soundtrack** — a generated music-box waltz and soft chimes. Toggle it with the speaker button.
 - **Touch-friendly** — a virtual joystick appears on touch screens; the HUD adapts on small displays.
+- **Phones play sideways** — on a phone the park enforces landscape (a rotate gate covers portrait, the game loop sleeps behind it, and entering tries a fullscreen orientation lock where the platform supports it; desktop windows and tablets are unaffected). Under the hood the phone path streams the park in: leaner ground tiles painted directly per tile, far props and harvest spots deferred, the Phaser engine lazy-loaded on first entry, and hashed assets cached immutably — so slow phones open the gates instead of freezing under them.
 - **Everything is generated** — characters, scenery and audio are made in code, keeping the project asset-free and easy to remix.
 
 ## Getting started
