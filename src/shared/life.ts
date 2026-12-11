@@ -269,6 +269,7 @@ function buildScenes(): SceneDef[] {
 }
 
 const SCENES = buildScenes();
+const SCENE_BY_ID = new Map(SCENES.map((s) => [s.id, s]));
 
 /** Scene/sit tables, exported for validation tooling. */
 export const LIFE_SCENES = SCENES;
@@ -707,7 +708,7 @@ function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void
     case 'go': {
       const dist = Math.hypot(step.x - npc.x, step.y - npc.y);
       const bySpeed = (dist / Math.max(30, npc.speed)) * 1000 + 7000;
-      npc.stepUntil = now + (step.timeoutMs ?? Math.min(75000, Math.max(8000, bySpeed)));
+      npc.stepUntil = now + (step.timeoutMs ?? Math.min(120000, Math.max(8000, bySpeed)));
       npc.stuckTicks = 0;
       npc.detourX = undefined;
       npc.detourY = undefined;
@@ -723,9 +724,11 @@ function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void
       npc.lineIdx = 0;
       break;
     case 'sync':
-      npc.syncReady = true;
+      // Not ready until this resident actually stands on its spot: a `go`
+      // step that timed out must not start badminton in the middle of a path.
+      npc.syncReady = false;
       npc.syncExtends = 0;
-      npc.stepUntil = now + 45000;
+      npc.stepUntil = now + 60000;
       break;
     default:
       break;
@@ -804,9 +807,19 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
       }
       case 'sync': {
         // Wait for every peer sharing this scene, so a 2v2 only starts once
-        // all four have reached the pitch — not just one teammate.
+        // all four have reached the pitch — not just one teammate. Anyone
+        // whose walk timed out keeps heading for their spot here instead of
+        // beginning the game wherever they got wedged.
         const p = partnerOf(env, npc);
         const peers = env.npcs.filter((n) => n !== npc && n.plan && n.sceneId && n.sceneId === npc.sceneId);
+        const scene = npc.sceneId ? SCENE_BY_ID.get(npc.sceneId) : undefined;
+        const spot = scene?.spots[Math.min(npc.role ?? 0, scene.spots.length - 1)];
+        const stray = Math.hypot((spot?.[0] ?? npc.x) - npc.x, (spot?.[1] ?? npc.y) - npc.y);
+        if (spot && stray > 16) {
+          npc.syncReady = false;
+          if (!stepAlong(env, npc, spot[0], spot[1], dt)) return;
+        }
+        npc.syncReady = true;
         if (p) npc.dir = dirTo(npc.x, npc.y, p.x, p.y);
         npc.moving = false;
         const waiting = peers.length > 0 && !peers.every((n) => n.syncReady);
@@ -816,9 +829,9 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
           // longer instead of starting the scene wherever we happen to be
           // standing — roadside badminton helps nobody.
           const far = peers.filter((n) => Math.hypot(n.x - npc.x, n.y - npc.y) > 300);
-          if (far.length && (npc.syncExtends ?? 0) < 2) {
+          if (far.length && (npc.syncExtends ?? 0) < 3) {
             npc.syncExtends = (npc.syncExtends ?? 0) + 1;
-            npc.stepUntil = now + 20000;
+            npc.stepUntil = now + 30000;
             return;
           }
           if (far.length) {
@@ -979,26 +992,36 @@ function assignScene(scene: SceneDef, parts: LifeNpc[], now: number): void {
 function tryStartActivity(env: LifeEnv, now: number): void {
   const free = env.npcs.filter((n) => !n.plan && now >= (n.freeAt ?? 0));
   if (!free.length) return;
-  const leader = free[Math.floor(Math.random() * free.length)];
   const busyScenes = new Set(env.npcs.map((n) => n.sceneId).filter(Boolean));
   const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 20);
   // The matchday pitch hosts one kickabout at a time; a second overlapping
   // 1v1 would muddle the same painted goals.
   const pitchBusy = env.npcs.some((n) => n.activity === 'football');
-  let best: { scene: SceneDef; partners: LifeNpc[]; score: number } | null = null;
+  let best: { scene: SceneDef; leader: LifeNpc; partners: LifeNpc[]; score: number } | null = null;
   for (const scene of shuffled) {
     if (busyScenes.has(scene.id)) continue;
     const physical = PHYSICAL.has(scene.kind);
     const football = scene.kind === 'football';
-    if (physical && wheeled(leader)) continue;
     if (football && pitchBusy) continue;
-    const dLeader = Math.hypot(leader.x - scene.x, leader.y - scene.y);
-    // Only residents already out on the eastern lawns bother trekking to
-    // the pitch or the touchline kiosk; the west has its own fixtures.
-    if (football && dLeader > 2800) continue;
+    // Whoever is closest to this spot takes the lead. Picking a leader by
+    // proximity (rather than at random) is what keeps a particular court or
+    // the pitch in use instead of only the lawns next to one lucky resident.
+    let leader: LifeNpc | null = null;
+    let dLeader = Infinity;
+    for (const cand of free) {
+      if (physical && wheeled(cand)) continue;
+      const d = Math.hypot(cand.x - scene.x, cand.y - scene.y);
+      if (d < dLeader) {
+        dLeader = d;
+        leader = cand;
+      }
+    }
+    if (!leader) continue;
     if (scene.kind === 'scarf' && dLeader > 2600) continue;
     const want = scene.need - 1;
-    const reach = scene.need === 4 ? 3000 : football ? 2800 : scene.kind === 'scarf' ? 2400 : 3800;
+    // Venue games are the park's fixtures, so they recruit from across the
+    // lawns — a four-person 2v2 should not need four neighbours standing by.
+    const reach = football || scene.need === 4 ? 5400 : scene.kind === 'scarf' ? 2400 : 3800;
     const partners = free
       .filter((cand) => cand !== leader && !(physical && wheeled(cand)))
       .map((cand) => ({ cand, d: Math.hypot(cand.x - scene.x, cand.y - scene.y) }))
@@ -1012,18 +1035,17 @@ function tryStartActivity(env: LifeEnv, now: number): void {
     // fixtures of the park, not rare sightings — give them a strong home
     // advantage when partners are available, or the courts sit empty. The
     // pitch is a destination, so it gets the biggest pull of all.
-    const homeBonus =
-      partners.length > 0 ? (football ? 3200 : scene.kind === 'scarf' ? 1900 : physical ? 800 : 0) : 0;
+    const homeBonus = partners.length ? (football ? 4200 : physical ? 1500 : 0) : 0;
     // Average partner distance keeps a full 2v2 from paying four times for
     // the same trip.
     const partnerDist = partners.length
       ? partners.reduce((sum, p) => sum + Math.hypot(p.x - scene.x, p.y - scene.y), 0) / partners.length
       : 0;
     const score = dLeader + partnerDist + Math.random() * 700 - homeBonus;
-    if (!best || score < best.score) best = { scene, partners, score };
+    if (!best || score < best.score) best = { scene, leader, partners, score };
   }
   if (!best) return;
-  const parts = [leader, ...best.partners];
+  const parts = [best.leader, ...best.partners];
   assignScene(best.scene, parts, now);
 }
 
