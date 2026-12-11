@@ -1,0 +1,9 @@
+# Hashed build assets never change under the same URL: cache them forever
+# so repeat visits (and the lazily loaded park/Phaser chunks) come straight
+# from the browser cache instead of the network.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The entry document always revalidates so new deploys are picked up.
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
