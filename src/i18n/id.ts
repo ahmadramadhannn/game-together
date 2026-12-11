@@ -749,4 +749,6 @@ export const ID: Record<string, string> = {
   'Silver medal': 'Medali Perak',
   'Gold medal': 'Medali Emas',
   'Medals': 'Medali',
+  '📍 You are here': '📍 Kamu di sini',
+  'Follow the wooden signs': 'Ikuti papan kayunya',
 };

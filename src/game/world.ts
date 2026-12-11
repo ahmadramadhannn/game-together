@@ -413,6 +413,9 @@ const topiary: PropDef[] = [
 ];
 
 const extras: PropDef[] = [
+  { kind: 'hereboard', x: 1180, y: 1690, label: 'The Gates' },
+  { kind: 'hereboard', x: 1580, y: 1340, label: 'Fountain Plaza' },
+  { kind: 'hereboard', x: 5760, y: 1430, label: 'Matchday Pitch' },
   { kind: 'signpost', x: 1470, y: 1260 },
   { kind: 'signpost', x: 1130, y: 1260 },
   { kind: 'bin', x: 1180, y: 1300 },

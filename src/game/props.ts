@@ -474,17 +474,19 @@ function bandstand(ctx: Ctx, w: number, h: number): void {
   fillAt(ctx, rgba(SUN, 0.25), () => ellipse(ctx, w / 2, base - 160, 112, 34));
 }
 
-function signpost(ctx: Ctx, w: number, h: number): void {
+function signpost(ctx: Ctx, w: number, h: number, _variant: number, label = ''): void {
   shadow(ctx, w, h, 16, 5);
   const base = h - 8;
   fillAt(ctx, '#9a7148', () => rr(ctx, w / 2 - 4, base - 88, 8, 88, 3));
   fillAt(ctx, '#b98a5e', () => rr(ctx, w / 2 - 2, base - 86, 3, 82, 1.5));
+  // label carries per-signpost distances as 'leftDist|rightDist' (feedback 10.4).
+  const [distL, distR] = label.split('|');
   const boards = [
-    { y: base - 86, dir: -1, label: 'Sky Wheel' },
-    { y: base - 62, dir: 1, label: 'Snack Lane' },
+    { y: base - 86, dir: -1, label: distL ? `Sky Wheel · ${distL}` : 'Sky Wheel' },
+    { y: base - 62, dir: 1, label: distR ? `Snack Lane · ${distR}` : 'Snack Lane' },
   ];
   boards.forEach((b, i) => {
-    const bw = 78;
+    const bw = 100;
     const x = b.dir === 1 ? w / 2 - 6 : w / 2 - bw + 6;
     fillAt(ctx, i === 0 ? '#fff0d2' : '#ffe6b8', () => rr(ctx, x, b.y, bw, 20, 6));
     fillAt(ctx, '#d8bb90', () => rr(ctx, x, b.y + 17, bw, 3, 1.5));
@@ -500,6 +502,27 @@ function signpost(ctx: Ctx, w: number, h: number): void {
       ctx.closePath();
     });
   });
+}
+
+function hereBoard(ctx: Ctx, w: number, h: number, label = ''): void {
+  shadow(ctx, w, h, 30, 8);
+  const base = h - 8;
+  // Two stout posts and a framed notice board (feedback 10.4).
+  fillAt(ctx, '#7c5636', () => { rr(ctx, w / 2 - 96, base - 74, 12, 74, 3); rr(ctx, w / 2 + 84, base - 74, 12, 74, 3); });
+  fillAt(ctx, '#8a5f3c', () => rr(ctx, 10, 12, w - 20, 132, 10));
+  fillAt(ctx, '#6f4a2c', () => rr(ctx, 10, 132, w - 20, 12, 5));
+  fillAt(ctx, '#fff3d9', () => rr(ctx, 24, 26, w - 48, 104, 6));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#8a5f3c';
+  ctx.font = '800 21px "Nunito", system-ui, sans-serif';
+  ctx.fillText(t('📍 You are here'), w / 2, 54);
+  ctx.fillStyle = '#b3541e';
+  ctx.font = '800 25px "Nunito", system-ui, sans-serif';
+  ctx.fillText(t(label || 'Togetherland'), w / 2, 90);
+  ctx.fillStyle = INK;
+  ctx.font = '700 13px "Nunito", system-ui, sans-serif';
+  ctx.fillText(t('Follow the wooden signs'), w / 2, 118);
 }
 
 function bin(ctx: Ctx, w: number, h: number): void {
@@ -830,7 +853,8 @@ const DRAWERS: Record<string, Drawer> = {
   fence: (ctx, w, h) => fence(ctx, w, h),
   arch: (ctx, w, h) => arch(ctx, w, h),
   bandstand: (ctx, w, h) => bandstand(ctx, w, h),
-  signpost: (ctx, w, h) => signpost(ctx, w, h),
+  signpost: (ctx, w, h, variant, label) => signpost(ctx, w, h, variant ?? 0, label),
+  hereboard: (ctx, w, h, _variant, label) => hereBoard(ctx, w, h, label),
   bin: (ctx, w, h) => bin(ctx, w, h),
   ballooncart: (ctx, w, h) => balloonCart(ctx, w, h),
   picnic: (ctx, w, h) => picnic(ctx, w, h),
@@ -849,7 +873,8 @@ const SIZES: Record<string, [number, number]> = {
   bandstand: [340, 250],
   // Wide enough for both boards: at 96px the 78px boards ran off the
   // canvas edges and their labels clipped ("y Wheel", "Snack La").
-  signpost: [176, 120],
+  signpost: [208, 120],
+  hereboard: [300, 190],
   bin: [44, 56],
   ballooncart: [96, 120],
   picnic: [130, 84],

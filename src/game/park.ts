@@ -1062,9 +1062,19 @@ class ParkScene extends Phaser.Scene {
       // Texture keys are kind+variant only, so once a key is built every
       // later prop of that kind reuses it — skip repainting a canvas that
       // would only be thrown away (519 props, ~150 unique textures).
-      const key = 'prop-' + p.kind + '-' + variant;
+      // Signposts and here-boards carry per-placement text (feedback
+      // 10.4), so they get unique keys baked from their label/distance.
+      let key = 'prop-' + p.kind + '-' + variant;
+      let label = p.label;
+      if (p.kind === 'signpost') {
+        const fmt = (d: number): string => (d >= 1000 ? `${(d / 1000).toFixed(1)}km` : `${Math.round(d / 10) * 10}m`);
+        label = `${fmt(Math.hypot(p.x - 620, p.y - 1000))}|${fmt(Math.hypot(p.x - 2100, p.y - 1950))}`;
+        key = `prop-signpost-${p.x}-${p.y}`;
+      } else if (p.kind === 'hereboard') {
+        key = 'prop-hereboard-' + (p.label || 'park').replace(/\s+/g, '');
+      }
       if (!built.has(key) && !this.textures.exists(key)) {
-        const texture = buildPropTexture(p.kind, variant, p.label).texture;
+        const texture = buildPropTexture(p.kind, variant, label).texture;
         this.textures.addCanvas(key, texture.canvas);
       }
       built.add(key);
