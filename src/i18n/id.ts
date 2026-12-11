@@ -794,4 +794,10 @@ export const ID: Record<string, string> = {
   'Press a key…': 'Pencet tombol…',
   '⌨️ Keys updated — they apply next park visit.': '⌨️ Tombol diperbarui — berlaku pas kunjungan berikutnya.',
   '🎮 Gamepad connected — left stick to stroll, A to interact.': '🎮 Gamepad terhubung — stick kiri buat jalan, A buat interaksi.',
+  'Star clip': 'Jepit bintang',
+  'Medal pin': 'Pin medali',
+  'Plush cow': 'Sapi boneka',
+  'Kite': 'Layang-layang',
+  '🎁 Wardrobe unlock: {name}! Equip it in the dressing room.': '🎁 Wardrobe baru kebuka: {name}! Pakai di ruang ganti ya.',
+  'Win it in the park to unlock': 'Menangin di taman buat ngebuka ini',
 };

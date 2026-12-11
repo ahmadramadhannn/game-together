@@ -334,6 +334,7 @@ import {
 import { addStamp, stampDef } from './passport';
 import { GAME_LABELS, recordResult } from './bests';
 import { keyFor, reduceMotion, type RemapAction } from './settings';
+import { unlockItem } from './unlocks';
 
 // Touch-first devices (phones/tablets) get lighter rendering settings.
 const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -3760,6 +3761,9 @@ class ParkScene extends Phaser.Scene {
     if (result.prize) {
       const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind: result.prize, variant: 'prize' };
       this.myItems.push(item);
+      // Carryable prizes (feedback 5): winning it unlocks the wearable.
+      if (result.prize === 'plush') this.unlockWardrobe('plushcow', t('Plush cow'));
+      if (result.prize === 'kite') this.unlockWardrobe('kite', t('Kite'));
       this.setWallet(recordWin(this.wallet));
       this.earnCoins(result.coins);
       parkAudio.sfx('win');
@@ -3773,7 +3777,9 @@ class ParkScene extends Phaser.Scene {
     if (gameId) {
       const res = recordResult(gameId, result.score, result.timeMs, result.prize !== undefined);
       if (res.newBest) this.hooks.onToast(t('🏆 New personal best!'));
+      if (gameId === 'game-starcatch' && res.streak >= 3) this.unlockWardrobe('starclip', t('Star clip'));
       if (res.medal) {
+        if (res.medal === 'gold' && gameId === 'game-flag-dash') this.unlockWardrobe('medalpin', t('Medal pin'));
         this.grantStamp(`medal-${gameId}-${res.medal}`);
         const emoji = res.medal === 'gold' ? '🥇' : res.medal === 'silver' ? '🥈' : '🥉';
         const tierName = res.medal === 'gold' ? 'Gold' : res.medal === 'silver' ? 'Silver' : 'Bronze';
@@ -3809,6 +3815,13 @@ class ParkScene extends Phaser.Scene {
         onComplete: () => img.destroy(),
       });
     }
+  }
+
+  /** Wardrobe unlock toast (feedback 5), once per item per device. */
+  private unlockWardrobe(id: string, name: string): void {
+    if (!unlockItem(id)) return;
+    parkAudio.blip(1.6);
+    this.hooks.onToast(t('🎁 Wardrobe unlock: {name}! Equip it in the dressing room.', { name }));
   }
 
   /** Win juice: a hop and a burst of confetti over the visitor. */

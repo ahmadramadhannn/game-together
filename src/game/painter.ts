@@ -457,6 +457,27 @@ function drawHat(ctx: Ctx, id: string, col: Colors, view: View, walk: number): v
       });
       fillAt(ctx, '#ffe066', () => ellipse(ctx, cx + 7.6, y - 8, 1.5, 1.5));
       break;
+    case 'starclip': {
+      // A gold star hairclip at the hairline (Star Catch streak unlock).
+      const sx = cx + 8.2;
+      const sy = y - 7.2;
+      strokeAt(ctx, '#b97e10', 0.8, () => {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i += 1) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rad = i % 2 === 0 ? 4.3 : 1.9;
+          const px = sx + Math.cos(a) * rad;
+          const py = sy + Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#ffc857';
+        ctx.fill();
+        ctx.stroke();
+      });
+      break;
+    }
     default:
       break;
   }
@@ -1519,6 +1540,82 @@ function drawAccessory(ctx: Ctx, id: string, col: Colors, view: View, yaw: numbe
       ctx.lineTo(37.7 + sway, 40.2);
       ctx.closePath();
     });
+  }
+
+  if (id === 'medalpin') {
+    // A winner's medal pinned at the chest (golden Flag Dash unlock).
+    const mx = side ? cx + yaw * 4.4 : cx + 4.6;
+    fillAt(ctx, '#e2607a', () => rr(ctx, mx - 2.6, 33.4, 2.2, 5, 0.8));
+    fillAt(ctx, '#7cb8f5', () => rr(ctx, mx + 0.6, 33.4, 2.2, 5, 0.8));
+    fillAt(ctx, '#ffc857', () => ellipse(ctx, mx, 41.4, 3.5, 3.5));
+    strokeAt(ctx, '#b97e10', 0.9, () => ellipse(ctx, mx, 41.4, 3.5, 3.5));
+    fillAt(ctx, '#fff3cf', () => ellipse(ctx, mx, 41.4, 1.3, 1.3));
+  }
+
+  if (id === 'plushcow' && view !== 'back') {
+    // The plush cow prize, carried against the belly (milking unlock).
+    const px = side ? cx + yaw * 2.6 : cx;
+    const bobY = Math.sin(walk * Math.PI * 2) * 0.5;
+    fillAt(ctx, '#fffaf0', () => ellipse(ctx, px, 45 + bobY, 6.8, 5.6));
+    fillAt(ctx, '#8a5a3b', () => ellipse(ctx, px - 3.4, 46.4 + bobY, 1.8, 1.3, 0.5));
+    fillAt(ctx, '#8a5a3b', () => ellipse(ctx, px + 3.2, 43.8 + bobY, 1.5, 1.1, -0.4));
+    fillAt(ctx, '#fffaf0', () => ellipse(ctx, px, 38.6 + bobY, 4.4, 4.2));
+    fillAt(ctx, '#f7c8d0', () => ellipse(ctx, px - 4.2, 36.8 + bobY, 1.7, 1.2, -0.5));
+    fillAt(ctx, '#f7c8d0', () => ellipse(ctx, px + 4.2, 36.8 + bobY, 1.7, 1.2, 0.5));
+    fillAt(ctx, '#f7c8d0', () => ellipse(ctx, px + (side ? yaw * 2.2 : 0), 40.2 + bobY, 2.5, 1.7));
+    fillAt(ctx, '#3c3346', () => {
+      if (side) ellipse(ctx, px + yaw * 1.8, 38 + bobY, 0.7, 0.9);
+      else {
+        ellipse(ctx, px - 1.8, 38 + bobY, 0.7, 0.9);
+        ellipse(ctx, px + 1.8, 38 + bobY, 0.7, 0.9);
+      }
+    });
+  }
+
+  if (id === 'kite') {
+    // A won kite trailing behind on its string (Star Catch prize).
+    const flutter = Math.sin(walk * Math.PI * 4 + 1.2) * 1.6;
+    const kx = side ? cx - yaw * 16 : view === 'back' ? cx + 16 : cx - 16;
+    const ky = 27 + flutter;
+    strokeAt(ctx, 'rgba(60,45,70,0.5)', 0.8, () => {
+      ctx.beginPath();
+      ctx.moveTo(31.8, 53);
+      ctx.quadraticCurveTo((31.8 + kx) / 2, (53 + ky) / 2 + 6, kx, ky + 5);
+      ctx.stroke();
+    });
+    fillAt(ctx, '#ff7b8f', () => {
+      ctx.beginPath();
+      ctx.moveTo(kx, ky - 6.5);
+      ctx.lineTo(kx + 5.2, ky);
+      ctx.lineTo(kx, ky + 6.5);
+      ctx.lineTo(kx - 5.2, ky);
+      ctx.closePath();
+    });
+    strokeAt(ctx, '#c94f66', 0.8, () => {
+      ctx.beginPath();
+      ctx.moveTo(kx, ky - 6.5);
+      ctx.lineTo(kx, ky + 6.5);
+      ctx.moveTo(kx - 5.2, ky);
+      ctx.lineTo(kx + 5.2, ky);
+      ctx.stroke();
+    });
+    strokeAt(ctx, 'rgba(60,45,70,0.55)', 0.7, () => {
+      ctx.beginPath();
+      ctx.moveTo(kx, ky + 6.5);
+      ctx.quadraticCurveTo(kx + 2.5, ky + 12, kx - 1, ky + 17);
+      ctx.stroke();
+    });
+    for (let i = 0; i < 3; i += 1) {
+      const ty = ky + 9.5 + i * 3.6;
+      const tx = kx + 0.8 + (i % 2 === 0 ? 0.9 : -0.4);
+      fillAt(ctx, i % 2 === 0 ? '#ffc857' : '#7cb8f5', () => {
+        ctx.beginPath();
+        ctx.moveTo(tx - 1.6, ty);
+        ctx.lineTo(tx + 1.6, ty);
+        ctx.lineTo(tx, ty + 1.8);
+        ctx.closePath();
+      });
+    }
   }
 }
 

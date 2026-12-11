@@ -118,6 +118,8 @@ export interface BestOutcome {
   newBest: boolean;
   medal?: MedalTier;
   beatNpc?: string;
+  /** Signed win/loss streak after this run (wardrobe unlocks read it). */
+  streak: number;
 }
 
 /** Records a finished run: updates the bests and streak, works out any
@@ -159,5 +161,5 @@ export function recordResult(gameId: string, score: number | undefined, timeMs: 
     else if (rec.kind === 'time' && timeMs !== undefined && timeMs < (rec.value as number)) beatNpc = rec.name;
     else if (rec.kind === 'text' && won && (score ?? 0) >= 4) beatNpc = rec.name;
   }
-  return { newBest, medal, beatNpc };
+  return { newBest, medal, beatNpc, streak: cur.streak ?? 0 };
 }

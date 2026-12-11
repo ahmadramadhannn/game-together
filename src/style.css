@@ -3374,3 +3374,6 @@ body.photo-mode::after { bottom: 0; }
   cursor: pointer;
 }
 .remap-btn:hover { background: rgba(255, 201, 87, 0.25); }
+
+/* Locked wardrobe thumbs (feedback 5). */
+.thumb.locked { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.7); }

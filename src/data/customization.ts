@@ -118,6 +118,7 @@ export const HATS = [
   { id: 'bow', label: 'Bow' },
   { id: 'cowboy', label: 'Cowboy' },
   { id: 'flower', label: 'Flower' },
+  { id: 'starclip', label: 'Star clip' },
 ];
 
 export const OUTFITS = [
@@ -224,6 +225,9 @@ export const ACCESSORIES = [
   { id: 'backpack', label: 'Backpack' },
   { id: 'balloon', label: 'Balloon' },
   { id: 'balloonBlue', label: 'Blue balloon' },
+  { id: 'medalpin', label: 'Medal pin' },
+  { id: 'plushcow', label: 'Plush cow' },
+  { id: 'kite', label: 'Kite' },
 ];
 
 export const DEFAULT_LOOK: Look = {

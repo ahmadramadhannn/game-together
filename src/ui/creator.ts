@@ -1,4 +1,5 @@
 import type { Look } from '../shared/protocol';
+import { LOCKABLE_ITEMS, unlockedItems } from '../game/unlocks';
 import {
   ACCESSORIES,
   DEFAULT_LOOK,
@@ -68,6 +69,9 @@ export class Creator {
     this.buildThumbs('shoes', SHOES, 'shoes', 'shoes');
     this.buildThumbs('accessories', ACCESSORIES, 'accessory', 'accessory');
     this.buildVehicles();
+    // Wardrobe unlocks (feedback 5): locked until earned in the park.
+    this.applyLocks('hats');
+    this.applyLocks('accessories');
 
     this.nameInput.value = this.name;
     this.applyNameLock();
@@ -197,6 +201,22 @@ export class Creator {
         this.setLook({ [key]: index } as Partial<Look>);
       });
       box.appendChild(btn);
+    });
+  }
+
+  private applyLocks(containerId: string): void {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const unlocked = unlockedItems();
+    box.querySelectorAll<HTMLButtonElement>('button.thumb').forEach((btn) => {
+      const id = btn.dataset.value;
+      if (id && LOCKABLE_ITEMS.has(id) && !unlocked.has(id)) {
+        btn.disabled = true;
+        btn.classList.add('locked');
+        btn.title = t('Win it in the park to unlock');
+        const label = btn.querySelector('span');
+        if (label) label.textContent = '🔒 ' + label.textContent;
+      }
     });
   }
 
