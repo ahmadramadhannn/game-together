@@ -1899,10 +1899,11 @@ class ParkScene extends Phaser.Scene {
     unboost('Alba', hour >= 18 && hour < 21);
     unboost('Milo', hour >= 18 && hour < 21);
     const go = (x: number, y: number): LifeStep => ({ k: 'go', x, y, timeoutMs: 120000 });
-    // Morning joggers: Tomas & Kenji loop the fountain plaza, 6–10h.
+    // Morning joggers: Tomas & Kenji loop the south lawns, 6–10h. The loop
+    // stays off the fountain and the Star Catch booth, which stalled them.
     if (hour >= 6 && hour < 10) {
       const loop: LifeStep[] = [
-        go(950, 920), go(1650, 920), go(1650, 1480), go(950, 1480), go(950, 920),
+        go(1050, 1480), go(1950, 1480), go(1950, 1800), go(1050, 1800), go(1050, 1480),
         { k: 'wait', ms: 3 * 3600 * 1000, lines: ['Morning laps! Best way to start the day.'] },
       ];
       steer(byName('Tomas'), `jog-t-${day}`, loop, 185);
@@ -1933,8 +1934,9 @@ class ParkScene extends Phaser.Scene {
     }
     // Alba & Milo take the evening stroll together, 18–21h.
     if (hour >= 18 && hour < 21) {
+      // Loop along the high street and south path; the bandstand stalled them.
       const stroll = (dx: number, dy: number): LifeStep[] => [
-        go(1300 + dx, 1180 + dy), go(2150 + dx, 2560 + dy), go(900 + dx, 1500 + dy), go(620 + dx, 1000 + dy),
+        go(1300 + dx, 1500 + dy), go(2000 + dx, 1500 + dy), go(2000 + dx, 1750 + dy), go(1100 + dx, 1750 + dy), go(900 + dx, 1500 + dy),
         { k: 'wait', ms: 3600 * 1000, lines: ['Evening walks are the best walks.', 'Same time tomorrow?', 'The park looks lovely at this hour.'] },
       ];
       steer(byName('Alba'), `stroll-a-${day}`, stroll(0, 0), 92);
