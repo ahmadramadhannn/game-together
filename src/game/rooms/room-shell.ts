@@ -52,6 +52,13 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
   }
 
   create(): void {
+    // A stopped scene's Clock freezes at its boot_time value: Phaser only
+    // syncs Clock.now in boot() and in update() while the scene runs. Rooms
+    // that read scene.time.now in create() (Star Catch, Hide & Seek, the
+    // countdown rooms) would start their clocks minutes in the past and
+    // expire on the first frame. Re-sync to the always-live game loop clock
+    // before anything reads scene.time.now.
+    this.time.now = this.game.loop.time;
     this.startedAt = this.time.now;
     this.room = this.buildRoom(this.launch.id, this.launch.variant);
     this.cameras.main.setBackgroundColor(this.room.bgColor);

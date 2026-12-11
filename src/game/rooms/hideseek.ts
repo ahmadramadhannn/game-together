@@ -295,7 +295,7 @@ export class HideSeekRoom extends RoomGame {
       actor.view = view;
       this.hiders.push({ actor, view, spot: spotIndex, found: false, giggleAt: 0 });
     }
-    this.startedAt = scene.time.now;
+    // Clock armed on first update() — see Star Catch for why create() is unsafe.
     scene.cameras.main.fadeIn(300, 16, 24, 18);
     this.hud();
   }
@@ -311,6 +311,7 @@ export class HideSeekRoom extends RoomGame {
       for (const h of this.hiders) h.view.update(time, 16);
       return;
     }
+    if (this.startedAt === 0) this.startedAt = time;
     this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
     const p = this.shell.player;
     for (const h of this.hiders) {

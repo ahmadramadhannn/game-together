@@ -178,8 +178,8 @@ export class StarCatchRoom extends RoomGame {
 
     if (!scene.textures.exists('room-star')) scene.textures.addCanvas('room-star', starTexture());
     if (!scene.textures.exists('room-landing')) scene.textures.addCanvas('room-landing', landingRingTexture());
-    this.startedAt = scene.time.now;
-    this.nextSpawn = this.startedAt + 500;
+    // The clock is armed on the first update() (see update()): a stopped
+    // room scene's clock can still read its boot-time value in create().
     scene.cameras.main.fadeIn(360, 8, 6, 20);
     this.shell.toast(t('Lantern-stars drift down over the terrace — stand in a dashed ring as one lands.'));
     this.hud();
@@ -193,6 +193,10 @@ export class StarCatchRoom extends RoomGame {
 
   update(_dt: number, time: number): void {
     if (this.stage !== 'run') return;
+    if (this.startedAt === 0) {
+      this.startedAt = time;
+      this.nextSpawn = time + 500;
+    }
     this.remain = Math.max(0, TIME - (time - this.startedAt) / 1000);
     if (time >= this.nextSpawn && this.stars.filter((s) => !s.done).length < 5) {
       this.nextSpawn = time + SPAWN_EVERY;

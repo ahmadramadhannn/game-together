@@ -253,7 +253,7 @@ export class FootballRoom extends RoomGame {
       this.addAce(this.opponents[1], 'them', 'field', 1010, 410);
     }
 
-    this.readyUntil = scene.time.now + 2200;
+    // Kick-off countdown armed on first update() — see Flag Dash.
     this.shell.hud(this.hudState());
     scene.cameras.main.fadeIn(280, 16, 26, 18);
     this.shell.toast(
@@ -331,6 +331,7 @@ export class FootballRoom extends RoomGame {
       p.x = Phaser.Math.Clamp(p.x, PITCH.left + 24, PITCH.right - 24);
       p.y = Phaser.Math.Clamp(p.y, PITCH.top + 30, PITCH.bottom - 16);
     }
+    if (this.phase === 'ready' && this.readyUntil === 0) this.readyUntil = time + 2200;
     if (this.phase === 'ready' && time >= this.readyUntil) {
       this.phase = 'play';
       if (!this.opened) {

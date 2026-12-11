@@ -216,7 +216,7 @@ export class SplashRoom extends RoomGame {
     post.fillStyle(0xff6b6b, 1);
     post.fillRect(1240, 676, 50, 26);
 
-    this.countdownEnds = scene.time.now + 2200;
+    // Countdown armed on first update() — see Flag Dash.
     scene.cameras.main.fadeIn(300, 12, 30, 40);
     this.hud();
   }
@@ -236,6 +236,7 @@ export class SplashRoom extends RoomGame {
 
   update(_dt: number, time: number): void {
     if (this.stage === 'countdown') {
+      if (this.countdownEnds === 0) this.countdownEnds = time + 2200;
       if (time >= this.countdownEnds) {
         this.stage = 'run';
         this.startedAt = time;

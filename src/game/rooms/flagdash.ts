@@ -282,7 +282,8 @@ export class FlagDashRoom extends RoomGame {
       .setStrokeStyle(3, 0x3f3545);
     void sign;
 
-    this.countdownEnds = scene.time.now + 2400;
+    // Countdown armed on first update() — a stopped scene's clock can read
+    // its boot-time value in create(), which would skip the countdown.
     this.hud();
     scene.cameras.main.fadeIn(300, 18, 26, 16);
   }
@@ -293,6 +294,7 @@ export class FlagDashRoom extends RoomGame {
 
   update(_dt: number, time: number): void {
     if (this.stage === 'countdown') {
+      if (this.countdownEnds === 0) this.countdownEnds = time + 2400;
       if (time >= this.countdownEnds) {
         this.stage = 'run';
         this.startedAt = time;
