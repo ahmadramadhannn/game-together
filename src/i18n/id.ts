@@ -691,4 +691,8 @@ export const ID: Record<string, string> = {
   'Off': 'Mati',
   '🔋 Battery saver on — 30 fps, fewer effects.': '🔋 Hemat baterai nyala — 30 fps, efek dikurangin.',
   '🔋 Battery saver off.': '🔋 Hemat baterai mati.',
+  '🌧️ Light rain over the park.': '🌧️ Hujan ringan di taman.',
+  '🍃 A breezy spell is blowing through the park.': '🍃 Angin sepoi-sepoi lewat di taman.',
+  '❄️ Snow is falling softly.': '❄️ Salju turun pelan-pelan.',
+  '🌤️ The clouds have cleared.': '🌤️ Awan-nya udah pergi.',
 };

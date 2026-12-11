@@ -39,6 +39,7 @@ import {
   HARVEST,
   HARVEST_SPOTS,
   harvestReach,
+  seasonAt,
   spotCrop,
   type HarvestKind,
   type HarvestSpot,
@@ -340,6 +341,22 @@ const DAY_OVERRIDE: number | null = ((): number | null => {
   const raw = Number(new URLSearchParams(window.location.search).get('time'));
   return Number.isFinite(raw) && raw >= 0 && raw < 24 ? raw : null;
 })();
+
+/** Light weather over the park (?weather=rain|wind|snow|clear to preview). */
+type Weather = 'clear' | 'rain' | 'wind' | 'snow';
+const WEATHER_OVERRIDE: Weather | null = ((): Weather | null => {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('weather');
+  return raw === 'rain' || raw === 'wind' || raw === 'snow' || raw === 'clear' ? raw : null;
+})();
+
+function rollWeather(): Weather {
+  const r = Math.random();
+  if (seasonAt() === 'winter' && r > 0.9) return 'snow';
+  if (r < 0.55) return 'clear';
+  if (r < 0.78) return 'rain';
+  return 'wind';
+}
 
 /** Battery saver preference: ?battery=1/0 wins, else the saved toggle. */
 export function batterySaverInitial(): boolean {
@@ -696,6 +713,9 @@ class ParkScene extends Phaser.Scene {
   private concertKey = '';
   private batterySaver = false;
   private guideTarget: { x: number; y: number; name: string } | null = null;
+  private weather: Weather = WEATHER_OVERRIDE ?? 'clear';
+  private weatherTimer = 0;
+  private weatherDrops: Phaser.GameObjects.Image[] = [];
   private frameCount = 0;
   private cullTimer = 0;
   private guidePin: Phaser.GameObjects.Text | null = null;
@@ -804,6 +824,8 @@ class ParkScene extends Phaser.Scene {
     this.buildStringLights();
     this.buildDayNight();
     if (batterySaverInitial()) this.setBatterySaver(true);
+    if (!WEATHER_OVERRIDE) this.weather = rollWeather();
+    this.buildWeatherDrops();
     bootMark('fence/arch/lights');
 
     this.ferris = new FerrisWheel(this);
@@ -1194,6 +1216,144 @@ class ParkScene extends Phaser.Scene {
 
   /** Re-aims the tint at the current local time (checked ~1/s) and eases
    *  toward it every frame, so dawn/dusk transitions glide. */
+  /** (Re)builds the screen-space weather particles for the current
+   *  weather: rain streaks, drifting snow, or wind-blown leaves. */
+  private buildWeatherDrops(): void {
+    for (const d of this.weatherDrops) d.destroy();
+    this.weatherDrops = [];
+    if (this.weather === 'clear' || this.batterySaver) return;
+    const cam = this.cameras.main;
+    if (this.weather === 'rain') {
+      if (!this.textures.exists('weather-streak')) {
+        const c = document.createElement('canvas');
+        c.width = 6;
+        c.height = 24;
+        const g = c.getContext('2d')!;
+        const grad = g.createLinearGradient(0, 0, 0, 24);
+        grad.addColorStop(0, 'rgba(210,230,250,0)');
+        grad.addColorStop(0.5, 'rgba(210,230,250,0.8)');
+        grad.addColorStop(1, 'rgba(210,230,250,0)');
+        g.fillStyle = grad;
+        g.fillRect(2, 0, 2, 24);
+        this.textures.addCanvas('weather-streak', c);
+      }
+      for (let i = 0; i < 110; i += 1) {
+        const drop = this.add
+          .image(Math.random() * (cam.width + 120), Math.random() * cam.height, 'weather-streak')
+          .setScrollFactor(0)
+          .setDepth(84000)
+          .setAlpha(0.35 + Math.random() * 0.4)
+          .setRotation(0.14);
+        drop.setData('vx', -110);
+        drop.setData('vy', 800 + Math.random() * 250);
+        this.weatherDrops.push(drop);
+      }
+    } else if (this.weather === 'snow') {
+      if (!this.textures.exists('ambient-dot')) this.textures.addCanvas('ambient-dot', softDot('rgba(255,246,230,0.85)', 18));
+      for (let i = 0; i < 90; i += 1) {
+        const flake = this.add
+          .image(Math.random() * cam.width, Math.random() * cam.height, 'ambient-dot')
+          .setScrollFactor(0)
+          .setDepth(84000)
+          .setScale(0.2 + Math.random() * 0.35)
+          .setAlpha(0.5 + Math.random() * 0.45);
+        flake.setData('vy', 50 + Math.random() * 45);
+        flake.setData('ph', Math.random() * Math.PI * 2);
+        this.weatherDrops.push(flake);
+      }
+    } else {
+      if (!this.textures.exists('weather-leaf')) {
+        const c = document.createElement('canvas');
+        c.width = 16;
+        c.height = 12;
+        const g = c.getContext('2d')!;
+        g.fillStyle = '#7fae5a';
+        g.beginPath();
+        g.ellipse(8, 6, 7, 4.5, -0.5, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(52, 84, 44, 0.7)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(2, 9);
+        g.lineTo(14, 3);
+        g.stroke();
+        this.textures.addCanvas('weather-leaf', c);
+      }
+      const season = seasonAt();
+      const tint = season === 'autumn' ? 0xe08a3c : season === 'winter' ? 0xd8c9a8 : 0xffffff;
+      for (let i = 0; i < 26; i += 1) {
+        const leaf = this.add
+          .image(Math.random() * cam.width, Math.random() * cam.height, 'weather-leaf')
+          .setScrollFactor(0)
+          .setDepth(84000)
+          .setScale(0.8 + Math.random() * 0.7)
+          .setTint(tint)
+          .setAlpha(0.75 + Math.random() * 0.25);
+        leaf.setData('vx', 240 + Math.random() * 200);
+        leaf.setData('vy', -30 + Math.random() * 60);
+        leaf.setData('ph', Math.random() * Math.PI * 2);
+        leaf.setData('spin', -3 + Math.random() * 6);
+        this.weatherDrops.push(leaf);
+      }
+    }
+  }
+
+  /** Weather rolls over every few minutes (unless ?weather= pins it)
+   *  and the particle layer drifts across the screen. Light and never
+   *  punishing: no movement or mood penalties, just atmosphere. */
+  private updateWeather(dt: number, time: number): void {
+    if (!WEATHER_OVERRIDE) {
+      this.weatherTimer += dt;
+      if (this.weatherTimer > 240) {
+        this.weatherTimer = 0;
+        const next = rollWeather();
+        if (next !== this.weather) {
+          this.weather = next;
+          this.buildWeatherDrops();
+          const line: Record<Weather, string> = {
+            rain: '🌧️ Light rain over the park.',
+            wind: '🍃 A breezy spell is blowing through the park.',
+            snow: '❄️ Snow is falling softly.',
+            clear: '🌤️ The clouds have cleared.',
+          };
+          this.hooks.onToast(line[next]);
+        }
+      }
+    }
+    if (this.batterySaver || this.weatherDrops.length === 0) return;
+    const cam = this.cameras.main;
+    for (const d of this.weatherDrops) {
+      if (this.weather === 'rain') {
+        d.x += (d.getData('vx') as number) * dt;
+        d.y += (d.getData('vy') as number) * dt;
+        if (d.y > cam.height + 24) {
+          d.y = -24;
+          d.x = Math.random() * (cam.width + 120);
+        }
+        if (d.x < -30) d.x += cam.width + 60;
+      } else if (this.weather === 'snow') {
+        const ph = d.getData('ph') as number;
+        d.y += (d.getData('vy') as number) * dt;
+        d.x += Math.sin(time * 0.002 + ph) * 14 * dt;
+        if (d.y > cam.height + 12) {
+          d.y = -12;
+          d.x = Math.random() * cam.width;
+        }
+      } else if (this.weather === 'wind') {
+        const ph = d.getData('ph') as number;
+        d.x += (d.getData('vx') as number) * dt;
+        d.y += ((d.getData('vy') as number) + Math.sin(time * 0.003 + ph) * 16) * dt;
+        d.rotation += (d.getData('spin') as number) * dt;
+        if (d.x > cam.width + 30) {
+          d.x = -30;
+          d.y = Math.random() * cam.height;
+        }
+        if (d.y < -30) d.y = cam.height + 30;
+        else if (d.y > cam.height + 30) d.y = -30;
+      }
+    }
+  }
+
   private updateDayNight(time: number, dt: number): void {
     if (!this.dayTint) return;
     if (time - this.lastDayCheck >= 1000) {
@@ -1214,9 +1374,12 @@ class ParkScene extends Phaser.Scene {
     const color = mixColor(cur, this.dayTarget.color);
     const alpha = this.dayTint.fillAlpha + (this.dayTarget.alpha - this.dayTint.fillAlpha) * k;
     this.dayTint.setFillStyle(color, alpha);
+    // Weather mood: rain greys the sky a little, snow softens it.
+    if (this.weather === 'rain') this.dayTint.setFillStyle(0x93a7bd, Math.min(0.4, alpha + 0.17));
+    else if (this.weather === 'snow') this.dayTint.setFillStyle(color, alpha * 0.5);
     this.dayLampNow += (this.dayTarget.lamp - this.dayLampNow) * k;
     const glowAlpha = this.dayLampNow * 0.55;
-    const visible = this.dayLampNow > 0.03;
+    const visible = !this.batterySaver && this.dayLampNow > 0.03;
     for (const glow of this.lampGlows) {
       if (glow.visible !== visible) glow.setVisible(visible);
       if (visible) glow.setAlpha(glowAlpha);
@@ -1941,6 +2104,7 @@ class ParkScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
 
     this.updateDayNight(time, dt);
+    this.updateWeather(dt, time);
     this.updateGuideBeacon(time);
     this.updateEvents(time, dt);
     this.updateSelf(dt, time);
@@ -4071,6 +4235,12 @@ class ParkScene extends Phaser.Scene {
     }
     this.game.loop.targetFps = on ? 30 : 60;
     for (const glow of this.lampGlows) glow.setVisible(!on && this.dayLampNow > 0.03);
+    if (on) {
+      for (const d of this.weatherDrops) d.destroy();
+      this.weatherDrops = [];
+    } else {
+      this.buildWeatherDrops();
+    }
   }
 
   /** Hides static decor images outside the camera (+margin) so Phaser
