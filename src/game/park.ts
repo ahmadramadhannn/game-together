@@ -654,6 +654,16 @@ function duckTexture(): HTMLCanvasElement {
 
 /** A small favour a resident asks for (feedback 4.6): fetch a snack
  *  or a ripe crop, walk to a favourite spot, or find their cat. */
+interface BubbleDrop {
+  img: Phaser.GameObjects.Image;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  phase: number;
+  r: number;
+}
+
 interface FavorQuest {
   giverId: string;
   giverName: string;
@@ -774,6 +784,7 @@ class ParkScene extends Phaser.Scene {
   private weather: Weather = WEATHER_OVERRIDE ?? 'clear';
   private weatherTimer = 0;
   private weatherDrops: Phaser.GameObjects.Image[] = [];
+  private bubbles: BubbleDrop[] = [];
   private frameCount = 0;
   private cullTimer = 0;
   private guidePin: Phaser.GameObjects.Text | null = null;
@@ -886,6 +897,7 @@ class ParkScene extends Phaser.Scene {
     if (batterySaverInitial()) this.setBatterySaver(true);
     if (!WEATHER_OVERRIDE) this.weather = rollWeather();
     this.buildWeatherDrops();
+    this.buildBubbles();
     bootMark('fence/arch/lights');
 
     this.ferris = new FerrisWheel(this);
@@ -1362,6 +1374,63 @@ class ParkScene extends Phaser.Scene {
   /** Weather rolls over every few minutes (unless ?weather= pins it)
    *  and the particle layer drifts across the screen. Light and never
    *  punishing: no movement or mood penalties, just atmosphere. */
+  /** The fountain bubble machine (feedback 6.5): bubbles drift up from
+   *  the fountain trays; tap one to pop it. */
+  private buildBubbles(): void {
+    if (!this.textures.exists('bubble')) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const ctx = c.getContext('2d')!;
+      ctx.beginPath(); ctx.arc(24, 24, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(175,220,255,0.13)'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(17, 16, 6, 4, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+      this.textures.addCanvas('bubble', c);
+    }
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      for (const b of [...this.bubbles]) {
+        if (Math.hypot(b.img.x - p.worldX, b.img.y - p.worldY) < b.r + 14) {
+          this.popBubble(b);
+          break;
+        }
+      }
+    });
+  }
+
+  private spawnBubble(): void {
+    const a = Math.random() * Math.PI * 2;
+    const rr = 30 + Math.random() * 85;
+    const x = 1300 + Math.cos(a) * rr;
+    const y = 1160 + Math.sin(a) * rr * 0.55;
+    const img = this.add.image(x, y, 'bubble').setDepth(6000).setScale(0.45 + Math.random() * 0.55).setAlpha(0);
+    this.bubbles.push({ img, vx: 8 + Math.random() * 14, vy: -(26 + Math.random() * 30), age: 0, life: 3.5 + Math.random() * 3.5, phase: Math.random() * Math.PI * 2, r: 22 * img.scaleX });
+  }
+
+  private popBubble(b: BubbleDrop, sound = true): void {
+    const idx = this.bubbles.indexOf(b);
+    if (idx >= 0) this.bubbles.splice(idx, 1);
+    if (sound) parkAudio.sfx('pop');
+    const img = b.img;
+    this.tweens.add({ targets: img, scale: img.scaleX * 1.8, alpha: 0, duration: sound ? 160 : 220, ease: 'Quad.out', onComplete: () => img.destroy() });
+  }
+
+  private updateBubbles(dt: number): void {
+    if (this.batterySaver) return;
+    if (this.bubbles.length < 22 && Math.random() < 0.5) this.spawnBubble();
+    for (let i = this.bubbles.length - 1; i >= 0; i -= 1) {
+      const b = this.bubbles[i];
+      b.age += dt;
+      if (b.age >= b.life) { this.popBubble(b, false); continue; }
+      b.phase += dt * 2.2;
+      b.img.x += (b.vx + Math.sin(b.phase) * 9) * dt;
+      b.img.y += b.vy * dt;
+      const fadeIn = Math.min(1, b.age / 0.5);
+      const fadeOut = Math.min(1, (b.life - b.age) / 0.8);
+      b.img.setAlpha(0.9 * Math.min(fadeIn, fadeOut));
+    }
+  }
+
   private updateWeather(dt: number, time: number): void {
     if (!WEATHER_OVERRIDE) {
       this.weatherTimer += dt;
@@ -2333,6 +2402,7 @@ class ParkScene extends Phaser.Scene {
 
     this.updateDayNight(time, dt);
     this.updateWeather(dt, time);
+    this.updateBubbles(dt);
     this.updateGuideBeacon(time);
     this.updateQuests(dt, time);
     this.updateEvents(time, dt);
