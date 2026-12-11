@@ -412,22 +412,33 @@ export class FootballRoom extends RoomGame {
 
   private stepBall(dt: number, time: number): void {
     const b = this.ballPos;
+    const prevX = b.x;
+    const prevY = b.y;
     b.x += this.ballVel.x * dt;
     b.y += this.ballVel.y * dt;
     const damp = Math.exp(-0.9 * dt);
     this.ballVel.x *= damp;
     this.ballVel.y *= damp;
 
-    // Goal! The mouth is the gap between the posts.
-    if (Math.abs(b.y - CY) < MOUTH - BALL_R * 0.4) {
-      if (b.x < PITCH.left + 4) {
-        this.scoreGoal('you', time);
-        return;
-      }
-      if (b.x > PITCH.right - 4) {
-        this.scoreGoal('them', time);
-        return;
-      }
+    // Goal! Test the crossing of the goal-line plane BEFORE the wall
+    // clamp below pins the ball to it (the old check used a threshold
+    // beyond the clamp, so goals into the net never registered). The
+    // visitor attacks the right-hand goal; the opponents attack the left.
+    const mouthY = MOUTH - BALL_R * 0.4;
+    const crossY = (line: number): number => prevY + ((b.y - prevY) * (line - prevX)) / (b.x - prevX || 1);
+    const lineL = PITCH.left + BALL_R;
+    const lineR = PITCH.right - BALL_R;
+    if (prevX > lineL && b.x <= lineL && Math.abs(crossY(lineL) - CY) < mouthY) {
+      b.x = lineL - 12;
+      b.y = crossY(lineL);
+      this.scoreGoal('them', time);
+      return;
+    }
+    if (prevX < lineR && b.x >= lineR && Math.abs(crossY(lineR) - CY) < mouthY) {
+      b.x = lineR + 12;
+      b.y = crossY(lineR);
+      this.scoreGoal('you', time);
+      return;
     }
 
     // Otherwise the painted goal frames and touchlines bounce the ball.

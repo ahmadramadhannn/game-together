@@ -139,6 +139,83 @@ export interface GameHudState {
   stopLabel?: string;
 }
 
+/**
+ * Matchday pitch geometry, matched to the painted footballpitch prop
+ * (canvas 920×520 centred on 5250,1100 in props.ts): the chalked boundary
+ * sits 38px in from the canvas edge and the goal frames span the centre
+ * ±74px. Ball, players and goal detection all use these exact lines so
+ * what counts as a goal is what the visitor sees painted on the grass.
+ */
+const PITCH_CX = 5250;
+const PITCH_CY = 1100;
+const PITCH_LEFT = PITCH_CX - 422;
+const PITCH_RIGHT = PITCH_CX + 422;
+const PITCH_TOP = PITCH_CY - 222;
+const PITCH_BOTTOM = PITCH_CY + 222;
+const PITCH_MOUTH = 74;
+const PITCH_BALL_R = 14;
+const PITCH_MATCH_SECONDS = 75;
+const PITCH_TARGET_SCORE = 5;
+
+type PitchMode = '1v1' | '2v2';
+type PitchTeam = 'you' | 'them';
+
+interface PitchAcePrev {
+  x: number;
+  y: number;
+  dir: Dir;
+  mounted?: boolean;
+  seated?: boolean;
+  swimming?: boolean;
+  riding?: boolean;
+  flyAlt?: number;
+  flyTarget?: number;
+  activity?: string;
+  partnerId?: string;
+  solo: boolean;
+}
+
+interface PitchAce {
+  actor: Actor;
+  name: string;
+  team: PitchTeam;
+  role: 'field' | 'keeper' | 'support';
+  home: { x: number; y: number };
+  kickAt: number;
+  /** A real park resident borrowed for the match (restored afterwards);
+   *  false for a locally spawned stand-in. */
+  borrowed: boolean;
+  prev?: PitchAcePrev;
+}
+
+/** An on-pitch challenge against the park residents, played right where
+ *  the visitor is standing instead of in a separate room. */
+interface PitchMatch {
+  mode: PitchMode;
+  aces: PitchAce[];
+  ballImg: Phaser.GameObjects.Image;
+  glowL: Phaser.GameObjects.Image;
+  glowR: Phaser.GameObjects.Image;
+  ball: { x: number; y: number; vx: number; vy: number };
+  spin: number;
+  you: number;
+  them: number;
+  remain: number;
+  phase: 'ready' | 'play' | 'finished';
+  readyUntil: number;
+  playStartedAt: number;
+  opened: boolean;
+  lastHud: number;
+  lastKick: number;
+  lastMissToast: number;
+  finishedAt: number;
+  finishNote: string;
+  centrePending: boolean;
+  flashSide: '' | 'left' | 'right';
+  flashUntil: number;
+  start: { x: number; y: number };
+}
+
 /** Pippa the guide's opening lines (feedback 9), built per spawn so
  *  the language is current. */
 function guideLines(): string[] {
@@ -705,6 +782,9 @@ class ParkScene extends Phaser.Scene {
     /** A locally drawn kickabout ball for the residents on the pitch. */
     ball?: { x: number; y: number; vx: number; vy: number; owner: string | null; nextShotAt: number; lastAt: number; lastGoalAt: number };
   }>();
+  /** The on-pitch football challenge, while one is running. */
+  private pitchMatch: PitchMatch | null = null;
+  private pitchAceIds = new Set<string>();
   /** Tickets & coins on the visitor pass; persisted on every change. */
   private wallet: Wallet;
   private walletIsFresh: boolean;
@@ -2580,6 +2660,7 @@ class ParkScene extends Phaser.Scene {
     this.syncSelfParked();
     this.self.view.update(time, delta);
     this.stepSoloLife(delta, time);
+    this.updatePitchMatch(dt, time);
     for (const actor of this.actors.values()) {
       if (actor.self) continue;
       if (actor.netTarget) {
@@ -2601,6 +2682,8 @@ class ParkScene extends Phaser.Scene {
         this.updateVendorActor(actor, dt, time);
       } else if (actor.id === 'pitch-host') {
         this.updatePitchHost(actor, time);
+      } else if (this.pitchAceIds.has(actor.id)) {
+        // Driven by updatePitchMatch above; leave position and walk pose.
       } else {
         actor.moving = false;
       }
@@ -2815,12 +2898,12 @@ class ParkScene extends Phaser.Scene {
         return now && !was;
       };
       if (edge(0)) {
-        if (this.rideGame) this.pressGameAction();
+        if (this.rideGame || this.pitchMatch) this.pressGameAction();
         else if (this.prompt) this.act(this.prompt.kind as ActionKind | 'mount');
       }
       if (edge(2) && !(this.selfMounted && vehicleFlies(this.self.look.vehicle))) this.playerEmote('jump');
       if (edge(3)) this.toggleVehicle();
-      if (edge(1) && this.rideGame) this.quitGame();
+      if (edge(1) && (this.rideGame || this.pitchMatch)) this.quitGame();
     } else {
       this.padPrev.fill(false);
     }
@@ -2904,6 +2987,7 @@ class ParkScene extends Phaser.Scene {
     const x = this.self.x;
     const y = this.self.y;
     if (this.rideGame) return null;
+    if (this.pitchMatch) return null;
     // Airborne, benches and snack carts are scenery below — no prompts
     // from up here. (Low hover under ~26px still counts as ground level.)
     if ((this.self.flyAlt ?? 0) > 26) return null;
@@ -3624,6 +3708,7 @@ class ParkScene extends Phaser.Scene {
       toast: (text) => scene.hooks.onToast(text),
       setGame: (state) => scene.hooks.onGame(state),
       enterRoom: (id, variant) => scene.enterRoom(id, variant),
+      startPitchMatch: (mode) => scene.startPitchMatch(mode),
       quitRoom: () => scene.quitRoom(),
       buyScarf: () => scene.buyScarf(),
       refreshPrompt: () => scene.refreshPrompt(),
@@ -3688,6 +3773,11 @@ class ParkScene extends Phaser.Scene {
       this.self.y = this.returnSpot.y;
       this.self.netTarget = { x: this.returnSpot.x, y: this.returnSpot.y };
     }
+    this.grantGameResult(result, gameId);
+  }
+
+  /** Pays out a finished game: prize item, coins, stamp and personal bests. */
+  private grantGameResult(result: RoomResult, gameId?: string): void {
     if (result.prize) {
       const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind: result.prize, variant: 'prize' };
       this.myItems.push(item);
@@ -3720,6 +3810,535 @@ class ParkScene extends Phaser.Scene {
     if (result.prize) recordLastWin(result.message);
     this.hooks.onToast(result.message);
     this.refreshPrompt();
+  }
+
+  // ------------------------------------------------- football on the pitch ---
+
+  /** Coach Rafa's challenge, played on the matchday pitch itself: the
+   *  visitor plus Poppy (1v1) or Finn against Milo & Juniper (2v2), with
+   *  the real park residents borrowed for the match and handed back to
+   *  their routines afterwards. */
+  private startPitchMatch(mode: PitchMode): void {
+    if (!this.self || this.pitchMatch || this.roomScene || this.rideGame) return;
+    const self = this.self;
+    if (this.seat) this.toggleSeat();
+    if (this.selfMounted) this.parkSelfVehicle();
+    self.flyAlt = 0;
+    self.flyTarget = 0;
+    self.swimming = false;
+    const start = mode === '1v1' ? { x: PITCH_CX - 190, y: PITCH_CY } : { x: PITCH_CX - 270, y: PITCH_CY + 70 };
+    self.x = start.x;
+    self.y = start.y;
+    self.dir = 'right';
+    self.view.setDir('right');
+    self.moving = false;
+    self.netTarget = { ...start };
+
+    const specs: { name: string; team: PitchTeam; role: PitchAce['role']; home: { x: number; y: number } }[] =
+      mode === '1v1'
+        ? [{ name: 'Poppy', team: 'them', role: 'field', home: { x: PITCH_CX + 230, y: PITCH_CY } }]
+        : [
+            { name: 'Finn', team: 'you', role: 'support', home: { x: PITCH_CX - 200, y: PITCH_CY - 120 } },
+            { name: 'Milo', team: 'them', role: 'keeper', home: { x: PITCH_RIGHT - 94, y: PITCH_CY } },
+            { name: 'Juniper', team: 'them', role: 'field', home: { x: PITCH_CX + 230, y: PITCH_CY - 120 } },
+          ];
+    const aces: PitchAce[] = specs.map((spec) => {
+      const real = [...this.actors.values()].find((a) => !a.self && a.npc && a.name === spec.name && !this.pitchAceIds.has(a.id));
+      let actor: Actor;
+      let borrowed = false;
+      let prev: PitchAcePrev | undefined;
+      if (real) {
+        borrowed = true;
+        actor = real;
+        prev = {
+          x: real.x,
+          y: real.y,
+          dir: real.dir,
+          mounted: real.mounted,
+          seated: real.seated,
+          swimming: real.swimming,
+          riding: real.riding,
+          flyAlt: real.flyAlt,
+          flyTarget: real.flyTarget,
+          activity: real.activity,
+          partnerId: real.partnerId,
+          solo: this.soloNpcs.has(real.id),
+        };
+        // Pause their normal routine while they play: leaving soloNpcs
+        // stops the life planner from walking them off mid-match.
+        if (prev.solo) this.soloNpcs.delete(real.id);
+      } else {
+        const member = STAFF.find((s) => s.name === spec.name);
+        const look: Look = member ? { ...member.look, vehicle: 'none' } : { ...DEFAULT_LOOK, vehicle: 'none' };
+        if (this.actors.has('pitch-ace-' + spec.name)) this.removeActor('pitch-ace-' + spec.name);
+        actor = this.addActor({
+          id: 'pitch-ace-' + spec.name,
+          name: spec.name,
+          look,
+          npc: true,
+          self: false,
+          x: spec.home.x,
+          y: spec.home.y,
+          dir: spec.team === 'you' ? 'right' : 'left',
+          mounted: false,
+        });
+      }
+      actor.x = spec.home.x;
+      actor.y = spec.home.y;
+      actor.dir = spec.team === 'you' ? 'right' : 'left';
+      actor.view.setDir(actor.dir);
+      actor.moving = false;
+      actor.netTarget = undefined;
+      actor.mounted = false;
+      actor.seated = false;
+      actor.swimming = false;
+      actor.riding = false;
+      actor.flyAlt = 0;
+      actor.flyTarget = 0;
+      actor.activity = undefined;
+      actor.partnerId = undefined;
+      this.pitchAceIds.add(actor.id);
+      return { ...spec, actor, kickAt: 0, borrowed, prev };
+    });
+
+    if (!this.textures.exists('life-football')) this.textures.addCanvas('life-football', lifeFootballTexture());
+    const ballImg = this.add.image(PITCH_CX, PITCH_CY, 'life-football').setScale(0.82).setDepth(PITCH_CY + 6);
+    if (!this.textures.exists('pitch-goal-glow')) this.textures.addCanvas('pitch-goal-glow', softDot('rgba(255,255,255,0.95)', 64));
+    // Glowing goal mouths so both nets are unmistakable: gold on the goal
+    // the visitor attacks (right), rose on the one they defend (left).
+    const glowL = this.add.image(PITCH_LEFT + 21, PITCH_CY, 'pitch-goal-glow').setDisplaySize(64, 196).setTint(0xff8f8a).setDepth(PITCH_CY - 170).setAlpha(0.3);
+    const glowR = this.add.image(PITCH_RIGHT - 21, PITCH_CY, 'pitch-goal-glow').setDisplaySize(64, 196).setTint(0xffd166).setDepth(PITCH_CY - 170).setAlpha(0.42);
+
+    this.pitchMatch = {
+      mode,
+      aces,
+      ballImg,
+      glowL,
+      glowR,
+      ball: { x: PITCH_CX, y: PITCH_CY, vx: 0, vy: 0 },
+      spin: 0,
+      you: 0,
+      them: 0,
+      remain: PITCH_MATCH_SECONDS,
+      phase: 'ready',
+      readyUntil: this.time.now + 2200,
+      playStartedAt: 0,
+      opened: false,
+      lastHud: 0,
+      lastKick: 0,
+      lastMissToast: 0,
+      finishedAt: 0,
+      finishNote: '',
+      centrePending: false,
+      flashSide: '',
+      flashUntil: 0,
+      start,
+    };
+    this.hooks.onPrompt(null);
+    this.hooks.onGame(this.pitchHudState());
+    this.hooks.onToast(
+      mode === '1v1'
+        ? t('Poppy challenges you to 1v1 on the pitch! First to {n} or best score in {s}s.', { n: PITCH_TARGET_SCORE, s: PITCH_MATCH_SECONDS })
+        : t('Milo and Juniper vs you and Finn — 2v2 on the pitch! First to {n} or best score in {s}s.', { n: PITCH_TARGET_SCORE, s: PITCH_MATCH_SECONDS }),
+    );
+    this.sendMoveNow();
+  }
+
+  private updatePitchMatch(dt: number, time: number): void {
+    const m = this.pitchMatch;
+    if (!m || !this.self) return;
+    const self = this.self;
+    // Borrowed residents are ours alone for the match: clear any routine
+    // or network driver every frame so nothing walks them away.
+    for (const ace of m.aces) {
+      const a = ace.actor;
+      a.netTarget = undefined;
+      a.mounted = false;
+      a.seated = false;
+      a.swimming = false;
+      a.riding = false;
+      a.flyAlt = 0;
+      a.flyTarget = 0;
+      a.activity = undefined;
+      a.partnerId = undefined;
+    }
+    // Keep the visitor on the pitch itself; the park bounds are wider.
+    const clampedX = Phaser.Math.Clamp(self.x, PITCH_LEFT + 24, PITCH_RIGHT - 24);
+    const clampedY = Phaser.Math.Clamp(self.y, PITCH_TOP + 30, PITCH_BOTTOM - 16);
+    if (clampedX !== self.x || clampedY !== self.y) {
+      self.x = clampedX;
+      self.y = clampedY;
+      self.netTarget = { x: clampedX, y: clampedY };
+    }
+    this.updatePitchGlows(time);
+    if (m.phase === 'finished') {
+      this.updatePitchBallView(dt);
+      if (time >= m.finishedAt + 2600) this.finalizePitchMatch();
+      return;
+    }
+    if (m.phase === 'ready' && time >= m.readyUntil) {
+      m.phase = 'play';
+      if (m.centrePending) {
+        m.ball = { x: PITCH_CX, y: PITCH_CY, vx: 0, vy: 0 };
+        m.centrePending = false;
+      }
+      if (!m.opened) {
+        m.opened = true;
+        m.playStartedAt = time;
+        m.remain = PITCH_MATCH_SECONDS;
+      }
+      parkAudio.sfx('go');
+      this.hooks.onToast(t('Kick-off! You attack the right-hand goal — Space or E kicks.'));
+      m.lastHud = time;
+      this.hooks.onGame(this.pitchHudState());
+    }
+    if (m.phase === 'play') {
+      m.remain = Math.max(0, PITCH_MATCH_SECONDS - (time - m.playStartedAt) / 1000);
+      this.updatePitchAces(dt, time);
+      this.stepPitchBall(dt, time);
+      if (m.phase === 'play' && m.remain <= 0) this.finishPitchMatch(time, t('The final whistle blows.'));
+    }
+    this.updatePitchBallView(dt);
+    if (time - m.lastHud > 140) {
+      m.lastHud = time;
+      this.hooks.onGame(this.pitchHudState());
+    }
+  }
+
+  private updatePitchBallView(dt: number): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    m.ballImg.setPosition(m.ball.x, m.ball.y).setDepth(m.ball.y + 6);
+    m.spin += Math.hypot(m.ball.vx, m.ball.vy) * dt * 0.012;
+    m.ballImg.setRotation(m.spin);
+  }
+
+  private updatePitchGlows(time: number): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    const pulse = 0.38 + 0.14 * Math.sin(time * 0.005);
+    m.glowL.setAlpha(time < m.flashUntil && m.flashSide === 'left' ? 0.95 : pulse * 0.85);
+    m.glowR.setAlpha(time < m.flashUntil && m.flashSide === 'right' ? 1 : pulse + 0.18);
+  }
+
+  private updatePitchAces(dt: number, time: number): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    const b = m.ball;
+    for (const ace of m.aces) {
+      const a = ace.actor;
+      let tx = b.x + 8;
+      let ty = b.y;
+      if (ace.role === 'keeper') {
+        tx = PITCH_RIGHT - 94;
+        ty = Phaser.Math.Clamp(b.y, PITCH_CY - PITCH_MOUTH + 16, PITCH_CY + PITCH_MOUTH - 16);
+      } else if (ace.team === 'you' && ace.role === 'support') {
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (b.x < PITCH_CX + 80 || d < 240) {
+          tx = b.x - 12;
+          ty = b.y - 10;
+        } else {
+          tx = PITCH_CX - 210;
+          ty = Phaser.Math.Clamp(b.y - 130, PITCH_TOP + 70, PITCH_BOTTOM - 70);
+        }
+      }
+      const dx = tx - a.x;
+      const dy = ty - a.y;
+      const d = Math.hypot(dx, dy);
+      const nearBall = Math.hypot(b.x - a.x, b.y - a.y) < 44;
+      if (d > 12 && !nearBall) {
+        const speed = ace.role === 'keeper' ? 178 : 206;
+        const step = Math.min(d, speed * dt);
+        a.x = Phaser.Math.Clamp(a.x + (dx / d) * step, PITCH_LEFT + 40, PITCH_RIGHT - 40);
+        a.y = Phaser.Math.Clamp(a.y + (dy / d) * step, PITCH_TOP + 44, PITCH_BOTTOM - 30);
+        const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+        a.dir = dir;
+        a.view.setDir(dir);
+        a.moving = true;
+      } else {
+        a.moving = false;
+      }
+      if (time >= ace.kickAt && Math.hypot(b.x - a.x, b.y - a.y) < 48) {
+        ace.kickAt = time + 950 + Math.random() * 550;
+        const goalX = ace.team === 'them' ? PITCH_LEFT + 80 : PITCH_RIGHT - 80;
+        const goalY = PITCH_CY + (Math.random() * 150 - 75);
+        let kx = goalX - b.x;
+        let ky = goalY - b.y;
+        const len = Math.hypot(kx, ky) || 1;
+        kx /= len;
+        ky /= len;
+        m.ball.vx = kx * (540 + Math.random() * 130);
+        m.ball.vy = ky * (540 + Math.random() * 130);
+        a.view.hop();
+        parkAudio.sfx('pop');
+      }
+    }
+  }
+
+  private stepPitchBall(dt: number, time: number): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    const b = m.ball;
+    const prevX = b.x;
+    const prevY = b.y;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    const damp = Math.exp(-0.9 * dt);
+    b.vx *= damp;
+    b.vy *= damp;
+
+    // Goal! Test the crossing of the painted goal line BEFORE any wall
+    // clamp can pin the ball to the line, and credit the side that was
+    // attacking it: the right-hand net is the visitor's target, the
+    // left-hand net belongs to the opponents. The ball is left sitting
+    // in the net for the restart pause so the goal reads clearly.
+    const mouthY = PITCH_MOUTH - PITCH_BALL_R * 0.4;
+    const crossY = (line: number): number => prevY + ((b.y - prevY) * (line - prevX)) / (b.x - prevX || 1);
+    if (prevX > PITCH_LEFT && b.x <= PITCH_LEFT && Math.abs(crossY(PITCH_LEFT) - PITCH_CY) < mouthY) {
+      b.x = PITCH_LEFT - 12;
+      b.y = crossY(PITCH_LEFT);
+      this.scorePitchGoal('them', time);
+      return;
+    }
+    if (prevX < PITCH_RIGHT && b.x >= PITCH_RIGHT && Math.abs(crossY(PITCH_RIGHT) - PITCH_CY) < mouthY) {
+      b.x = PITCH_RIGHT + 12;
+      b.y = crossY(PITCH_RIGHT);
+      this.scorePitchGoal('you', time);
+      return;
+    }
+
+    if (b.x < PITCH_LEFT + PITCH_BALL_R) {
+      b.x = PITCH_LEFT + PITCH_BALL_R;
+      b.vx = Math.abs(b.vx) * 0.66;
+    } else if (b.x > PITCH_RIGHT - PITCH_BALL_R) {
+      b.x = PITCH_RIGHT - PITCH_BALL_R;
+      b.vx = -Math.abs(b.vx) * 0.66;
+    }
+    if (b.y < PITCH_TOP + PITCH_BALL_R) {
+      b.y = PITCH_TOP + PITCH_BALL_R;
+      b.vy = Math.abs(b.vy) * 0.66;
+    } else if (b.y > PITCH_BOTTOM - PITCH_BALL_R) {
+      b.y = PITCH_BOTTOM - PITCH_BALL_R;
+      b.vy = -Math.abs(b.vy) * 0.66;
+    }
+
+    const collide = (actor: Actor) => {
+      const dx = b.x - actor.x;
+      const dy = b.y - actor.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 34 && d > 0.01) {
+        const nx = dx / d;
+        const ny = dy / d;
+        b.x = actor.x + nx * 34;
+        b.y = actor.y + ny * 34;
+        b.vx += nx * 120;
+        b.vy += ny * 120;
+      }
+    };
+    if (this.self) collide(this.self);
+    for (const ace of m.aces) collide(ace.actor);
+
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > 940) {
+      b.vx = (b.vx / speed) * 940;
+      b.vy = (b.vy / speed) * 940;
+    } else if (speed < 4) {
+      b.vx = 0;
+      b.vy = 0;
+    }
+  }
+
+  private scorePitchGoal(team: PitchTeam, time: number): void {
+    const m = this.pitchMatch;
+    if (!m || m.phase !== 'play' || !this.self) return;
+    if (team === 'you') m.you += 1;
+    else m.them += 1;
+    const opponents = m.mode === '1v1' ? ['Poppy'] : ['Milo', 'Juniper'];
+    const scorer = team === 'you' ? 'You' : opponents.length > 1 ? 'Them' : opponents[0];
+    const score = m.you + ' – ' + m.them;
+    this.hooks.onToast(
+      team === 'you'
+        ? t('GOAL! {score} — into the right net, lovely finish.', { score })
+        : t('{name} scores in the left net. {score}', { name: scorer, score }),
+    );
+    this.self.view.emote(team === 'you' ? 'jump' : 'laugh');
+    for (const ace of m.aces) if (ace.team === team) ace.actor.view.hop();
+    m.flashSide = team === 'you' ? 'right' : 'left';
+    m.flashUntil = time + 900;
+    parkAudio.sfx(team === 'you' ? 'catch' : 'pop');
+    if (m.you >= PITCH_TARGET_SCORE || m.them >= PITCH_TARGET_SCORE) {
+      this.finishPitchMatch(
+        time,
+        m.you > m.them
+          ? t('First to {n}! What a match.', { n: PITCH_TARGET_SCORE })
+          : t('{name} reaches {n} first. Run it back?', { name: opponents.join(' & '), n: PITCH_TARGET_SCORE }),
+      );
+      return;
+    }
+    // Back to kick-off spots for the restart; the ball stays in the net
+    // until play resumes so everyone can see where it went in.
+    m.ball.vx = 0;
+    m.ball.vy = 0;
+    const p = this.self;
+    p.x = m.start.x;
+    p.y = m.start.y;
+    p.dir = 'right';
+    p.view.setDir('right');
+    p.moving = false;
+    p.netTarget = { ...m.start };
+    for (const ace of m.aces) {
+      ace.actor.x = ace.home.x;
+      ace.actor.y = ace.home.y;
+      ace.actor.moving = false;
+      const dir: Dir = ace.team === 'you' ? 'right' : 'left';
+      ace.actor.dir = dir;
+      ace.actor.view.setDir(dir);
+    }
+    m.phase = 'ready';
+    m.readyUntil = time + 1400;
+    m.centrePending = true;
+    m.playStartedAt = m.readyUntil - (PITCH_MATCH_SECONDS - m.remain) * 1000;
+    this.hooks.onGame(this.pitchHudState());
+  }
+
+  private finishPitchMatch(time: number, extra: string): void {
+    const m = this.pitchMatch;
+    if (!m || m.phase === 'finished' || !this.self) return;
+    m.phase = 'finished';
+    m.finishedAt = time;
+    m.finishNote = extra;
+    const won = m.you > m.them;
+    this.self.view.emote(won ? 'jump' : 'heart');
+    for (const ace of m.aces) if ((ace.team === 'you') === won) ace.actor.view.hop();
+    this.hooks.onGame(this.pitchHudState());
+  }
+
+  private finalizePitchMatch(): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    const score = m.you + ' – ' + m.them;
+    const won = m.you > m.them;
+    const coins = won ? 24 + m.you * 3 : 6 + m.you * 2;
+    const prize: ItemKind | undefined = won ? (m.mode === '1v1' ? 'medal' : 'trophy') : undefined;
+    const result: RoomResult = {
+      coins,
+      score: m.you,
+      prize,
+      message: won
+        ? t('⚽ {score} — you win! {coins} coins and a keepsake for the shelf.', { score, coins })
+        : t('⚽ {score} — a good match. {coins} coins for the effort.', { score, coins }),
+    };
+    this.cleanupPitchMatch();
+    this.grantGameResult(result, 'game-football');
+  }
+
+  /** Hands borrowed residents back to their routines (stand-ins leave)
+   *  and clears the match ball and goal glows. */
+  private cleanupPitchMatch(): void {
+    const m = this.pitchMatch;
+    if (!m) return;
+    m.ballImg.destroy();
+    m.glowL.destroy();
+    m.glowR.destroy();
+    for (const ace of m.aces) {
+      const actor = ace.actor;
+      if (ace.borrowed && ace.prev && this.actors.get(actor.id) === actor) {
+        const prev = ace.prev;
+        actor.x = prev.x;
+        actor.y = prev.y;
+        actor.dir = prev.dir;
+        actor.mounted = prev.mounted;
+        actor.swimming = prev.swimming;
+        actor.riding = prev.riding;
+        actor.flyAlt = prev.flyAlt;
+        actor.flyTarget = prev.flyTarget;
+        actor.activity = prev.activity;
+        actor.partnerId = prev.partnerId;
+        actor.netTarget = undefined;
+        actor.moving = false;
+        if (prev.seated) this.setSeated(actor, true, prev.dir);
+        else actor.seated = false;
+        actor.view.setDir(prev.dir);
+        if (prev.solo) this.soloNpcs.add(actor.id);
+      } else if (!ace.borrowed) {
+        this.removeActor(actor.id);
+      }
+    }
+    this.pitchAceIds.clear();
+    this.pitchMatch = null;
+    this.hooks.onGame(null);
+    this.refreshPrompt();
+  }
+
+  /** Escape mid-match: jog off to the touchline, no prize. */
+  private forfeitPitchMatch(): void {
+    const m = this.pitchMatch;
+    if (!m || m.phase === 'finished') return;
+    this.cleanupPitchMatch();
+    this.hooks.onToast(t('You jog off the pitch to the touchline.'));
+  }
+
+  /** Space / E / HUD button: boot the ball toward the right-hand goal. */
+  private pitchKick(): void {
+    const m = this.pitchMatch;
+    if (!m || m.phase !== 'play' || !this.self) return;
+    const time = this.time.now;
+    if (time - m.lastKick < 280) return;
+    const p = this.self;
+    const dx = m.ball.x - p.x;
+    const dy = m.ball.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 112) {
+      if (time - m.lastMissToast > 1400) {
+        m.lastMissToast = time;
+        this.hooks.onToast(t('Get closer to the ball to kick it.'));
+      }
+      return;
+    }
+    m.lastKick = time;
+    // Kick the way the visitor is leaning at the ball, with a gentle pull
+    // toward the right-hand goal so a decent approach is rewarded.
+    let kx = dx / (d || 1);
+    let ky = dy / (d || 1);
+    let gx = PITCH_RIGHT - 60 - m.ball.x;
+    let gy = PITCH_CY - m.ball.y;
+    const glen = Math.hypot(gx, gy) || 1;
+    gx /= glen;
+    gy /= glen;
+    kx = kx * 0.68 + gx * 0.32;
+    ky = ky * 0.68 + gy * 0.32;
+    const len = Math.hypot(kx, ky) || 1;
+    m.ball.vx = (kx / len) * 770;
+    m.ball.vy = (ky / len) * 770;
+    p.view.hop();
+    parkAudio.sfx('pop');
+    this.cameras.main.shake(60, 0.0012);
+  }
+
+  private pitchHudState(): GameHudState {
+    const m = this.pitchMatch as PitchMatch;
+    const title = '⚽ ' + t('Matchday Pitch') + ' · ' + m.mode;
+    const score = m.you + ' – ' + m.them;
+    if (m.phase === 'finished') {
+      return { title, big: score, sub: m.finishNote || t('Final whistle — back to the touchline…'), pct: 1, canStop: false };
+    }
+    if (m.phase === 'ready') {
+      return {
+        title,
+        big: score,
+        sub: m.you === 0 && m.them === 0 ? t('Coach Rafa’s whistle is about to go…') : t('Kick-off!'),
+        pct: 0,
+        canStop: false,
+      };
+    }
+    return {
+      title,
+      big: score,
+      sub: t('{time}s · first to {n} · Space or E to kick', { time: Math.ceil(m.remain), n: PITCH_TARGET_SCORE }),
+      pct: m.remain / PITCH_MATCH_SECONDS,
+      canStop: true,
+      stopLabel: t('Kick'),
+    };
   }
 
   /** Little dust puffs kicked up at the visitor's feet (feedback 5). */
@@ -3802,6 +4421,10 @@ class ParkScene extends Phaser.Scene {
 
   /** Space/E/button during a game: stop the ride marker or squeeze the cow. */
   pressGameAction(): void {
+    if (this.pitchMatch) {
+      this.pitchKick();
+      return;
+    }
     if (this.roomScene) {
       this.roomScene.press();
       return;
@@ -4169,17 +4792,21 @@ class ParkScene extends Phaser.Scene {
         continue;
       }
       if (actor.activity === 'football') {
+        // The visitor's own match owns the pitch (and its ball) while it runs.
+        if (this.pitchMatch) continue;
         // One kickabout at a time on the matchday pitch. The ball is drawn
         // locally from the residents' real (server-driven) positions: the
         // nearest player dribbles it, and a player near a goal shoots. Goals
         // reset the ball to the centre spot, so play keeps flowing.
         const key = 'football';
         if (desired.has(key)) continue;
-        const CX = 5250;
-        const CY = 1100;
-        const HALF_W = 448;
-        const HALF_H = 240;
-        const MOUTH = 108;
+        // Same painted lines as the match: boundary and goal mouth
+        // (|y − CY| < 74) exactly as painted on the grass.
+        const CX = PITCH_CX;
+        const CY = PITCH_CY;
+        const HALF_W = PITCH_RIGHT - PITCH_CX;
+        const HALF_H = PITCH_BOTTOM - PITCH_CY;
+        const MOUTH = PITCH_MOUTH;
         // Only residents who have actually arrived at the pitch join the
         // kickabout; players still walking over must not drag the ball across
         // the park with them.
@@ -4224,13 +4851,20 @@ class ParkScene extends Phaser.Scene {
         }
 
         if (!ball.owner) {
+          const prevX = ball.x;
+          const prevY = ball.y;
           ball.x += ball.vx * dt;
           ball.y += ball.vy * dt;
           const damp = Math.exp(-1.3 * dt);
           ball.vx *= damp;
           ball.vy *= damp;
+          // A goal is the ball crossing the painted goal line inside the
+          // mouth — tested on the crossing itself, before the touchline
+          // clamp below can bounce it back uncounted.
+          const crossY = (line: number): number => prevY + ((ball.y - prevY) * (line - prevX)) / (ball.x - prevX || 1);
           const scored =
-            (ball.x < CX - HALF_W - 10 || ball.x > CX + HALF_W + 10) && Math.abs(ball.y - CY) < MOUTH;
+            (prevX > CX - HALF_W && ball.x <= CX - HALF_W && Math.abs(crossY(CX - HALF_W) - CY) < MOUTH) ||
+            (prevX < CX + HALF_W && ball.x >= CX + HALF_W && Math.abs(crossY(CX + HALF_W) - CY) < MOUTH);
           if (scored) {
             if (time - ball.lastGoalAt > 5000) {
               ball.lastGoalAt = time;
@@ -4722,6 +5356,10 @@ class ParkScene extends Phaser.Scene {
   toggleVehicle(): ParkVehicleState {
     const def = vehicleDef(this.self.look.vehicle);
     if (def.id === 'none') return this.vehicleState();
+    if (this.pitchMatch) {
+      this.hooks.onToast(t('Boots on for the match — hop off your {name} after full time.', { name: t(def.label) }));
+      return this.vehicleState();
+    }
     if (this.rideGame || this.seat || this.self.swimming || this.games?.isMovementLocked()) {
       this.hooks.onToast(t('Hop off first, then you can park your {name}.', { name: t(def.label) }));
       return this.vehicleState();
@@ -4970,6 +5608,10 @@ class ParkScene extends Phaser.Scene {
 
   /** Leaves any running park game and hands control back. */
   quitGame(): void {
+    if (this.pitchMatch) {
+      this.forfeitPitchMatch();
+      return;
+    }
     if (this.games?.quitGame()) return;
     const g = this.rideGame;
     if (!g) return;

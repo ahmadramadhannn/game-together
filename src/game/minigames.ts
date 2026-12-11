@@ -13,6 +13,8 @@ export interface MiniGameHost {
   toast(text: string): void;
   setGame(state: GameHudState | null): void;
   enterRoom(id: GameId, variant?: string): void;
+  /** Coach Rafa's challenge is played on the matchday pitch itself. */
+  startPitchMatch(mode: '1v1' | '2v2'): void;
   quitRoom(): void;
   refreshPrompt(): void;
   /** Buys a souvenir scarf from the matchday kiosk; false when coins run short. */
@@ -155,7 +157,7 @@ export class MiniGames {
       title: `${def.icon} ${t(def.name)}`,
       body: `
         <p>${t('Coach Rafa blows the whistle. “Poppy fancies a 1v1, and Milo and Juniper are looking for two more for a 2v2.”')}</p>
-        <p>${t('One minute and a quarter, first to five, and the whole park is watching.')}</p>
+        <p>${t('One minute and a quarter, first to five, and the whole park is watching. You defend the left-hand goal and attack the right — it glows gold.')}</p>
         <p style="font-size:1.08em;background:rgba(255,205,90,0.22);border-radius:10px;padding:8px 12px"><strong>🎁 ${t('Prize.')}</strong> ${t(def.guide.prize)}</p>
         ${bestLine(def.id) ? `<p><strong>${bestLine(def.id)}</strong></p>` : ''}
         ${npcRecordLine(def.id) ? `<p>${npcRecordLine(def.id)}</p>` : ''}
@@ -166,7 +168,7 @@ export class MiniGames {
           label: t('2v2 with Finn'),
           onClick: () => {
             this.host.setGame(null);
-            this.host.enterRoom(def.id, '2v2');
+            this.host.startPitchMatch('2v2');
           },
         },
         {
@@ -174,7 +176,7 @@ export class MiniGames {
           primary: true,
           onClick: () => {
             this.host.setGame(null);
-            this.host.enterRoom(def.id, '1v1');
+            this.host.startPitchMatch('1v1');
           },
         },
         { label: t('🧣 Buy a team scarf · {price}⭐', { price: SCARF_STAND.price }), onClick: () => this.host.buyScarf() },
