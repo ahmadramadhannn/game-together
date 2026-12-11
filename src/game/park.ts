@@ -1585,6 +1585,12 @@ class ParkScene extends Phaser.Scene {
   }
 
   private updateSelf(dt: number, time: number): void {
+    // Self-heal: gameplay keys must never stay disabled outside chat.
+    // (A missed re-enable used to leave WASD/Space/Shift dead until reload.)
+    if (!this.chatting && this.input.keyboard && !this.input.keyboard.enabled) {
+      this.input.keyboard.enabled = true;
+      this.input.keyboard.resetKeys();
+    }
     this.refreshPrompt();
     this.updateFlight(dt);
     if (this.rideGame) {
@@ -3388,7 +3394,17 @@ class ParkScene extends Phaser.Scene {
       this.touchClimb = false;
       this.touchDescend = false;
     }
-    if (this.input.keyboard) this.input.keyboard.enabled = !open;
+    const kb = this.input.keyboard;
+    if (kb) {
+      kb.enabled = !open;
+      // Phaser keeps queueing DOM key events while the plugin is disabled,
+      // then replays the whole backlog on re-enable: every letter typed
+      // into the chat (WASD, Space, …) would fire as game input after
+      // sending. Drop the backlog on both transitions, and reset held
+      // keys on close so no key can be left stuck down or dead.
+      if (kb.manager) (kb.manager as unknown as { queue: unknown[] }).queue.length = 0;
+      if (!open) kb.resetKeys();
+    }
     if (open) this.self.moving = false;
   }
 

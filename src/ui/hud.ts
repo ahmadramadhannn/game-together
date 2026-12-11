@@ -193,6 +193,7 @@ export class ParkHud {
   private lastZone: Zone | 'none' = 'none';
   private keyHandler: (e: KeyboardEvent) => void;
   private stickId = -1;
+  private chatFocusTimer = 0;
 
   constructor(opts: HudOptions) {
     this.opts = opts;
@@ -252,8 +253,13 @@ export class ParkHud {
       e.preventDefault();
       const text = this.input.value.trim();
       this.input.value = '';
-      if (text) this.opts.onChat(text);
-      this.closeChat();
+      // Always close — a throwing send must never strand the park keys
+      // disabled with the chat still open.
+      try {
+        if (text) this.opts.onChat(text);
+      } finally {
+        this.closeChat();
+      }
     });
     this.input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -414,15 +420,23 @@ export class ParkHud {
     this.form.hidden = false;
     this.openBtn.hidden = true;
     this.opts.onChatOpen(true);
-    window.setTimeout(() => this.input.focus(), 30);
+    // Tracked so an ultra-fast send (Enter within 30ms) can cancel it:
+    // focusing the then-hidden input would trap every keydown in it,
+    // leaving WASD/E/V/1-5 dead (the HUD key handler ignores INPUT targets).
+    window.clearTimeout(this.chatFocusTimer);
+    this.chatFocusTimer = window.setTimeout(() => this.input.focus(), 30);
   }
 
   private closeChat(): void {
     if (!this.open) return;
     this.open = false;
+    window.clearTimeout(this.chatFocusTimer);
     this.form.hidden = true;
     this.openBtn.hidden = false;
     this.input.blur();
+    // Belt and braces: never leave focus inside the now-hidden form
+    // (or on a HUD button that would swallow Space/Enter next).
+    (document.activeElement as HTMLElement | null)?.blur();
     this.opts.onChatOpen(false);
   }
 
