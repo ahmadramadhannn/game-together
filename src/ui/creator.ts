@@ -243,36 +243,58 @@ export class Creator {
     this.thumbs.set(kind, entries);
   }
 
-  /** Redraws every option thumbnail against the current look. */
-  private paintThumbs(): void {
-    this.thumbs.forEach((entries, kind) => {
-      entries.forEach(({ id, el }) => {
-        const canvas = el.querySelector('canvas');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+  private thumbsPaintGen = 0;
 
-        const preview: Look = { ...this.look };
-        if (kind === 'hair') {
-          preview.hairStyle = id;
-          preview.hat = 'none';
-        } else if (kind === 'hat') {
-          preview.hat = id;
-        } else if (kind === 'outfit') {
-          preview.outfit = id;
-        } else if (kind === 'shoes') {
-          preview.shoes = id;
-        } else if (kind === 'vehicle') {
-          preview.vehicle = id;
-        } else {
-          preview.accessory = id;
-        }
-        // Vehicles are thumbed in profile — a bike from the front is just a wheel.
-        paintThumbnail(canvas, preview, kind === 'vehicle' ? 'right' : 'down');
-      });
+  /**
+   * Redraws every option thumbnail against the current look, in frame
+   * slices: ~70 character paints as one synchronous lump blocks the
+   * lobby's first paint (and every wardrobe tap) on slow phones. A
+   * newer look supersedes a half-finished repaint via the generation.
+   */
+  private paintThumbs(): void {
+    const gen = ++this.thumbsPaintGen;
+    const jobs: Array<() => void> = [];
+    this.thumbs.forEach((entries, kind) => {
+      for (const { id, el } of entries) {
+        jobs.push(() => this.paintThumb(el, kind, id));
+      }
     });
+    const step = (): void => {
+      if (gen !== this.thumbsPaintGen) return;
+      const sliceT0 = performance.now();
+      while (jobs.length > 0 && performance.now() - sliceT0 < 8) {
+        (jobs.shift() as () => void)();
+      }
+      if (jobs.length > 0) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  private paintThumb(el: HTMLButtonElement, kind: string, id: string): void {
+    const canvas = el.querySelector('canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const preview: Look = { ...this.look };
+    if (kind === 'hair') {
+      preview.hairStyle = id;
+      preview.hat = 'none';
+    } else if (kind === 'hat') {
+      preview.hat = id;
+    } else if (kind === 'outfit') {
+      preview.outfit = id;
+    } else if (kind === 'shoes') {
+      preview.shoes = id;
+    } else if (kind === 'vehicle') {
+      preview.vehicle = id;
+    } else {
+      preview.accessory = id;
+    }
+    // Vehicles are thumbed in profile — a bike from the front is just a wheel.
+    paintThumbnail(canvas, preview, kind === 'vehicle' ? 'right' : 'down');
   }
 
   private syncActive(): void {
