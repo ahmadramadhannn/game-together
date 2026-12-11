@@ -134,6 +134,12 @@ interface RideDef {
 export type SnackKind = 'icecream' | 'popcorn' | 'lemonade';
 const SNACK_PRICES: Record<SnackKind, number> = { icecream: 2, popcorn: 3, lemonade: 2 };
 const ALL_SNACKS: SnackKind[] = ['icecream', 'popcorn', 'lemonade'];
+const SNACK_LABELS: Record<SnackKind, string> = { icecream: 'Ice cream', popcorn: 'Popcorn', lemonade: 'Lemonade' };
+const SNACK_NOTES: Record<SnackKind, string> = {
+  icecream: 'A strawberry swirl in a crisp waffle cone.',
+  popcorn: 'A warm paper cone, buttered and salted.',
+  lemonade: 'Ice-cold and freshly squeezed, with a lemon wheel.',
+};
 
 /** A wandering vendor looping a route, pushing their cart ahead of them. */
 interface VendorDef {
@@ -1654,23 +1660,29 @@ class ParkScene extends Phaser.Scene {
     if (!vendor && !truck) return;
     const menu = vendor ? vendor.def.menu : ALL_SNACKS;
     const coins = this.wallet.coins;
+    const blurb = vendor
+      ? t('{name} pushes their cart all over the park. What will it be?', { name: vendor.def.name })
+      : t('Hot drinks, cold drinks and everything in between — straight off the grill.');
     openModal({
-      title: vendor ? '🛒 ' + t('Snacks with {name}', { name: vendor.def.name }) : '🚚 ' + t('The food truck'),
+      title: vendor ? t('Snacks with {name}', { name: vendor.def.name }) : t('The food truck'),
+      eyebrow: vendor ? t('WANDERING SNACK CART') : t('FOOD TRUCK'),
       body:
-        '<p>' +
-        (vendor
-          ? t('{name} pushes their cart all over the park. What will it be?', { name: vendor.def.name })
-          : t('Hot drinks, cold drinks and everything in between — straight off the grill.' )) +
-        '</p><p>' +
-        t('You have ⭐ {coins} coins.', { coins }) +
-        '</p>',
+        '<div class="snack-menu-head">' +
+        '<span class="snack-menu-badge" aria-hidden="true">' + (vendor ? '🛒' : '🚚') + '</span>' +
+        '<div class="snack-menu-copy"><p class="snack-menu-blurb">' + blurb + '</p>' +
+        '<span class="snack-menu-wallet">⭐ <strong>' + coins + '</strong> ' + t('coins') + '</span></div>' +
+        '</div>',
+      layout: 'menu',
       actions: [
         ...menu.map((kind) => ({
-          label: ITEM_ICONS[kind] + ' ' + t(ITEM_NAMES[kind]) + ' · ' + SNACK_PRICES[kind] + '⭐',
-          primary: kind === menu[0],
+          label: t(SNACK_LABELS[kind]),
+          icon: ITEM_ICONS[kind],
+          note: t(SNACK_NOTES[kind]),
+          price: SNACK_PRICES[kind] + ' ⭐',
+          short: SNACK_PRICES[kind] > coins,
           onClick: () => this.buySnack(target, kind),
         })),
-        { label: t('Not right now'), secondary: true },
+        { label: t('Maybe later'), secondary: true },
       ],
     });
   }
