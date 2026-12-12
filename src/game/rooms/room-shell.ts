@@ -37,6 +37,8 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
   private runKey!: Phaser.Input.Keyboard.Key;
   private stick = { x: 0, y: 0 };
   private startedAt = 0;
+  private camW = 0;
+  private camH = 0;
   private finished = false;
   private leaveAt = 0;
   private closing = false;
@@ -87,20 +89,15 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     this.view.setTagVisible(false);
 
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.room.width, this.room.height);
-    // cam.width is in device pixels when PIXEL_RATIO > 1, so every zoom
-    // here is authored in CSS pixels and scaled by PIXEL_RATIO.
     if (this.room.fitCamera) {
-      const cap = 1.05 * PIXEL_RATIO;
-      const fit = Math.min(cam.width / this.room.width, cam.height / this.room.height, cap);
-      // On squarish screens, let the stage fill the height and crop a little
-      // of the side scenery instead of leaving big empty bands.
-      const aspect = cam.width / cam.height;
-      const tall = Math.max(fit, Math.min((cam.height / this.room.height) * 0.985, cap));
-      const zoom = aspect > 0.82 && aspect < 2.1 ? tall : fit;
-      cam.setZoom(zoom);
-      cam.centerOn(this.room.width / 2, this.room.height / 2);
+      // Framing-only camera: no bounds (they would clamp the scroll to a
+      // corner instead of centring) and no follow target left over from a
+      // previous follow-camera room in this reused scene.
+      cam.stopFollow();
+      cam.setBounds(-100000, -100000, 200000, 200000);
+      this.frameRoomCamera();
     } else {
+      cam.setBounds(0, 0, this.room.width, this.room.height);
       cam.setZoom(PIXEL_RATIO);
       cam.startFollow(actor, true, 0.14, 0.14);
     }
@@ -223,7 +220,40 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     }
   }
 
+  /**
+   * Fullscreen stage framing for fit-camera rooms. Wide screens fill the
+   * width and crop a little headroom/floor (biased up so the floor crops
+   * more); squarish screens fill the height and crop the far sides; very
+   * narrow screens letterbox the whole stage rather than cropping half
+   * of it away. Re-runs only when the canvas actually resizes.
+   * cam.width/height are device pixels; the ratios cancel PIXEL_RATIO.
+   */
+  private frameRoomCamera(): void {
+    const cam = this.cameras.main;
+    if (cam.width === this.camW && cam.height === this.camH) return;
+    this.camW = cam.width;
+    this.camH = cam.height;
+    const W = this.room.width;
+    const H = this.room.height;
+    const screenAspect = cam.width / cam.height;
+    const roomAspect = W / H;
+    let zoom: number;
+    let cy = H / 2;
+    if (screenAspect >= roomAspect) {
+      zoom = cam.width / W;
+      const visibleH = cam.height / zoom;
+      cy = H / 2 - (H - visibleH) * 0.18;
+    } else if (screenAspect < roomAspect * 0.62) {
+      zoom = Math.min(cam.width / W, cam.height / H);
+    } else {
+      zoom = cam.height / H;
+    }
+    cam.setZoom(zoom);
+    cam.centerOn(W / 2, cy);
+  }
+
   update(_time: number, delta: number): void {
+    if (this.room.fitCamera) this.frameRoomCamera();
     const dt = Math.min(0.05, delta / 1000);
     if (this.pendingResult && this.time.now >= this.leaveAt && !this.closing) {
       const r = this.pendingResult;
