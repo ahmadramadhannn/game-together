@@ -916,11 +916,9 @@ class ParkScene extends Phaser.Scene {
     mode: 'paid' | 'free';
     round: number;
     hits: number;
-    marker: number;
-    dir: 1 | -1;
-    speed: number;
-    zoneStart: number;
-    zoneWidth: number;
+    /** Pulse-ring timing: 0..1 phase of the current beat + beat length (s). */
+    ringPhase: number;
+    ringInterval: number;
     locked: boolean;
     /**
      * boarding  – vehicle is coming to a stop at the loading point
@@ -934,6 +932,8 @@ class ParkScene extends Phaser.Scene {
     gondola: number;
     result: string;
   } | null = null;
+  /** In-world pulse ring drawn around the rider during the timing rounds. */
+  private rideRing: Phaser.GameObjects.Graphics | null = null;
   /** True while a boarding/leaving walk tween is carrying the visitor. */
   private rideWalk = false;
 
@@ -3226,7 +3226,7 @@ class ParkScene extends Phaser.Scene {
       title: ride.icon + ' ' + t(ride.name),
       body:
         '<p>' + t(ride.blurb) + '</p>' +
-        '<p>' + t('Stop the moving marker inside the gold band. Three rounds, and a good stop counts each time.') + '</p>' +
+        '<p>' + t('Hit Stop the moment the gold ring closes around you. Three rounds, and a good stop counts each time.') + '</p>' +
         '<p><strong>' + t('Ticket ride · {cost} 🎟️', { cost: RIDE_COST }) + '</strong> — ' + t('win a prize and coins with two or more good stops.') + '<br>' +
         '<strong>' + t('Free ride') + '</strong> — ' + t('no ticket, no prize, just the view.') + '</p>' +
         '<p>' + t('You have 🎟️ {tickets}. The ticket booth by the gates trades ⭐ coins for more tickets.', { tickets }) + '</p>',
@@ -3262,11 +3262,8 @@ class ParkScene extends Phaser.Scene {
       mode,
       round: 1,
       hits: 0,
-      marker: 0,
-      dir: 1,
-      speed: 0.46,
-      zoneStart: 0.4,
-      zoneWidth: 0.24,
+      ringPhase: 0,
+      ringInterval: 1.5,
       locked: false,
       phase: 'boarding',
       gondola: -1,
@@ -3290,11 +3287,8 @@ class ParkScene extends Phaser.Scene {
     if (!g) return;
     g.phase = 'play';
     g.locked = false;
-    g.marker = 0;
-    g.dir = Math.random() < 0.5 ? 1 : -1;
-    g.speed = 0.4 + g.round * 0.14;
-    g.zoneWidth = Math.max(0.12, 0.28 - (g.round - 1) * 0.05);
-    g.zoneStart = 0.14 + Math.random() * (0.72 - g.zoneWidth);
+    g.ringPhase = Math.random();
+    g.ringInterval = 1.55 - (g.round - 1) * 0.2;
     this.publishGame();
   }
 
@@ -3303,11 +3297,10 @@ class ParkScene extends Phaser.Scene {
     const g = this.rideGame;
     if (!g || g.locked || g.phase !== 'play') return;
     g.locked = true;
-    const center = g.zoneStart + g.zoneWidth / 2;
-    const offset = Math.abs(g.marker - center);
-    const half = g.zoneWidth / 2;
-    const perfect = offset <= half * 0.4;
-    const good = offset <= half;
+    const frac = g.ringPhase % 1;
+    const offset = Math.min(frac, 1 - frac) * g.ringInterval;
+    const perfect = offset <= 0.09;
+    const good = offset <= 0.21;
     if (good) g.hits += 1;
     parkAudio.sfx(perfect ? 'win' : good ? 'coin' : 'oops');
     this.hooks.onAct('play', perfect ? t('Perfect stop!') : good ? t('A good stop!') : t('Not quite…'));
@@ -3389,9 +3382,8 @@ class ParkScene extends Phaser.Scene {
     this.hooks.onGame({
       title: t(ride.name),
       big: t('Round {round} / {rounds}', { round: g.round, rounds: RIDE_ROUNDS }),
-      sub: t('Stop in the gold band · {hits} good so far', { hits: g.hits }),
+      sub: t('Stop as the ring closes · {hits} good so far', { hits: g.hits }),
       pct: (g.round - 1) / RIDE_ROUNDS,
-      meter: { marker: g.marker, start: g.zoneStart, width: g.zoneWidth },
       canStop: !g.locked,
     });
   }
@@ -3553,17 +3545,28 @@ class ParkScene extends Phaser.Scene {
 
   private updateRideGame(delta: number): void {
     const g = this.rideGame;
-    if (!g || g.phase !== 'play' || g.locked) return;
-    const dt = Math.min(delta, 50) / 1000;
-    g.marker += g.dir * g.speed * dt;
-    if (g.marker >= 1) {
-      g.marker = 1;
-      g.dir = -1;
-    } else if (g.marker <= 0) {
-      g.marker = 0;
-      g.dir = 1;
+    if (!this.rideRing) this.rideRing = this.add.graphics().setDepth(8900);
+    if (!g || g.phase !== 'play') {
+      this.rideRing.clear();
+      return;
     }
-    this.publishGame();
+    if (!g.locked) {
+      const dt = Math.min(delta, 50) / 1000;
+      g.ringPhase = (g.ringPhase + dt / g.ringInterval) % 1;
+    }
+    // In-world timing ring around the rider: it shrinks onto the target
+    // circle — press Stop when the two rings meet. Frozen while locked so
+    // the rider can see where their stop landed.
+    const frac = g.ringPhase % 1;
+    const onBeat = Math.min(frac, 1 - frac) * g.ringInterval <= 0.09;
+    const col = onBeat ? 0xffd166 : 0xffffff;
+    const cx = this.self.x;
+    const cy = this.self.y - 44;
+    this.rideRing.clear();
+    this.rideRing.lineStyle(4, col, 0.3 + frac * 0.55);
+    this.rideRing.strokeCircle(cx, cy, 78 - frac * 48);
+    this.rideRing.lineStyle(3, col, 0.9);
+    this.rideRing.strokeCircle(cx, cy, 30);
   }
 
   /** Marks an actor as sitting so the character view folds them onto the bench. */
