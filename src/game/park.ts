@@ -768,7 +768,9 @@ class ParkScene extends Phaser.Scene {
   private pitchHost?: Actor;
   private hostTalkAt = 0;
   /** Where the visitor's body rests while sitting; null when on their feet. */
-  private seat: { spotId: string; facing: Dir } | null = null;
+  private seat: { spotId: string; facing: Dir; offX: number } | null = null;
+  /** Snack emoji laid out on the picnic blanket while seated (feedback 6.5). */
+  private picnicFood: Phaser.GameObjects.Text[] = [];
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
   private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
@@ -3623,6 +3625,7 @@ class ParkScene extends Phaser.Scene {
       this.self.netTarget = { x: out.x, y: out.y };
       const spotId = this.seat.spotId;
       this.seat = null;
+      this.clearPicnicFood();
       this.setSeated(this.self, false);
       this.sendMoveNow();
       this.refreshPrompt();
@@ -3634,17 +3637,64 @@ class ParkScene extends Phaser.Scene {
     }
     const spot = nearest(SIT_SPOTS, this.self.x, this.self.y, (s) => ({ x: s.sitX, y: s.sitY }), 104);
     if (!spot) return;
-    this.seat = { spotId: spot.id, facing: this.facingFor(spot) };
-    this.self.x = spot.sitX;
+    const facing = this.facingFor(spot);
+    // Several visitors can share one bench/blanket (feedback 6.5): take the
+    // first free slot along it instead of stacking on the centre.
+    const offX = this.seatSlotOffset(spot, this.self.id);
+    this.seat = { spotId: spot.id, facing, offX };
+    this.self.x = spot.sitX + offX;
     this.self.y = spot.sitY;
-    this.self.netTarget = { x: spot.sitX, y: spot.sitY };
+    this.self.netTarget = { x: spot.sitX + offX, y: spot.sitY };
     this.setSeated(this.self, true, this.seat.facing);
     this.sendMoveNow();
     this.refreshPrompt();
     this.bumpTally('sit', 1);
     parkAudio.sfx('sit');
     this.net?.sendAction('sit', spot.id);
-    this.hooks.onAct('sit', spot.kind === 'picnic' ? t('Picnic blanket') : t('Park bench'));
+    const snackNote = spot.kind === 'picnic' ? this.spreadPicnicFood(spot) : '';
+    this.hooks.onAct('sit', snackNote || (spot.kind === 'picnic' ? t('Picnic blanket') : t('Park bench')));
+  }
+
+  /** First free seat slot along a bench/blanket, so companions sit beside each other. */
+  private seatSlotOffset(spot: Spot, excludeId: string): number {
+    const step = spot.kind === 'picnic' ? 34 : 22;
+    const offsets = [0, -step, step, -2 * step, 2 * step];
+    const taken = new Set<number>();
+    for (const a of this.actors.values()) {
+      if (!a.seated || a.id === excludeId) continue;
+      if (Math.abs(a.y - spot.sitY) > 30 || Math.abs(a.x - spot.sitX) > 2.6 * step) continue;
+      const rel = a.x - spot.sitX;
+      let bestOff = 0;
+      let bestD = Infinity;
+      for (const o of offsets) {
+        const d = Math.abs(o - rel);
+        if (d < bestD) { bestD = d; bestOff = o; }
+      }
+      if (bestD < step * 0.6) taken.add(bestOff);
+    }
+    return offsets.find((o) => !taken.has(o)) ?? 0;
+  }
+
+  /** Lay the visitor's carried snacks out on the blanket while they sit (feedback 6.5). */
+  private spreadPicnicFood(spot: Spot): string {
+    this.clearPicnicFood();
+    const foodKinds: ItemKind[] = ['popcorn', 'icecream', 'lemonade', 'apple', 'orange', 'pear', 'cherry', 'lemon', 'peach', 'persimmon', 'strawberry', 'blueberry'];
+    const carried = foodKinds.filter((k) => this.myItems.some((i) => i.kind === k));
+    const shown = carried.slice(0, 4);
+    const spread = [-48, -16, 16, 48];
+    shown.forEach((kind, i) => {
+      const icon = this.add
+        .text(spot.x + spread[i], spot.y + 14, ITEM_ICONS[kind], { fontSize: '26px' })
+        .setOrigin(0.5, 0.5)
+        .setDepth(spot.y + 60);
+      this.picnicFood.push(icon);
+    });
+    return shown.length ? t('Picnic blanket — snacks out! 🧺') : '';
+  }
+
+  private clearPicnicFood(): void {
+    for (const icon of this.picnicFood) icon.destroy();
+    this.picnicFood = [];
   }
 
   private facingFor(spot: Spot): Dir {
@@ -5206,15 +5256,15 @@ class ParkScene extends Phaser.Scene {
       }
       const seatSpot = SIT_SPOTS.find((s) => s.id === target);
       if (actor && seatSpot) {
-        // Residents sharing a bench/blanket spread along it instead of stacking.
-        const slot = actor.npc ? ((Number.parseInt(actor.id.replace(/\D/g, ''), 10) || 0) % 3) - 1 : 0;
-        const offX = slot * (seatSpot.kind === 'picnic' ? 30 : 20);
+        // Companions spread along the bench/blanket (feedback 6.5): first
+        // free slot wins, matching the slot their own client picked.
+        const offX = this.seatSlotOffset(seatSpot, actor.id);
         actor.x = seatSpot.sitX + offX;
         actor.y = seatSpot.sitY;
         actor.netTarget = { x: seatSpot.sitX + offX, y: seatSpot.sitY };
         this.setSeated(actor, true, seatSpot.kind === 'bench' ? 'down' : actor.dir);
         if (actor.look.vehicle !== 'none' && actor.mounted !== false)
-          this.spawnRemoteParked(actor, seatSpot.sitX, seatSpot.sitY, actor.dir, true);
+          this.spawnRemoteParked(actor, actor.x, seatSpot.sitY, actor.dir, true);
       }
       return;
     }
