@@ -1238,32 +1238,38 @@ h1 {
 
 .game-panel[hidden] { display: none; }
 
+/* Slim single-line status pill at the top — replaces the old big card
+   that sat over the view during games. The progress line runs along the
+   pill's bottom edge; timing meters wrap onto a second line. */
 .game-panel {
   position: absolute;
-  top: 16px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: min(92vw, 430px);
-  padding: 10px 12px 12px 20px;
-  border-radius: 20px;
+  align-items: center;
+  gap: 8px;
+  max-width: min(94vw, 560px);
+  padding: 7px 8px 9px 18px;
+  border-radius: 999px;
   background: rgba(255, 250, 240, 0.94);
   border: 1.5px solid rgba(52, 38, 63, 0.2);
   backdrop-filter: blur(14px);
-  box-shadow: 0 10px 0 rgba(52, 38, 63, 0.06), 0 30px 44px -28px rgba(52, 38, 63, 0.7);
+  box-shadow: 0 12px 30px -14px rgba(52, 38, 63, 0.55);
   pointer-events: none;
+  overflow: hidden;
 }
 
-.game-panel-main { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 210px; }
+.game-panel-main { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
 
 /* Ride timing game: a gold band, a marker that slides, and a stop button. */
 .game-meter {
   position: relative;
+  order: 2;
+  flex: 1 1 100%;
   width: 100%;
   height: 20px;
-  margin-top: 8px;
+  margin-top: 6px;
   border-radius: 999px;
   background: rgba(52, 38, 63, 0.16);
   box-shadow: inset 0 2px 5px rgba(52, 38, 63, 0.18);
@@ -1300,14 +1306,15 @@ h1 {
 
 .game-stop {
   pointer-events: auto;
-  margin-top: 8px;
-  padding: 6px 22px;
+  order: 1;
+  align-self: center;
+  padding: 4px 14px;
   border: 1.5px solid rgba(52, 38, 63, 0.24);
   border-radius: 999px;
   background: #fff6e6;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.14s var(--ease-pop), background 0.14s ease;
@@ -1327,7 +1334,7 @@ h1 {
 
 .game-panel-big {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 800;
   line-height: 1.15;
   color: var(--ink);
@@ -1340,14 +1347,18 @@ h1 {
   font-weight: 800;
   color: var(--ink-2);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .game-progress {
-  width: 100%;
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: rgba(52, 38, 63, 0.12);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(52, 38, 63, 0.10);
   overflow: hidden;
 }
 
@@ -1355,18 +1366,18 @@ h1 {
   display: block;
   height: 100%;
   width: 0%;
-  border-radius: 999px;
   background: linear-gradient(90deg, #ff6b6b, #ffc857);
   transition: width 0.18s linear;
 }
 
 .game-quit {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  align-self: center;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 999px;
   background: rgba(52, 38, 63, 0.08);
   border: 1.5px solid rgba(52, 38, 63, 0.14);
   font-size: 13px;
