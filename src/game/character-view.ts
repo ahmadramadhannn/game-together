@@ -727,7 +727,7 @@ export class CharacterView {
       this.eatHeld.setPosition(x, y).setAlpha(alpha).setScale(heldScale);
     }
 
-    this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - alt);
+    this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - this.bounce - alt);
     if (this.tagHidden) this.tag.setAlpha(0);
     else if (!a.self) {
       // Everyone else's tag fades out with distance (tighter than before:
