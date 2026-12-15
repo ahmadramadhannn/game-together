@@ -2026,11 +2026,35 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  /** Sends every solo resident to the bandstand audience spots. Called
-   *  from stepSoloLife before the planner runs; each npc's plan is
-   *  replaced once per concert with go → face the stage → dance-wait. */
+  /** Where the concert audience stands: two staggered rows facing the south
+   *  bandstand, wide enough apart that dancers never share a spot. */
+  private static CONCERT_SPOTS: [number, number][] = (() => {
+    const cx = 2150;
+    const spots: [number, number][] = [];
+    for (let row = 0; row < 2; row += 1) {
+      for (let col = 0; col < 5; col += 1) {
+        const x = cx + (col - 2) * 84 + (row % 2) * 42;
+        const y = 2680 + row * 92;
+        if (isWalkable(x, y, 13)) spots.push([x, y]);
+      }
+    }
+    return spots;
+  })();
+
+  /** A handful of nearby residents drift over to dance at the bandstand on
+   *  the hour. Earlier every solo resident (all 22, from every far lawn)
+   *  marched to the same stage each hour — a slow tide of walkers converging
+   *  on one spot that read as a bug. Now only idle neighbours join, the
+   *  crowd is capped, and residents already busy with a picnic or a
+   *  kickabout finish what they were doing. */
   private steerConcertCrowd(now: number): void {
     if (!this.concertActive || !this.concertKey) return;
+    const cast = this.soloCast ?? [];
+    if (!cast.length) return;
+    type ConcertActor = Actor & { concertKey?: string; concertSpot?: number };
+    const assigned = cast.filter((npc) => (npc as ConcertActor).concertKey === this.concertKey);
+    const taken = new Set(assigned.map((npc) => (npc as ConcertActor).concertSpot));
+    if (taken.size >= ParkScene.CONCERT_SPOTS.length) return;
     const lines = [
       'One, two — the bandstand is ours.',
       'I call this move the happy lamppost.',
@@ -2038,34 +2062,41 @@ class ParkScene extends Phaser.Scene {
       '{name}, the ducks are judging our footwork.',
       'Encore! From nobody, for everybody.',
     ];
-    const remainMs = Math.max(20000, (8 - ((this.parkHour % 1) * 60)) * 60000);
-    let i = 0;
-    for (const npc of this.soloCast ?? []) {
-      void now;
-      const assigned = (npc as Actor & { concertKey?: string }).concertKey;
-      if (assigned === this.concertKey) continue;
-      (npc as Actor & { concertKey?: string }).concertKey = this.concertKey;
-      const row = Math.floor(i / 8);
-      const col = i % 8;
-      const x = 1920 + col * 65 + (row % 2) * 30;
-      const y = 2665 + row * 95;
+    const remainMs = Math.max(15000, (8 - ((this.parkHour % 1) * 60)) * 60000);
+    const join = cast
+      .filter((npc) => !(npc as ConcertActor).concertKey || (npc as ConcertActor).concertKey !== this.concertKey)
+      .filter((npc) => !npc.plan && !npc.riding && !npc.seated)
+      .map((npc) => ({ npc, d: Math.hypot(npc.x - 2150, npc.y - 2560) }))
+      .filter(({ d }) => d < 1500)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, ParkScene.CONCERT_SPOTS.length - taken.size);
+    void now;
+    for (const { npc } of join) {
+      const spotIndex = ParkScene.CONCERT_SPOTS.findIndex((_, i) => !taken.has(i));
+      if (spotIndex < 0) break;
+      const [x, y] = ParkScene.CONCERT_SPOTS[spotIndex];
+      taken.add(spotIndex);
+      const actor = npc as ConcertActor;
+      // Remember the spot so latecomers take the remaining places instead of
+      // piling onto one dancer.
+      actor.concertKey = this.concertKey;
+      actor.concertSpot = spotIndex;
       const plan: LifeStep[] = [
-        { k: 'go', x, y, timeoutMs: 90000 },
+        { k: 'go', x, y, timeoutMs: 60000 },
         { k: 'face', dir: 'up' },
-        { k: 'wait', ms: remainMs, lines, chatEveryMs: 8000, emote: 'dance', emoteEveryMs: 2400 },
+        { k: 'wait', ms: remainMs, lines, chatEveryMs: 9000, emote: 'dance', emoteEveryMs: 2600 },
       ];
       npc.plan = plan;
       npc.stepIdx = 0;
       npc.stepKey = undefined;
       npc.planSeq = (npc.planSeq ?? 0) + 1;
       npc.sceneId = undefined;
-      npc.activity = undefined;
+      npc.activity = 'concert';
       npc.partnerId = undefined;
-      npc.role = i % 2;
+      npc.role = spotIndex % 2;
       npc.mode = 'plan';
       npc.moving = false;
       npc.seated = false;
-      i += 1;
     }
   }
 
