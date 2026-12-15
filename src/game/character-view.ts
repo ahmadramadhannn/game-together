@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { FLY_MAX_ALT } from '../data/customization';
 import { characterFrame, lookKey } from './painter';
-import { EMOTE_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
+import { EMOTE_ICONS, ITEM_ICONS, type Dir, type EmoteKind, type Look } from '../shared/protocol';
+import { isSnackKind, type SnackKind } from '../shared/kiosks';
 import type { LifeStep } from '../shared/life';
 import { reduceMotion, textScale } from './settings';
 
@@ -270,6 +271,12 @@ export class CharacterView {
   private trickStart = 0;
   private trickUntil = 0;
   private trickKind: 'spin' | 'wheelie' | null = null;
+  private eatKind: SnackKind | null = null;
+  private eatStart = 0;
+  private eatUntil = 0;
+  private eatNextBite = 0;
+  private eatBites = 0;
+  private eatHeld?: Phaser.GameObjects.Text;
   private spriteDepth = Number.NaN;
   private shadowDepth = Number.NaN;
   private focusX = 0;
@@ -446,6 +453,57 @@ export class CharacterView {
     this.trickUntil = now + (kind === 'spin' ? 620 : 700);
   }
 
+  /** Holds a snack up to the mouth and takes three happy bites. */
+  eat(kind: string): void {
+    if (!isSnackKind(kind)) return;
+    const a = this.actor;
+    if (a.riding || a.swimming) return;
+    this.finishEat();
+    const now = this.scene.time.now;
+    this.eatKind = kind;
+    this.eatStart = now;
+    this.eatUntil = now + 2600;
+    this.eatBites = 0;
+    this.eatNextBite = now + 620;
+    this.eatHeld = this.scene.add
+      .text(a.x, a.y - 70, ITEM_ICONS[kind], { fontSize: '26px' })
+      .setOrigin(0.5, 0.5)
+      .setDepth(90003)
+      .setAlpha(0);
+  }
+
+  private finishEat(): void {
+    this.eatHeld?.destroy();
+    this.eatHeld = undefined;
+    this.eatKind = null;
+  }
+
+  /** Tiny copies of the snack tumble away on each bite. */
+  private spawnEatCrumbs(): void {
+    if (!this.eatKind) return;
+    const a = this.actor;
+    const icon = ITEM_ICONS[this.eatKind];
+    const side = a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0;
+    const x = a.x + side * 16;
+    const y = a.y - (a.seated ? 52 : 78) - (a.flyAlt ?? 0);
+    for (let i = 0; i < 2; i += 1) {
+      const crumb = this.scene.add
+        .text(x + (i === 0 ? -5 : 5), y + 6, icon, { fontSize: '13px' })
+        .setOrigin(0.5)
+        .setDepth(90003);
+      this.scene.tweens.add({
+        targets: crumb,
+        x: crumb.x + (i === 0 ? -10 : 10),
+        y: crumb.y + 14 + Math.random() * 8,
+        alpha: 0,
+        scale: 0.6,
+        duration: 480,
+        ease: 'Quad.out',
+        onComplete: () => crumb.destroy(),
+      });
+    }
+  }
+
   say(text: string, ms?: number): void {
     const canvas = makeBubble(text);
     if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
@@ -517,6 +575,7 @@ export class CharacterView {
     // there, and the view belts-and-braces it.
     const barePose = Boolean(a.mounted === false || a.seated || a.swimming || a.riding);
     const alt = barePose ? 0 : (a.flyAlt ?? 0);
+    if (this.eatKind && (time >= this.eatUntil || a.riding || a.swimming)) this.finishEat();
     const altK = Math.min(1, alt / FLY_MAX_ALT);
     // A copter in the air never sits still: a slow hover bob/sway that grows
     // with altitude replaces the grounded idle bob.
@@ -536,7 +595,8 @@ export class CharacterView {
     // A rider's feet are already placed on the vehicle floor by the park.
     const seatDrop = a.seated && !a.riding ? 10 : 0;
     const swimSink = a.swimming ? 16 : 0;
-    this.sprite.setPosition(a.x, a.y + bob + hopY + seatDrop + swimSink - alt);
+    const spriteY = a.y + bob + hopY + seatDrop + swimSink - alt;
+    this.sprite.setPosition(a.x, spriteY);
     // Depth follows the feet (rounded), not the visual bob: setDepth marks
     // the display list depth-dirty, and re-sorting ~900 park objects every
     // frame because an idle sprite bobs ±1px is pure waste on phones.
@@ -614,6 +674,47 @@ export class CharacterView {
       const land = p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) : 0;
       this.sprite.setScale(1 - stretch * 0.08 + land * 0.13, 1 + stretch * 0.12 - land * 0.14);
     } else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
+    if (this.eatKind) {
+      // Little chomps while the snack is at the mouth.
+      const chomp = Math.max(0, Math.sin((time - this.eatStart) * 0.019));
+      this.sprite.setScale(this.sprite.scaleX, this.sprite.scaleY * (1 - chomp * 0.035 * (reduceMotion() ? 0.4 : 1)));
+    }
+
+    if (this.eatKind && this.eatHeld) {
+      if (time >= this.eatNextBite && this.eatBites < 3) {
+        this.eatBites += 1;
+        this.eatNextBite = time + 520;
+        this.spawnEatCrumbs();
+      }
+      const p = Math.min(1, Math.max(0, (time - this.eatStart) / (this.eatUntil - this.eatStart)));
+      const side = a.dir === 'left' ? -1 : a.dir === 'right' ? 1 : 0;
+      const seatedPose = Boolean(a.seated && !a.riding);
+      const mouthY = spriteY - (seatedPose ? 58 : 82);
+      const restY = spriteY - (seatedPose ? 36 : 50);
+      let x = a.x + side * 10;
+      let y = restY;
+      let alpha = 1;
+      let heldScale = 1 - Math.min(3, this.eatBites) * 0.14;
+      if (p < 0.2) {
+        const k = 1 - Math.pow(1 - p / 0.2, 2);
+        y = restY + (mouthY - restY) * k;
+        x = a.x + side * (6 + 10 * k);
+      } else if (p < 0.82) {
+        // Three bites: the snack dips toward the mouth and back out.
+        const q = (p - 0.2) / 0.62;
+        const bite = 0.5 - 0.5 * Math.cos(q * Math.PI * 6);
+        y = mouthY + (1 - bite) * 14;
+        x = a.x + side * (16 - 4 * bite);
+        heldScale *= 1 - bite * 0.06;
+      } else {
+        const k = Math.min(1, (p - 0.82) / 0.18);
+        y = mouthY + 10 + k * 22;
+        x = a.x + side * 10;
+        alpha = 1 - k;
+      }
+      if (reduceMotion()) heldScale *= 0.9;
+      this.eatHeld.setPosition(x, y).setAlpha(alpha).setScale(heldScale);
+    }
 
     this.tag.setPosition(a.x, a.y - (a.swimming ? 104 : 128) + hopY - alt);
     if (this.tagHidden) this.tag.setAlpha(0);
@@ -661,6 +762,7 @@ export class CharacterView {
   }
 
   destroy(): void {
+    this.finishEat();
     this.sprite.destroy();
     this.shadow.destroy();
     this.tag.destroy();

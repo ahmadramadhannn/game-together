@@ -3244,10 +3244,7 @@ class ParkScene extends Phaser.Scene {
     parkAudio.sfx('coin');
     this.hooks.onAct('buy', t('Yum! {name} for {price}⭐', { name: t(ITEM_NAMES[kind]), price }));
     this.net?.sendAction('buy', target, item);
-    const key = 'harvest-item-' + kind + '-classic';
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, snackTexture(kind));
-    const badge = this.add.image(this.self.x, this.self.y - 96, key).setDepth(91000).setScale(0.55);
-    this.tweens.add({ targets: badge, y: this.self.y - 132, alpha: { from: 1, to: 0 }, duration: 1300, onComplete: () => badge.destroy() });
+    this.self.view.eat(kind);
   }
 
   // -------------------------------------------------------- ride games ---
@@ -5332,7 +5329,9 @@ class ParkScene extends Phaser.Scene {
       this.tweens.add({ targets: actor, rideScale: 0.55, duration: 280, ease: 'Quad.out' });
       return;
     }
-    if (actor?.seated) this.setSeated(actor, false);
+    // Buying a snack is the one action that does not stand a sitter up:
+    // residents snack on benches and blankets.
+    if (actor?.seated && action !== 'buy') this.setSeated(actor, false);
     if (action === 'balloon') {
       const actor = this.actors.get(id);
       if (actor && !this.remoteBalloons.has(id)) {
@@ -5375,20 +5374,23 @@ class ParkScene extends Phaser.Scene {
       this.throwTrash(actor, target);
     }
     if (item) {
-      const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
-      if (item.kind !== 'fish' && !this.textures.exists(key)) {
-        if ((item.kind as string) in HARVEST) {
-          this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
-        } else if (isSnackKind(item.kind) || item.kind === 'scarf') {
-          this.textures.addCanvas(key, snackTexture(item.kind));
+      if (actor && isSnackKind(item.kind)) {
+        actor.view.eat(item.kind);
+      } else {
+        const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
+        if (item.kind !== 'fish' && !this.textures.exists(key)) {
+          if ((item.kind as string) in HARVEST) {
+            this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
+          } else if (item.kind === 'scarf') {
+            this.textures.addCanvas(key, snackTexture(item.kind));
+          }
         }
-      }
-      const actor = this.actors.get(id);
-      const x = actor?.x ?? DOCK.x;
-      const y = actor?.y ?? DOCK.y;
-      if (this.textures.exists(key)) {
-        const badge = this.add.image(x, y - 96, key).setDepth(91000).setScale(0.5);
-        this.tweens.add({ targets: badge, y: y - 132, alpha: 0, duration: 1200, onComplete: () => badge.destroy() });
+        const x = actor?.x ?? DOCK.x;
+        const y = actor?.y ?? DOCK.y;
+        if (this.textures.exists(key)) {
+          const badge = this.add.image(x, y - 96, key).setDepth(91000).setScale(0.5);
+          this.tweens.add({ targets: badge, y: y - 132, alpha: 0, duration: 1200, onComplete: () => badge.destroy() });
+        }
       }
     }
     void target;
