@@ -112,7 +112,7 @@ const trees: PropDef[] = [
   { kind: 'tree', x: 650, y: 1900, variant: 0 },
   { kind: 'tree', x: 1040, y: 1900, variant: 1 },
   { kind: 'tree', x: 1560, y: 1910, variant: 2 },
-  { kind: 'tree', x: 1820, y: 1850, variant: 0 },
+  { kind: 'tree', x: 1500, y: 1820, variant: 0 },
   { kind: 'tree', x: 2050, y: 1900, variant: 1 },
   { kind: 'tree', x: 2340, y: 1840, variant: 2 },
   { kind: 'tree', x: 2460, y: 1640, variant: 0 },
@@ -465,7 +465,7 @@ const extras: PropDef[] = [
   // shared/life.ts; keep the court centres in step.)
   { kind: 'badmintoncourt', x: 1810, y: 1840 },
   { kind: 'badmintoncourt', x: 3750, y: 1890 },
-  { kind: 'badmintoncourt', x: 1750, y: 2190 },
+  { kind: 'badmintoncourt', x: 2120, y: 2220 },
   { kind: 'badmintoncourt', x: 6650, y: 2790 },
   { kind: 'badmintoncourt', x: 1850, y: 4490 },
   // Deep South Gardens: signposts at the lane crossings, bins and lawns.
@@ -533,7 +533,7 @@ const BLOCKED_RECTS: [number, number, number, number][] = [
   [4550, 770, 5980, 1430],
   // Lawn-activity clearings in the planted ground: badminton courts,
   // frisbee/kite lawns (see shared/life.ts).
-  [1520, 2060, 1980, 2240],
+  [1930, 2010, 2310, 2260],
   [6430, 2660, 6870, 2860],
   [1620, 4360, 2080, 4560],
   [2420, 5040, 2880, 5260],
@@ -768,15 +768,15 @@ export function moveWithCollision(
 }
 
 export const NPC_WAYPOINTS: [number, number][] = [
-  [1300, 1620], [1300, 1350], [1180, 1160], [1050, 960], [900, 820],
-  [760, 1120], [660, 1200], [860, 1350], [760, 1450], [560, 1320],
+  [1300, 1620], [1300, 1350], [1180, 1160], [1050, 960], [902, 828],
+  [760, 1120], [660, 1200], [871, 1361], [760, 1450], [560, 1320],
   [1000, 1470], [1300, 1520], [1540, 1520], [1780, 1560], [2000, 1500],
-  [2200, 1440], [2220, 1300], [1960, 1150], [1740, 1000], [1700, 780],
-  [1300, 780], [1500, 900], [1640, 1540],
+  [2200, 1440], [2220, 1300], [1968, 1164], [1740, 1000], [1700, 780],
+  [1300, 780], [1500, 900], [1634, 1517],
   // East Gardens wander-loop: spine, pond bank, high street and far lawns.
   [3400, 850], [3150, 1050], [3300, 1350], [3600, 1520],
   [4000, 1600], [4300, 1200], [4050, 900], [2900, 1000],
-  [2950, 1860], [4200, 1750], [2700, 1250],
+  [2950, 1860], [4208, 1781], [2700, 1250],
   // South Gardens and south-east lawn loop.
   [1300, 2300], [1300, 2650], [900, 2500], [1750, 2560],
   [2150, 2680], [700, 2550], [3400, 2200], [3800, 2450],

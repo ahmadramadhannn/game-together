@@ -1170,9 +1170,15 @@ class ParkScene extends Phaser.Scene {
       }
       built.add(key);
       const img = this.add.image(p.x, p.y + 8, key);
-      if (p.kind === 'footballpitch' || p.kind === 'trampoline') {
+      if (p.kind === 'footballpitch' || p.kind === 'trampoline' || p.kind === 'badmintoncourt') {
         // Ground decals: above the streaming ground tiles, below people's feet.
-        img.setPosition(p.x, p.y).setOrigin(0.5, 0.5).setDepth(p.kind === 'footballpitch' ? -1990 : -1985);
+        if (p.kind === 'badmintoncourt') {
+          // Same painted spot as the old upright prop (bottom at p.y + 8),
+          // just layered under the players so the net never covers them.
+          img.setPosition(p.x, p.y - 87).setOrigin(0.5, 0.5).setDepth(-1988);
+        } else {
+          img.setPosition(p.x, p.y).setOrigin(0.5, 0.5).setDepth(p.kind === 'footballpitch' ? -1990 : -1985);
+        }
       } else {
         img.setOrigin(0.5, 1).setDepth(p.y);
       }

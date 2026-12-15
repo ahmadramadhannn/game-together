@@ -588,7 +588,8 @@ export class CharacterView {
     // A copter in the air never sits still: a slow hover bob/sway that grows
     // with altitude replaces the grounded idle bob.
     const hoverBob = alt > 2 ? Math.sin(time * 0.0024 + a.x * 0.013 + a.y * 0.007) * (2 + 3 * altK) : 0;
-    const bob = alt > 2 ? hoverBob : a.moving || a.riding || reduceMotion() ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
+    const wheelchair = a.look.vehicle === 'wheelchair';
+    const bob = alt > 2 ? hoverBob : a.moving || a.riding || reduceMotion() || wheelchair ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14 * (reduceMotion() ? 0.4 : 1);
     const bounceK = Math.min(1, this.bounce / 170);
@@ -662,7 +663,7 @@ export class CharacterView {
         this.gestureAt = time + 6000 + Math.random() * 9000;
         const r = Math.random();
         if (r < 0.4) this.lookAround();
-        else if (r < 0.62) this.hop();
+        else if (r < 0.62 && !wheelchair) this.hop();
         else this.yawnIcon();
       }
       // A passenger leans with the vehicle's sway instead of snapping upright.

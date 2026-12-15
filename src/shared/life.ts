@@ -172,7 +172,8 @@ function buildScenes(): SceneDef[] {
 
   // Badminton courts (the net props stand in world.ts `extras`).
   // Court 2 moved east: its old west spot sat 70px inside the promenade path.
-  const courts: Pt[] = [[1810, 1800], [3750, 1850], [1750, 2150], [6650, 2750], [1850, 4450]];
+  // Spots sit on the painted ground court (prop base y - 32); keep in step with world.ts extras.
+  const courts: Pt[] = [[1810, 1800], [3750, 1850], [2120, 2188], [6650, 2750], [1850, 4450]];
   courts.forEach(([cx, cy], i) => {
     add({ id: 'badminton-' + i, kind: 'badminton', x: cx, y: cy, need: 2, spots: [[cx - 125, cy], [cx + 125, cy]] });
   });
@@ -693,7 +694,7 @@ function harvestItem(kind: ItemKind): Item {
 // --------------------------------------------------------------- stepping ---
 
 const PHYSICAL = new Set(['badminton', 'frisbee', 'kite', 'dance', 'football']);
-const MAX_ACTIVE = 8;
+const MAX_ACTIVE = 10;
 
 function dirTo(x: number, y: number, tx: number, ty: number): Dir {
   const dx = tx - x;
@@ -810,7 +811,7 @@ function endPlan(npc: LifeNpc, now: number): void {
   npc.target = undefined;
   npc.wpIdx = undefined;
   npc.waitUntil = now + 1200 + Math.random() * 2800;
-  npc.freeAt = now + (wasGreet ? 9000 : 18000 + Math.random() * 30000);
+  npc.freeAt = now + (wasGreet ? 5000 : 6000 + Math.random() * 16000);
 }
 
 function initStep(env: LifeEnv, npc: LifeNpc, step: LifeStep, now: number): void {
@@ -1130,14 +1131,27 @@ function wanderStep(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void {
     }
     npc.wpIdx = best;
     const [bx, by] = NPC_WAYPOINTS[best];
-    npc.target = { x: bx + (Math.random() * 60 - 30), y: by + (Math.random() * 30 - 15) };
+    // Keep the random scatter on walkable ground; a jittered target inside a
+    // collider made residents grind against it and slide up and down.
+    let tx = bx;
+    let ty = by;
+    for (let tries = 0; tries < 6; tries += 1) {
+      const nx = bx + (Math.random() * 60 - 30);
+      const ny = by + (Math.random() * 30 - 15);
+      if (isWalkable(nx, ny, 16)) {
+        tx = nx;
+        ty = ny;
+        break;
+      }
+    }
+    npc.target = { x: tx, y: ty };
     return;
   }
   if (stepAlong(env, npc, npc.target.x, npc.target.y, dt)) {
     npc.target = undefined;
     npc.wpIdx = undefined;
     npc.moving = false;
-    npc.waitUntil = now + 800 + Math.random() * 3200;
+    npc.waitUntil = now + 500 + Math.random() * 2000;
   }
 }
 
@@ -1227,7 +1241,7 @@ function tryStartActivity(env: LifeEnv, now: number): void {
 export function initLife(npc: LifeNpc, now: number): void {
   npc.mode = 'wander';
   npc.home = { x: npc.x, y: npc.y };
-  npc.freeAt = now + 4000 + Math.random() * 30000;
+  npc.freeAt = now + 2000 + Math.random() * 12000;
   npc.greetAt = now + 15000 + Math.random() * 45000;
   if (npc.vendor) npc.waitUntil = now + 2500 + Math.random() * 9000;
 }

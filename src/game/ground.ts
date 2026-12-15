@@ -209,21 +209,6 @@ function paintPaths(ctx: Ctx, rng: () => number, scale: number, rect: GroundRect
       ctx.fill();
     }
   }
-
-  // Dance floor at the bandstand.
-  fillAt(ctx, '#8fd9c2', () => ellipse(ctx, 2060, 1430, 132, 86));
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(2060, 1430, 126, 80, 0, 0, Math.PI * 2);
-  ctx.clip();
-  for (let i = 0; i < 8; i += 1) {
-    for (let j = 0; j < 5; j += 1) {
-      ctx.fillStyle = (i + j) % 2 === 0 ? 'rgba(255, 248, 232, 0.5)' : 'rgba(255, 155, 139, 0.5)';
-      ctx.fillRect(2060 - 132 + i * 33, 1430 - 88 + j * 34, 32, 32);
-    }
-  }
-  ctx.restore();
-  strokeAt(ctx, 'rgba(255, 255, 255, 0.6)', 3, () => ellipse(ctx, 2060, 1430, 130, 84));
 }
 
 function paintPond(ctx: Ctx, rng: () => number, pond: { x: number; y: number; rx: number; ry: number }): void {
