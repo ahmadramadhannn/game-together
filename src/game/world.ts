@@ -423,6 +423,7 @@ const extras: PropDef[] = [
   { kind: 'bin', x: 1600, y: 1580 },
   { kind: 'bin', x: 1000, y: 1560 },
   { kind: 'ballooncart', x: 1520, y: 1660 },
+  { kind: 'trampoline', x: 1900, y: 1700 },
   { kind: 'picnic', x: 880, y: 1330 },
   { kind: 'picnic', x: 2160, y: 1710 },
   { kind: 'picnic', x: 960, y: 1660 },

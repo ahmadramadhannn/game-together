@@ -1052,9 +1052,56 @@ function footballPitch(ctx: Ctx, w: number, h: number): void {
   strokeAt(ctx, 'rgba(52, 38, 63, 0.16)', 6, () => rr(ctx, left + 1, top + 1, right - left - 2, bottom - top - 2, 30));
 }
 
+function trampoline(ctx: Ctx, w: number, h: number): void {
+  const cx = w / 2;
+  const cy = h / 2 + 6;
+  // Legs peeking out beneath the rim.
+  fillAt(ctx, '#3a3550', () => {
+    rr(ctx, cx - 74, cy + 30, 14, 26, 6);
+    rr(ctx, cx + 60, cy + 30, 14, 26, 6);
+    rr(ctx, cx - 26, cy + 46, 14, 20, 6);
+    rr(ctx, cx + 12, cy + 46, 14, 20, 6);
+  });
+  dropShadow(ctx, cx, cy + 40, 88, 24, 0.2);
+  // Padded outer rim with candy stripes.
+  fillAt(ctx, '#3a3550', () => ellipse(ctx, cx, cy + 3, 90, 56));
+  fillAt(ctx, CORAL, () => ellipse(ctx, cx, cy, 88, 54));
+  ctx.save();
+  ctx.beginPath();
+  ellipse(ctx, cx, cy, 88, 54);
+  ctx.clip();
+  for (let i = -4; i <= 4; i += 1) {
+    fillAt(ctx, CREAM, () => {
+      ctx.save();
+      ctx.translate(cx + i * 30, cy);
+      ctx.rotate(-0.55);
+      ctx.rect(-8, -80, 16, 160);
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+  fillAt(ctx, 'rgba(255,255,255,0.18)', () => ellipse(ctx, cx - 26, cy - 34, 46, 12, -0.25));
+  // Springs around the mat.
+  strokeAt(ctx, 'rgba(255,246,230,0.75)', 2.5, () => {
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.moveTo(cx + Math.cos(a) * 67, cy + Math.sin(a) * 39);
+      ctx.lineTo(cx + Math.cos(a) * 76, cy + Math.sin(a) * 46);
+    }
+  });
+  // Jumping mat: deep navy with a star in the middle.
+  fillAt(ctx, '#2c3760', () => ellipse(ctx, cx, cy + 3, 64, 35));
+  fillAt(ctx, '#34406b', () => ellipse(ctx, cx, cy, 63, 34));
+  fillAt(ctx, '#3f4d80', () => ellipse(ctx, cx, cy - 2, 56, 28));
+  strokeAt(ctx, 'rgba(255,246,230,0.35)', 2, () => ellipse(ctx, cx, cy - 2, 48, 22));
+  fillAt(ctx, 'rgba(255,255,255,0.9)', () => star(ctx, cx, cy - 2, 13));
+  fillAt(ctx, SUN, () => star(ctx, cx, cy - 2, 9));
+}
+
 const DRAWERS: Record<string, Drawer> = {
   badmintoncourt: (ctx, w, h) => badmintonCourt(ctx, w, h),
   footballpitch: (ctx, w, h) => footballPitch(ctx, w, h),
+  trampoline: (ctx, w, h) => trampoline(ctx, w, h),
   tree: (ctx, w, h, variant) => tree(ctx, w, h, variant ?? 0),
   lamp: (ctx, w, h) => lamp(ctx, w, h),
   bench: (ctx, w, h) => bench(ctx, w, h),
@@ -1092,6 +1139,7 @@ const SIZES: Record<string, [number, number]> = {
   foodtruck: [280, 190],
   badmintoncourt: [340, 190],
   footballpitch: [920, 520],
+  trampoline: [200, 140],
 };
 
 export function buildPropTexture(kind: string, variant = 0, label = ''): { key: string; texture: PropTexture } {

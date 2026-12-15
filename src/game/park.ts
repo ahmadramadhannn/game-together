@@ -156,6 +156,10 @@ const PITCH_BOTTOM = PITCH_CY + 222;
 const PITCH_MOUTH = 74;
 const PITCH_BALL_R = 14;
 const PITCH_MATCH_SECONDS = 75;
+/** The park-lawn trampoline and its little timing game. */
+const TRAMP = { x: 1900, y: 1700 } as const;
+const TRAMP_SECONDS = 15;
+const TRAMP_PERIOD = 900;
 const PITCH_TARGET_SCORE = 5;
 
 type PitchMode = '1v1' | '2v2';
@@ -215,6 +219,21 @@ interface PitchMatch {
   flashSide: '' | 'left' | 'right';
   flashUntil: number;
   start: { x: number; y: number };
+}
+
+interface TrampGame {
+  ring: Phaser.GameObjects.Ellipse;
+  startedAt: number;
+  lastHud: number;
+  phase: 'play' | 'finished';
+  finishedAt: number;
+  finishNote: string;
+  perfects: number;
+  combo: number;
+  score: number;
+  lastLanding: number;
+  flashUntil: number;
+  flashGood: boolean;
 }
 
 /** Pippa the guide's opening lines (feedback 9), built per spawn so
@@ -778,6 +797,8 @@ class ParkScene extends Phaser.Scene {
   /** The on-pitch football challenge, while one is running. */
   private pitchMatch: PitchMatch | null = null;
   private pitchAceIds = new Set<string>();
+  /** The trampoline bounce session, while one is running. */
+  private trampGame: TrampGame | null = null;
   /** Tickets & coins on the visitor pass; persisted on every change. */
   private wallet: Wallet;
   private walletIsFresh: boolean;
@@ -1149,10 +1170,9 @@ class ParkScene extends Phaser.Scene {
       }
       built.add(key);
       const img = this.add.image(p.x, p.y + 8, key);
-      if (p.kind === 'footballpitch') {
-        // The pitch is a ground decal: above the streaming ground tiles,
-        // below every prop and visitor's feet.
-        img.setPosition(p.x, p.y).setOrigin(0.5, 0.5).setDepth(-1990);
+      if (p.kind === 'footballpitch' || p.kind === 'trampoline') {
+        // Ground decals: above the streaming ground tiles, below people's feet.
+        img.setPosition(p.x, p.y).setOrigin(0.5, 0.5).setDepth(p.kind === 'footballpitch' ? -1990 : -1985);
       } else {
         img.setOrigin(0.5, 1).setDepth(p.y);
       }
@@ -2689,6 +2709,7 @@ class ParkScene extends Phaser.Scene {
     this.updateRideVehicle();
     this.games?.update(dt, time);
     this.syncSelfParked();
+    this.updateTramp(time);
     this.self.view.update(time, delta);
     this.stepSoloLife(delta, time);
     this.updatePitchMatch(dt, time);
@@ -2885,6 +2906,10 @@ class ParkScene extends Phaser.Scene {
       this.self.moving = this.rideWalk;
       return;
     }
+    if (this.trampGame) {
+      this.self.moving = false;
+      return;
+    }
     this.frameInput = { vx: 0, vy: 0, len: 0, sprint: false };
     if (this.chatting) {
       this.self.moving = false;
@@ -3019,6 +3044,7 @@ class ParkScene extends Phaser.Scene {
     const y = this.self.y;
     if (this.rideGame) return null;
     if (this.pitchMatch) return null;
+    if (this.trampGame) return null;
     // Airborne, benches and snack carts are scenery below — no prompts
     // from up here. (Low hover under ~26px still counts as ground level.)
     if ((this.self.flyAlt ?? 0) > 26) return null;
@@ -3062,6 +3088,12 @@ class ParkScene extends Phaser.Scene {
       const d = Math.hypot(BALLOON_SPOT.x - x, BALLOON_SPOT.y - y);
       if (d < 104 && !this.balloon) {
         options.push({ d, prompt: { kind: 'balloon', label: t('Take a balloon'), target: BALLOON_SPOT.id } });
+      }
+    }
+    {
+      const d = Math.hypot(TRAMP.x - x, TRAMP.y - y);
+      if (d < 110) {
+        options.push({ d, prompt: { kind: 'play', label: t('Bounce on the trampoline'), target: 'trampoline', icon: '🤸' } });
       }
     }
     for (const vendor of this.vendors) {
@@ -3160,6 +3192,10 @@ class ParkScene extends Phaser.Scene {
     else if (kind === 'swim') {
       if (this.prompt?.kind === 'swim') this.games?.handlePlayTarget(this.prompt.target);
     } else if (kind === 'play') {
+      if (this.prompt?.target === 'trampoline') {
+        this.startTramp();
+        return;
+      }
       // Mini-game boards eat the press first; rides fall through.
       if (this.prompt && this.games?.handlePlayTarget(this.prompt.target)) return;
       const ride = this.nearestRide();
@@ -3943,6 +3979,167 @@ class ParkScene extends Phaser.Scene {
     this.refreshPrompt();
   }
 
+  // ------------------------------------------------------ trampoline ---
+
+  /** Step onto the park-lawn trampoline for a 15-second bounce-along:
+   *  press Space/E just as you land for higher jumps and a combo. */
+  private startTramp(): void {
+    if (!this.self || this.trampGame || this.pitchMatch || this.roomScene || this.rideGame) return;
+    const self = this.self;
+    if (this.seat) this.toggleSeat();
+    if (this.selfMounted) this.parkSelfVehicle();
+    self.flyAlt = 0;
+    self.flyTarget = 0;
+    self.swimming = false;
+    self.x = TRAMP.x;
+    self.y = TRAMP.y;
+    self.dir = 'down';
+    self.view.setDir('down');
+    self.moving = false;
+    self.netTarget = { ...TRAMP };
+    const ring = this.add
+      .ellipse(TRAMP.x, TRAMP.y, 128, 66)
+      .setStrokeStyle(4, 0xfff6e6, 0.85)
+      .setDepth(TRAMP.y - 1);
+    this.trampGame = {
+      ring,
+      startedAt: this.time.now,
+      lastHud: 0,
+      phase: 'play',
+      finishedAt: 0,
+      finishNote: '',
+      perfects: 0,
+      combo: 0,
+      score: 0,
+      lastLanding: -1,
+      flashUntil: 0,
+      flashGood: true,
+    };
+    this.hooks.onPrompt(null);
+    this.hooks.onGame(this.trampHudState());
+    this.hooks.onToast(t('Bounce on the trampoline! Tap Space or E right as you land.'));
+    parkAudio.sfx('go');
+    this.sendMoveNow();
+  }
+
+  private updateTramp(time: number): void {
+    const g = this.trampGame;
+    if (!g || !this.self) return;
+    const self = this.self;
+    if (g.phase === 'finished') {
+      self.view.setBounce(0);
+      if (time >= g.finishedAt + 1600) this.finalizeTramp();
+      return;
+    }
+    const elapsed = Math.max(0, time - g.startedAt);
+    const remain = Math.max(0, TRAMP_SECONDS - elapsed / 1000);
+    const frac = (elapsed % TRAMP_PERIOD) / TRAMP_PERIOD;
+    const peak = Math.min(210, 128 + g.combo * 10);
+    self.view.setBounce(peak * Math.abs(Math.sin(Math.PI * frac)));
+    // Ring shrinks toward the mat each bounce: press when it lands.
+    const k = 1.75 - 0.95 * frac;
+    const flash = time < g.flashUntil;
+    g.ring.setScale(k, k);
+    g.ring.setStrokeStyle(4, flash ? (g.flashGood ? 0xffd166 : 0xff8f8a) : 0xfff6e6, flash ? 1 : 0.55 + 0.35 * frac);
+    if (time - g.lastHud > 120) {
+      g.lastHud = time;
+      this.hooks.onGame(this.trampHudState());
+    }
+    if (remain <= 0) {
+      g.phase = 'finished';
+      g.finishedAt = time;
+      g.finishNote = t('Time! Catching your breath…');
+      g.ring.setVisible(false);
+      self.view.setBounce(0);
+      self.view.hop();
+      this.hooks.onGame(this.trampHudState());
+    }
+  }
+
+  private trampPress(): void {
+    const g = this.trampGame;
+    if (!g || g.phase !== 'play' || !this.self) return;
+    const time = this.time.now;
+    const elapsed = Math.max(0, time - g.startedAt);
+    const landing = Math.round(elapsed / TRAMP_PERIOD);
+    const off = Math.abs(elapsed - landing * TRAMP_PERIOD);
+    if (off <= 150) {
+      if (landing === g.lastLanding) return;
+      g.lastLanding = landing;
+      g.combo += 1;
+      g.perfects += 1;
+      g.score += g.combo;
+      g.flashUntil = time + 160;
+      g.flashGood = true;
+      parkAudio.sfx('coin');
+      const float = this.add
+        .text(TRAMP.x, TRAMP.y - 150, `+${g.combo}`, {
+          fontFamily: '"Baloo 2", Nunito, system-ui, sans-serif',
+          fontSize: '24px',
+          fontStyle: '800',
+          color: '#ffd166',
+          stroke: '#3a2a46',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(92000);
+      this.tweens.add({ targets: float, y: float.y - 46, alpha: 0, duration: 650, ease: 'Quad.Out', onComplete: () => float.destroy() });
+      this.hooks.onGame(this.trampHudState());
+    } else {
+      g.combo = 0;
+      g.flashUntil = time + 140;
+      g.flashGood = false;
+      parkAudio.blip(0.9);
+      this.hooks.onGame(this.trampHudState());
+    }
+  }
+
+  private trampHudState(): GameHudState {
+    const g = this.trampGame as TrampGame;
+    const elapsed = Math.max(0, this.time.now - g.startedAt);
+    const remain = Math.max(0, TRAMP_SECONDS - elapsed / 1000);
+    const title = '🤸 ' + t('Trampoline');
+    if (g.phase === 'finished') {
+      return { title, big: t('{n} perfect', { n: g.perfects }), sub: g.finishNote, pct: 1, canStop: false };
+    }
+    return {
+      title,
+      big: t('{score} pts', { score: g.score }),
+      sub: t('{time}s · Space or E right on the bounce for perfect jumps', { time: Math.ceil(remain) }),
+      pct: 1 - remain / TRAMP_SECONDS,
+      canStop: true,
+      stopLabel: t('Bounce!'),
+    };
+  }
+
+  private finalizeTramp(): void {
+    const g = this.trampGame;
+    if (!g) return;
+    const coins = Math.min(30, 2 + g.perfects * 2);
+    g.ring.destroy();
+    this.trampGame = null;
+    this.self?.view.setBounce(0);
+    this.hooks.onGame(null);
+    this.bumpTally('play', 1);
+    this.earnCoins(coins);
+    parkAudio.sfx('win');
+    if (g.perfects >= 3) this.celebrateWin();
+    this.hooks.onToast(t('🤸 {n} perfect bounces — {coins} coins!', { n: g.perfects, coins }));
+    this.refreshPrompt();
+  }
+
+  /** Escape mid-session: spring off the mat, no prize. */
+  private leaveTramp(): void {
+    const g = this.trampGame;
+    if (!g) return;
+    g.ring.destroy();
+    this.trampGame = null;
+    this.self?.view.setBounce(0);
+    this.hooks.onGame(null);
+    this.hooks.onToast(t('You hop off the trampoline, springing to a stop.'));
+    this.refreshPrompt();
+  }
+
   // ------------------------------------------------- football on the pitch ---
 
   /** Coach Rafa's challenge, played on the matchday pitch itself: the
@@ -4552,6 +4749,10 @@ class ParkScene extends Phaser.Scene {
 
   /** Space/E/button during a game: stop the ride marker or squeeze the cow. */
   pressGameAction(): void {
+    if (this.trampGame) {
+      this.trampPress();
+      return;
+    }
     if (this.pitchMatch) {
       this.pitchKick();
       return;
@@ -5493,6 +5694,7 @@ class ParkScene extends Phaser.Scene {
   toggleVehicle(): ParkVehicleState {
     const def = vehicleDef(this.self.look.vehicle);
     if (def.id === 'none') return this.vehicleState();
+    if (this.trampGame) return this.vehicleState();
     if (this.pitchMatch) {
       this.hooks.onToast(t('Boots on for the match — hop off your {name} after full time.', { name: t(def.label) }));
       return this.vehicleState();
@@ -5745,6 +5947,10 @@ class ParkScene extends Phaser.Scene {
 
   /** Leaves any running park game and hands control back. */
   quitGame(): void {
+    if (this.trampGame) {
+      this.leaveTramp();
+      return;
+    }
     if (this.pitchMatch) {
       this.forfeitPitchMatch();
       return;

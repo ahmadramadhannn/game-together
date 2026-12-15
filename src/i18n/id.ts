@@ -897,5 +897,15 @@ export const ID: Record<string, string> = {
   'One bite and you will be back.': 'Sekali gigit, pasti balik lagi.',
   'The smell is free. The snacks are not.': 'Aromanya gratis. Jajanannya nggak.',
   'Enjoy!': 'Selamat menikmati!',
+  'Trampoline': 'Trampolin',
+  'Bounce!': 'Loncat!',
+  'Bounce on the trampoline': 'Loncat di trampolin',
+  'Bounce on the trampoline! Tap Space or E right as you land.': 'Loncatlah di trampolin! Tekan Spasi atau E tepat saat mendarat.',
+  '{time}s · Space or E right on the bounce for perfect jumps': '{time}d · Spasi atau E tepat saat memantul untuk lompatan sempurna',
+  '{n} perfect': '{n} sempurna',
+  '{score} pts': '{score} poin',
+  'Time! Catching your breath…': 'Waktu habis! Tarik napas dulu…',
+  '🤸 {n} perfect bounces — {coins} coins!': '🤸 {n} lompatan sempurna — {coins} koin!',
+  'You hop off the trampoline, springing to a stop.': 'Kamu turun dari trampolin dan berhenti memantul.',
 
 };

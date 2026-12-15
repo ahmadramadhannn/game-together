@@ -267,6 +267,7 @@ export class CharacterView {
   private idleAt = 0;
   private hopUntil = 0;
   private hopStart = 0;
+  private bounce = 0;
   private lookStart = 0;
   private lookUntil = 0;
   private gestureAt = 0;
@@ -428,6 +429,11 @@ export class CharacterView {
     this.hopUntil = now + 650;
   }
 
+  /** Height in px above the ground while bouncing on a trampoline. */
+  setBounce(px: number): void {
+    this.bounce = Math.max(0, px);
+  }
+
   /** A little look-around wiggle for a visitor standing still a while. */
   lookAround(): void {
     const now = this.scene.time.now;
@@ -585,6 +591,7 @@ export class CharacterView {
     const bob = alt > 2 ? hoverBob : a.moving || a.riding || reduceMotion() ? 0 : Math.sin(time * 0.002 + a.x * 0.01) * 1.2;
     const hopT = time < this.hopUntil ? Math.sin(((time - this.hopStart) / 650) * Math.PI) : 0;
     const hopY = -hopT * 14 * (reduceMotion() ? 0.4 : 1);
+    const bounceK = Math.min(1, this.bounce / 170);
     const lookAngle = time < this.lookUntil ? Math.sin(((time - this.lookStart) / 1300) * Math.PI * 2) * 5 : 0;
     let trickAngle = 0;
     if (this.trickKind && time < this.trickUntil) {
@@ -597,7 +604,7 @@ export class CharacterView {
     // A rider's feet are already placed on the vehicle floor by the park.
     const seatDrop = a.seated && !a.riding ? 10 : 0;
     const swimSink = a.swimming ? 16 : 0;
-    const spriteY = a.y + bob + hopY + seatDrop + swimSink - alt;
+    const spriteY = a.y + bob + hopY - this.bounce + seatDrop + swimSink - alt;
     this.sprite.setPosition(a.x, spriteY);
     // Depth follows the feet (rounded), not the visual bob: setDepth marks
     // the display list depth-dirty, and re-sorting ~900 park objects every
@@ -623,8 +630,8 @@ export class CharacterView {
     }
     // The shadow stays on the grass and thins/shrinks with altitude — the
     // oldest trick for reading height in a 2.5D park.
-    this.shadow.setScale((1 + hopT * 0.1) * (1 - 0.45 * altK), 1 - 0.3 * altK);
-    this.shadow.setAlpha(Math.max(0.06, 0.28 - hopT * 0.12 - 0.17 * altK));
+    this.shadow.setScale((1 + hopT * 0.1 + bounceK * 0.16) * (1 - 0.45 * altK), 1 - 0.3 * altK);
+    this.shadow.setAlpha(Math.max(0.06, 0.28 - hopT * 0.12 - bounceK * 0.17 - 0.17 * altK));
 
     // A helicopter's rotor spins whenever it is off the ground — even
     // hovering still — so the walk cycle (which turns the rotor) keeps
@@ -675,6 +682,8 @@ export class CharacterView {
       const stretch = Math.sin(p * Math.PI);
       const land = p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) : 0;
       this.sprite.setScale(1 - stretch * 0.08 + land * 0.13, 1 + stretch * 0.12 - land * 0.14);
+    } else if (this.bounce > 1) {
+      this.sprite.setScale(1 - bounceK * 0.07, 1 + bounceK * 0.12);
     } else this.sprite.setScale(1 + hopT * 0.04, 1 - hopT * 0.06);
     if (this.eatKind) {
       // Little chomps while the snack is at the mouth.
