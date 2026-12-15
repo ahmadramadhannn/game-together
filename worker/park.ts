@@ -34,6 +34,7 @@ import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
 import { FLY_CRUISE_ALT, FLY_HOVER_ALT, normalizeLook, vehicleFlies, vehicleWanderSpeed } from '../src/data/customization';
 import { SPAWN, WORLD, isWalkable } from '../src/game/world';
 import { initLife, stepLife, type LifeFx, type LifeNpc } from '../src/shared/life';
+import { BUYABLE_KINDS } from '../src/shared/kiosks';
 
 const TICK_MS = 160;
 
@@ -74,7 +75,6 @@ export class Park extends DurableObject<ParkEnv> {
   /** Last 'move' snapshot broadcast per resident, so idle NPCs stay quiet. */
   private readonly npcSent = new Map<string, string>();
 
-  private static readonly SNACKS = ['icecream', 'popcorn', 'lemonade', 'scarf'];
 
   /**
    * Names claimed by each visitor pass this session. A pass keeps the name it
@@ -320,7 +320,7 @@ export class Park extends DurableObject<ParkEnv> {
       this.tally.swim += 1;
     } else if (msg.action === 'buy') {
       const kind = msg.item?.kind;
-      if (kind && Park.SNACKS.includes(kind)) {
+      if (kind && BUYABLE_KINDS.includes(kind)) {
         item = { id: 'item-' + now, kind, variant: 'classic' };
         this.tally.buy += 1;
       }

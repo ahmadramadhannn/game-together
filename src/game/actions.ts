@@ -2,6 +2,7 @@ import { canvasOf, ellipse, fillAt, rgba, rr, shade, strokeAt, type Ctx } from '
 import { POND } from './world';
 import { HARVEST, type HarvestKind } from '../shared/harvest';
 import { ITEM_ICONS, type Item, type ItemKind } from '../shared/protocol';
+import { isSnackKind } from '../shared/kiosks';
 
 /**
  * The park's hands-on layer: you can sit on benches (and the picnic blankets),
@@ -560,7 +561,7 @@ export function makeItem(kind: ItemKind, seq: number): Item {
 /** Small dropped prop: picked things tumble down, fish flop on the jetty. */
 export function dropItemTexture(item: Item): HTMLCanvasElement {
   if (item.kind === 'fish') return fishTexture(item.variant);
-  if (item.kind === 'icecream' || item.kind === 'popcorn' || item.kind === 'lemonade') {
+  if (isSnackKind(item.kind)) {
     const { canvas, ctx } = canvasOf(48, 48);
     ctx.font = '36px serif';
     ctx.textAlign = 'center';

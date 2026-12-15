@@ -126,7 +126,7 @@ function bench(ctx: Ctx, w: number, h: number): void {
   });
 }
 
-function stall(ctx: Ctx, w: number, h: number, variant: number): void {
+function stall(ctx: Ctx, w: number, h: number, variant: number, label = ''): void {
   shadow(ctx, w, h, 88, 14);
   const base = h - 12;
   const schemes = [
@@ -135,7 +135,19 @@ function stall(ctx: Ctx, w: number, h: number, variant: number): void {
     { a: MINT, b: '#ffe1e7', item: 'ice' },
     { a: GRAPE, b: '#f1e6ff', item: 'balloon' },
   ];
-  const s = schemes[variant % schemes.length];
+  // Each named venue keeps its own awning colours and counter treats.
+  const byLabel: Record<string, { a: string; b: string; item: string }> = {
+    Popcorn: { a: CORAL, b: CREAM, item: 'pop' },
+    Lemonade: { a: SUN, b: '#fff3cf', item: 'lemon' },
+    'Ice cream': { a: MINT, b: '#ffe1e7', item: 'ice' },
+    Cafe: { a: '#b9774a', b: '#fff3df', item: 'coffee' },
+    Restaurant: { a: '#e2574c', b: '#fff0d9', item: 'dish' },
+    'Candy floss': { a: '#ff8fb3', b: '#fff0f8', item: 'floss' },
+    'Toffee apples': { a: '#d63d4f', b: '#fff1e0', item: 'toffee' },
+    Pretzels: { a: '#c98a3e', b: '#fff6df', item: 'pretzel' },
+    Balloons: { a: GRAPE, b: '#f1e6ff', item: 'balloon' },
+  };
+  const s = (label && byLabel[label]) || schemes[variant % schemes.length];
   const top = base - 148;
 
   fillAt(ctx, '#8a6748', () => {
@@ -202,6 +214,128 @@ function stall(ctx: Ctx, w: number, h: number, variant: number): void {
       fillAt(ctx, ['#ffb3c1', '#a8e6cf', '#ffe29a'][i], () => ellipse(ctx, x, top + 52, 8, 9));
       fillAt(ctx, '#ffffff', () => ellipse(ctx, x - 2, top + 49, 3, 2, -0.5));
     }
+  } else if (s.item === 'coffee') {
+    // Two steaming cups and a slice of cake on the counter.
+    for (const [i, x] of [54, 90].entries()) {
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x, top + 77, 13, 3));
+      fillAt(ctx, '#fffaf0', () => rr(ctx, x - 9, top + 59, 18, 16, 5));
+      strokeAt(ctx, '#fffaf0', 2.4, () => ctx.arc(x + 10, top + 67, 4.4, -Math.PI / 2, Math.PI / 2));
+      fillAt(ctx, '#8a5a3a', () => ellipse(ctx, x, top + 60, 8, 2.6));
+      fillAt(ctx, '#d9a06a', () => ellipse(ctx, x, top + 60, 5, 1.7));
+      strokeAt(ctx, 'rgba(255,255,255,0.75)', 1.6, () => {
+        const sway = i === 0 ? -1 : 1;
+        ctx.moveTo(x - 4, top + 55);
+        ctx.quadraticCurveTo(x - 4 + sway * 6, top + 50, x - 4, top + 45);
+        ctx.moveTo(x + 3, top + 54);
+        ctx.quadraticCurveTo(x + 3 - sway * 5, top + 49, x + 3, top + 44);
+      });
+    }
+    fillAt(ctx, '#fff4dc', () => {
+      ctx.moveTo(122, top + 78);
+      ctx.lineTo(144, top + 78);
+      ctx.lineTo(136, top + 58);
+      ctx.closePath();
+    });
+    fillAt(ctx, '#ff9eb5', () => {
+      ctx.moveTo(131, top + 66);
+      ctx.lineTo(140, top + 68);
+      ctx.lineTo(136, top + 58);
+      ctx.closePath();
+    });
+    fillAt(ctx, '#d63d4f', () => ellipse(ctx, 136, top + 56, 3.4, 3.4));
+    fillAt(ctx, 'rgba(255,255,255,0.55)', () => ellipse(ctx, 128, top + 76, 6, 4, -0.3));
+  } else if (s.item === 'dish') {
+    // A noodle bowl with steam beside a stacked burger.
+    fillAt(ctx, '#fffaf0', () => {
+      ctx.moveTo(40, top + 60);
+      ctx.lineTo(88, top + 60);
+      ctx.quadraticCurveTo(86, top + 78, 64, top + 78);
+      ctx.quadraticCurveTo(42, top + 78, 40, top + 60);
+      ctx.closePath();
+    });
+    fillAt(ctx, '#e2574c', () => rr(ctx, 46, top + 69, 36, 4, 2));
+    fillAt(ctx, '#ffd166', () => {
+      ellipse(ctx, 54, top + 59, 9, 4, 0.3);
+      ellipse(ctx, 66, top + 58, 9, 4, -0.2);
+      ellipse(ctx, 76, top + 59, 7, 3.5, 0.1);
+    });
+    fillAt(ctx, '#6fbf7e', () => {
+      ellipse(ctx, 58, top + 55, 3, 1.6);
+      ellipse(ctx, 72, top + 55, 3, 1.6);
+    });
+    fillAt(ctx, '#fff6e6', () => ellipse(ctx, 64, top + 53, 4.4, 3.4));
+    strokeAt(ctx, 'rgba(255,255,255,0.75)', 1.6, () => {
+      ctx.moveTo(56, top + 50);
+      ctx.quadraticCurveTo(52, top + 44, 57, top + 39);
+      ctx.moveTo(70, top + 50);
+      ctx.quadraticCurveTo(74, top + 44, 69, top + 39);
+    });
+    // Burger on the right.
+    fillAt(ctx, '#d99a58', () => rr(ctx, 112, top + 69, 32, 9, 4));
+    fillAt(ctx, '#7a4a2e', () => rr(ctx, 110, top + 63, 36, 6, 3));
+    fillAt(ctx, '#ffc857', () => {
+      ctx.moveTo(112, top + 63);
+      ctx.lineTo(144, top + 63);
+      ctx.lineTo(138, top + 68);
+      ctx.lineTo(126, top + 64);
+      ctx.lineTo(118, top + 68);
+      ctx.closePath();
+    });
+    fillAt(ctx, '#6fbf7e', () => ellipse(ctx, 128, top + 61, 17, 3.4));
+    fillAt(ctx, '#e0a35f', () => ellipse(ctx, 128, top + 56, 16, 9));
+    fillAt(ctx, '#fff3d0', () => {
+      ellipse(ctx, 121, top + 53, 1.6, 1);
+      ellipse(ctx, 128, top + 51, 1.6, 1);
+      ellipse(ctx, 135, top + 53, 1.6, 1);
+    });
+  } else if (s.item === 'floss') {
+    for (let i = 0; i < 3; i += 1) {
+      const x = 52 + i * 48;
+      strokeAt(ctx, '#c89a6a', 2.4, () => {
+        ctx.moveTo(x, top + 78);
+        ctx.lineTo(x, top + 61);
+      });
+      fillAt(ctx, '#ffb3d1', () => {
+        ellipse(ctx, x - 6, top + 53, 10, 9);
+        ellipse(ctx, x + 6, top + 52, 10, 9);
+        ellipse(ctx, x, top + 46, 10, 10);
+        ellipse(ctx, x, top + 56, 9, 7);
+      });
+      fillAt(ctx, '#ffe0ec', () => {
+        ellipse(ctx, x - 4, top + 42, 4.6, 3.2, -0.4);
+        ellipse(ctx, x + 4, top + 50, 3.2, 2.4, 0.3);
+      });
+    }
+  } else if (s.item === 'toffee') {
+    for (let i = 0; i < 4; i += 1) {
+      const x = 46 + i * 34;
+      strokeAt(ctx, '#c89a6a', 2.6, () => {
+        ctx.moveTo(x, top + 78);
+        ctx.lineTo(x, top + 63);
+      });
+      fillAt(ctx, '#e6384f', () => ellipse(ctx, x, top + 55, 10, 10));
+      fillAt(ctx, '#b3273c', () => ellipse(ctx, x + 3, top + 58, 5, 4, 0.4));
+      fillAt(ctx, 'rgba(255,255,255,0.7)', () => ellipse(ctx, x - 3.4, top + 51, 3.2, 4.4, -0.4));
+    }
+  } else if (s.item === 'pretzel') {
+    for (let i = 0; i < 3; i += 1) {
+      const x = 50 + i * 50;
+      strokeAt(ctx, '#a8692a', 7, () => {
+        ellipse(ctx, x, top + 62, 15, 11);
+        ctx.moveTo(x - 9, top + 68);
+        ctx.quadraticCurveTo(x - 2, top + 52, x, top + 64);
+        ctx.quadraticCurveTo(x + 2, top + 52, x + 9, top + 68);
+      });
+      strokeAt(ctx, '#d99b4e', 4, () => {
+        ellipse(ctx, x, top + 62, 15, 11);
+        ctx.moveTo(x - 9, top + 68);
+        ctx.quadraticCurveTo(x - 2, top + 52, x, top + 64);
+        ctx.quadraticCurveTo(x + 2, top + 52, x + 9, top + 68);
+      });
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x - 6, top + 56, 1.5, 1.1));
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 5, top + 54, 1.4, 1));
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 1, top + 67, 1.5, 1.1));
+    }
   } else {
     for (let i = 0; i < 4; i += 1) {
       const x = 38 + i * 30;
@@ -215,13 +349,22 @@ function stall(ctx: Ctx, w: number, h: number, variant: number): void {
     }
   }
 
-  fillAt(ctx, '#3b2e44', () => rr(ctx, w / 2 - 58, top + 30, 116, 24, 8));
-  fillAt(ctx, '#fff6e6', () => rr(ctx, w / 2 - 55, top + 32, 110, 19, 6));
+  const signText = t(label || 'FRESH & TASTY').toUpperCase();
+  fillAt(ctx, '#3b2e44', () => rr(ctx, w / 2 - 62, top + 30, 124, 24, 8));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, w / 2 - 59, top + 32, 118, 19, 6));
   ctx.fillStyle = INK;
-  ctx.font = '800 13px "Baloo 2", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(t('FRESH & TASTY'), w / 2, top + 42);
+  let signSize = 13;
+  const setSignFont = (): void => {
+    ctx.font = `800 ${signSize}px "Baloo 2", system-ui, sans-serif`;
+  };
+  setSignFont();
+  while (ctx.measureText(signText).width > 108 && signSize > 8) {
+    signSize -= 0.5;
+    setSignFont();
+  }
+  ctx.fillText(signText, w / 2, top + 42);
 }
 
 function flowers(ctx: Ctx, w: number, h: number, variant: number): void {
@@ -847,7 +990,7 @@ const DRAWERS: Record<string, Drawer> = {
   tree: (ctx, w, h, variant) => tree(ctx, w, h, variant ?? 0),
   lamp: (ctx, w, h) => lamp(ctx, w, h),
   bench: (ctx, w, h) => bench(ctx, w, h),
-  stall: (ctx, w, h, variant) => stall(ctx, w, h, variant ?? 0),
+  stall: (ctx, w, h, variant, label) => stall(ctx, w, h, variant ?? 0, label),
   flowers: (ctx, w, h, variant) => flowers(ctx, w, h, variant ?? 0),
   topiary: (ctx, w, h, variant) => topiary(ctx, w, h, variant ?? 0),
   fence: (ctx, w, h) => fence(ctx, w, h),

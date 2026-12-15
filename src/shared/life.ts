@@ -1,6 +1,7 @@
 import type { ActionKind, Dir, EmoteKind, Item, ItemKind } from './protocol';
 import { HARVEST, HARVEST_SPOTS, harvestReach, spotCrop } from './harvest';
 import { FOOD_TRUCKS, NPC_WAYPOINTS, PROPS, isWalkable, moveWithCollision } from '../game/world';
+import { kioskByLabel } from './kiosks';
 
 /**
  * The park's shared lawn life: residents don't just wander — they meet up.
@@ -157,11 +158,6 @@ function standNear(x: number, y: number): Pt {
   return [x, y];
 }
 
-const SNACK_BY_LABEL: Record<string, ItemKind> = {
-  Popcorn: 'popcorn',
-  Lemonade: 'lemonade',
-  'Ice cream': 'icecream',
-};
 const SIT_AFTER_STALL = [
   'bench-5', 'bench-6', 'picnic-1', 'bench-7', 'bench-26', 'bench-28', 'bench-8',
   'bench-8', 'bench-12', 'bench-13', 'bench-12', 'bench-11', 'picnic-7', 'bench-24',
@@ -195,12 +191,13 @@ function buildScenes(): SceneDef[] {
   // Snack stalls: queue, buy, then go and sit down with it.
   const stalls = PROPS.filter((p) => p.kind === 'stall');
   stalls.forEach((stall, i) => {
-    const snack = SNACK_BY_LABEL[stall.label ?? ''] ?? (['popcorn', 'lemonade', 'icecream'] as ItemKind[])[i % 3];
+    const kiosk = kioskByLabel(stall.label);
+    const snack = kiosk?.menu[0] ?? (['popcorn', 'lemonade', 'icecream'] as ItemKind[])[i % 3];
     add({
       id: 'snack-stall-' + i, kind: 'snack', x: stall.x, y: stall.y, need: 2, pairOk: true,
       spots: [[stall.x, stall.y + 82], [stall.x + 58, stall.y + 122]],
       sitId: SIT_AFTER_STALL[i % SIT_AFTER_STALL.length],
-      targetId: 'stall-' + (stall.label ?? 'snacks').toLowerCase(), snack, facePt: [stall.x, stall.y - 100],
+      targetId: kiosk?.id ?? 'stall-' + (stall.label ?? 'snacks').toLowerCase(), snack, facePt: [stall.x, stall.y - 100],
     });
   });
   // Food trucks.

@@ -9,7 +9,23 @@ import type { ItemKind } from './protocol';
 
 export type HarvestKind = Exclude<
   ItemKind,
-  'fish' | 'plush' | 'trophy' | 'medal' | 'kite' | 'duck' | 'icecream' | 'popcorn' | 'lemonade' | 'scarf'
+  | 'fish'
+  | 'plush'
+  | 'trophy'
+  | 'medal'
+  | 'kite'
+  | 'duck'
+  | 'icecream'
+  | 'popcorn'
+  | 'lemonade'
+  | 'coffee'
+  | 'cake'
+  | 'burger'
+  | 'noodles'
+  | 'candyfloss'
+  | 'toffeeapple'
+  | 'pretzel'
+  | 'scarf'
 >;
 
 export interface HarvestDef {

@@ -73,6 +73,7 @@ import {
   type Visitor,
 } from '../shared/protocol';
 import { initLife, stepLife, type LifeFx, type LifeNpc, type LifeStep } from '../shared/life';
+import { SNACK_INFO, SNACK_KINDS, isSnackKind, kioskById, kioskByLabel, type SnackKind } from '../shared/kiosks';
 import { loadProfile, saveWallet } from '../data/profile';
 import {
   DEFAULT_LOOK,
@@ -239,16 +240,6 @@ interface RideDef {
   blurb: string;
 }
 
-/** Snacks sold around the park, with their coin prices. */
-export type SnackKind = 'icecream' | 'popcorn' | 'lemonade';
-const SNACK_PRICES: Record<SnackKind, number> = { icecream: 2, popcorn: 3, lemonade: 2 };
-const ALL_SNACKS: SnackKind[] = ['icecream', 'popcorn', 'lemonade'];
-const SNACK_LABELS: Record<SnackKind, string> = { icecream: 'Ice cream', popcorn: 'Popcorn', lemonade: 'Lemonade' };
-const SNACK_NOTES: Record<SnackKind, string> = {
-  icecream: 'A strawberry swirl in a crisp waffle cone.',
-  popcorn: 'A warm paper cone, buttered and salted.',
-  lemonade: 'Ice-cold and freshly squeezed, with a lemon wheel.',
-};
 
 /** A wandering vendor looping a route, pushing their cart ahead of them. */
 interface VendorDef {
@@ -506,12 +497,12 @@ function rideGateTexture(name: string, icon: string): HTMLCanvasElement {
 function vendorCartTexture(kind: SnackKind): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(120, 96);
   const base = 88;
-  const schemes: Record<SnackKind, { a: string; b: string; sign: string }> = {
+  const schemes: Partial<Record<SnackKind, { a: string; b: string; sign: string }>> = {
     icecream: { a: '#ff8fb3', b: '#fff0f5', sign: 'ICE CREAM' },
     popcorn: { a: '#ff6b6b', b: '#fff6e6', sign: 'POPCORN' },
     lemonade: { a: '#ffc857', b: '#fff3cf', sign: 'LEMONADE' },
   };
-  const s = schemes[kind];
+  const s = schemes[kind] ?? schemes.popcorn!;
   fillAt(ctx, 'rgba(52,38,63,0.18)', () => ellipse(ctx, 60, base, 46, 8));
   for (const wx of [28, 92]) {
     fillAt(ctx, '#3c3346', () => ellipse(ctx, wx, base - 4, 9, 9));
@@ -1147,6 +1138,10 @@ class ParkScene extends Phaser.Scene {
         key = `prop-signpost-${p.x}-${p.y}`;
       } else if (p.kind === 'hereboard') {
         key = 'prop-hereboard-' + (p.label || 'park').replace(/\s+/g, '');
+      } else if (p.kind === 'stall') {
+        // Each venue paints its own sign and counter treats, so two stalls
+        // that share a variant must not share a texture.
+        key = 'prop-stall-' + (p.label || String(variant)).toLowerCase().replace(/\s+/g, '-');
       }
       if (!built.has(key) && !this.textures.exists(key)) {
         const texture = buildPropTexture(p.kind, variant, label).texture;
@@ -3082,6 +3077,23 @@ class ParkScene extends Phaser.Scene {
           prompt: { kind: 'buy', label: t('Order at the food truck'), target: truck.id, icon: '🚚' },
         });
     }
+    for (const prop of PROPS) {
+      if (prop.kind !== 'stall') continue;
+      const kiosk = kioskByLabel(prop.label);
+      if (!kiosk) continue;
+      const d = Math.hypot(prop.x - x, prop.y + 52 - y);
+      if (d < 128) {
+        options.push({
+          d: d - 62,
+          prompt: {
+            kind: 'buy',
+            label: t('Order at the {name}', { name: t(kiosk.venue) }),
+            target: kiosk.id,
+            icon: kiosk.icon,
+          },
+        });
+      }
+    }
     for (const ride of Object.values(RIDES)) {
       const d = Math.hypot(ride.x - x, ride.y - y);
       if (d < 130) {
@@ -3157,29 +3169,36 @@ class ParkScene extends Phaser.Scene {
   private openSnackMenu(target: string): void {
     const vendor = this.vendors.find((v) => v.def.id === target);
     const truck = FOOD_TRUCKS.find((t) => t.id === target);
-    if (!vendor && !truck) return;
-    const menu = vendor ? vendor.def.menu : ALL_SNACKS;
+    const kiosk = kioskById(target);
+    if (!vendor && !truck && !kiosk) return;
+    const menu: SnackKind[] = kiosk ? kiosk.menu : vendor ? vendor.def.menu : ['icecream', 'popcorn', 'lemonade'];
     const coins = this.wallet.coins;
-    const blurb = vendor
-      ? t('{name} pushes their cart all over the park. What will it be?', { name: vendor.def.name })
-      : t('Hot drinks, cold drinks and everything in between — straight off the grill.');
+    const blurb = kiosk
+      ? t(kiosk.blurb)
+      : vendor
+        ? t('{name} pushes their cart all over the park. What will it be?', { name: vendor.def.name })
+        : t('Hot drinks, cold drinks and everything in between — straight off the grill.');
     openModal({
-      title: vendor ? t('Snacks with {name}', { name: vendor.def.name }) : t('The food truck'),
-      eyebrow: vendor ? t('WANDERING SNACK CART') : t('FOOD TRUCK'),
+      title: kiosk
+        ? t(kiosk.title)
+        : vendor
+          ? t('Snacks with {name}', { name: vendor.def.name })
+          : t('The food truck'),
+      eyebrow: kiosk ? t(kiosk.eyebrow) : vendor ? t('WANDERING SNACK CART') : t('FOOD TRUCK'),
       body:
         '<div class="snack-menu-head">' +
-        '<span class="snack-menu-badge" aria-hidden="true">' + (vendor ? '🛒' : '🚚') + '</span>' +
+        '<span class="snack-menu-badge" aria-hidden="true">' + (kiosk ? kiosk.icon : vendor ? '🛒' : '🚚') + '</span>' +
         '<div class="snack-menu-copy"><p class="snack-menu-blurb">' + blurb + '</p>' +
         '<span class="snack-menu-wallet">⭐ <strong>' + coins + '</strong> ' + t('coins') + '</span></div>' +
         '</div>',
       layout: 'menu',
       actions: [
         ...menu.map((kind) => ({
-          label: t(SNACK_LABELS[kind]),
+          label: t(SNACK_INFO[kind].label),
           icon: ITEM_ICONS[kind],
-          note: t(SNACK_NOTES[kind]),
-          price: SNACK_PRICES[kind] + ' ⭐',
-          short: SNACK_PRICES[kind] > coins,
+          note: t(SNACK_INFO[kind].note),
+          price: SNACK_INFO[kind].price + ' ⭐',
+          short: SNACK_INFO[kind].price > coins,
           onClick: () => this.buySnack(target, kind),
         })),
         { label: t('Maybe later'), secondary: true },
@@ -3211,7 +3230,7 @@ class ParkScene extends Phaser.Scene {
   }
 
   private buySnack(target: string, kind: SnackKind): void {
-    const price = SNACK_PRICES[kind];
+    const price = SNACK_INFO[kind].price;
     const next = spendCoins(this.wallet, price);
     if (!next) {
       parkAudio.sfx('oops');
@@ -3709,7 +3728,7 @@ class ParkScene extends Phaser.Scene {
   /** Lay the visitor's carried snacks out on the blanket while they sit (feedback 6.5). */
   private spreadPicnicFood(spot: Spot): string {
     this.clearPicnicFood();
-    const foodKinds: ItemKind[] = ['popcorn', 'icecream', 'lemonade', 'apple', 'orange', 'pear', 'cherry', 'lemon', 'peach', 'persimmon', 'strawberry', 'blueberry'];
+    const foodKinds: ItemKind[] = [...SNACK_KINDS, 'apple', 'orange', 'pear', 'cherry', 'lemon', 'peach', 'persimmon', 'strawberry', 'blueberry'];
     const carried = foodKinds.filter((k) => this.myItems.some((i) => i.kind === k));
     const shown = carried.slice(0, 4);
     const spread = [-48, -16, 16, 48];
@@ -3841,7 +3860,7 @@ class ParkScene extends Phaser.Scene {
    *  item lands in the visitor's bag (checked with the friend tick). */
   private stampHeldItems(): void {
     for (const item of this.myItems) {
-      if ((ALL_SNACKS as string[]).includes(item.kind)) this.grantStamp('food-' + item.kind);
+      if (isSnackKind(item.kind)) this.grantStamp('food-' + item.kind);
       else if (item.kind === 'fish') this.grantStamp('fish');
       else if (item.kind === 'scarf') this.grantStamp('scarf');
       else if (item.kind in HARVEST) this.grantStamp('fruit-' + item.kind);
@@ -5360,7 +5379,7 @@ class ParkScene extends Phaser.Scene {
       if (item.kind !== 'fish' && !this.textures.exists(key)) {
         if ((item.kind as string) in HARVEST) {
           this.textures.addCanvas(key, harvestItemTexture(item.kind as HarvestKind, item.variant));
-        } else if (item.kind === 'icecream' || item.kind === 'popcorn' || item.kind === 'lemonade' || item.kind === 'scarf') {
+        } else if (isSnackKind(item.kind) || item.kind === 'scarf') {
           this.textures.addCanvas(key, snackTexture(item.kind));
         }
       }

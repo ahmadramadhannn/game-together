@@ -320,13 +320,13 @@ const stalls: PropDef[] = [
   { kind: 'stall', x: 1660, y: 1390, variant: 0, label: 'Popcorn' },
   { kind: 'stall', x: 1870, y: 1390, variant: 1, label: 'Lemonade' },
   { kind: 'stall', x: 2080, y: 1390, variant: 2, label: 'Ice cream' },
-  { kind: 'stall', x: 2290, y: 1390, variant: 3, label: 'Balloons' },
+  { kind: 'stall', x: 2290, y: 1390, variant: 3, label: 'Cafe' },
   // East Gardens stalls continue the snack lane (variants cycle the schemes).
   { kind: 'stall', x: 3620, y: 1390, variant: 4, label: 'Candy floss' },
   { kind: 'stall', x: 3930, y: 1390, variant: 5, label: 'Toffee apples' },
   // Far East Gardens stalls keep the high street's snack run going.
   { kind: 'stall', x: 4850, y: 1390, variant: 4, label: 'Pretzels' },
-  { kind: 'stall', x: 5450, y: 1390, variant: 5, label: 'Balloons' },
+  { kind: 'stall', x: 5450, y: 1390, variant: 5, label: 'Restaurant' },
   { kind: 'stall', x: 6400, y: 1390, variant: 6, label: 'Popcorn' },
   { kind: 'stall', x: 7000, y: 1390, variant: 7, label: 'Lemonade' },
   { kind: 'stall', x: 7900, y: 1390, variant: 8, label: 'Ice cream' },

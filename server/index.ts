@@ -24,6 +24,7 @@ import { HARVEST, spotById, spotCrop } from '../src/shared/harvest';
 import { FLY_CRUISE_ALT, FLY_HOVER_ALT, normalizeLook, vehicleFlies, vehicleWanderSpeed } from '../src/data/customization';
 import { SPAWN, WORLD, isWalkable } from '../src/game/world';
 import { initLife, stepLife, type LifeFx, type LifeNpc } from '../src/shared/life';
+import { BUYABLE_KINDS } from '../src/shared/kiosks';
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -49,7 +50,6 @@ let joinSeq = 0;
 /** The park keeps a shared tally of what everyone has been up to today. */
 const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
 
-const SNACKS = ['icecream', 'popcorn', 'lemonade', 'scarf'];
 
 
 function personOf(g: Guest): Person {
@@ -185,7 +185,7 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
   } else if (msg.action === 'buy') {
     // The visitor's client says which snack it bought; only real snacks pass.
     const kind = msg.item?.kind;
-    if (kind && SNACKS.includes(kind)) {
+    if (kind && BUYABLE_KINDS.includes(kind)) {
       item = { id: 'item-' + now, kind, variant: 'classic' };
       tally.buy += 1;
     }

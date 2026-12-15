@@ -89,10 +89,17 @@ export type ItemKind =
   | 'flower'
   | 'blossom'
   | 'winterberry'
-  // Snacks bought from vendors and food trucks.
+  // Snacks bought from vendors, food trucks and the park's food kiosks.
   | 'icecream'
   | 'popcorn'
   | 'lemonade'
+  | 'coffee'
+  | 'cake'
+  | 'burger'
+  | 'noodles'
+  | 'candyfloss'
+  | 'toffeeapple'
+  | 'pretzel'
   // Souvenirs from the matchday kiosk.
   | 'scarf'
   // Prizes won at the game booths.
@@ -119,6 +126,13 @@ export const ITEM_ICONS: Record<ItemKind, string> = {
   icecream: '🍦',
   popcorn: '🍿',
   lemonade: '🥤',
+  coffee: '☕',
+  cake: '🍰',
+  burger: '🍔',
+  noodles: '🍜',
+  candyfloss: '🍭',
+  toffeeapple: '🍎',
+  pretzel: '🥨',
   scarf: '🧣',
   plush: '🧸',
   trophy: '🏆',
@@ -144,6 +158,13 @@ export const ITEM_NAMES: Record<ItemKind, string> = {
   icecream: 'an ice cream',
   popcorn: 'popcorn',
   lemonade: 'a lemonade',
+  coffee: 'a coffee',
+  cake: 'a slice of cake',
+  burger: 'a burger',
+  noodles: 'a bowl of noodles',
+  candyfloss: 'candy floss',
+  toffeeapple: 'a toffee apple',
+  pretzel: 'a pretzel',
   scarf: 'a team scarf',
   plush: 'a plush bear',
   trophy: 'a trophy',
