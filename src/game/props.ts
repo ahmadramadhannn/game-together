@@ -1,5 +1,6 @@
 import { canvasOf, dropShadow, ellipse, fillAt, mulberry32, rgba, rr, shade, star, strokeAt, type Ctx } from './art';
 import { t } from '../i18n';
+import { kioskByLabel } from '../shared/kiosks';
 
 const INK = '#34263f';
 const CREAM = '#fff6e6';
@@ -148,223 +149,290 @@ function stall(ctx: Ctx, w: number, h: number, variant: number, label = ''): voi
     Balloons: { a: GRAPE, b: '#f1e6ff', item: 'balloon' },
   };
   const s = (label && byLabel[label]) || schemes[variant % schemes.length];
-  const top = base - 148;
+  const top = base - 178;
+  const icon = kioskByLabel(label)?.icon ?? (s.item === 'balloon' ? '🎈' : '🍿');
 
+  // Corner posts run the full height so the banner can hang between them.
   fillAt(ctx, '#8a6748', () => {
-    rr(ctx, 16, top + 42, 8, 100, 3);
-    rr(ctx, w - 24, top + 42, 8, 100, 3);
+    rr(ctx, 16, top - 12, 8, 190, 3);
+    rr(ctx, w - 24, top - 12, 8, 190, 3);
+  });
+  fillAt(ctx, '#a97c51', () => {
+    rr(ctx, 17, top - 12, 3, 190, 2);
+    rr(ctx, w - 23, top - 12, 3, 190, 2);
   });
 
+  // The venue banner: a saturated fabric board with a scalloped hem, the
+  // stall's own icon and its name — the thing you read from across the lane.
+  const bx = 22;
+  const bw = w - 44;
+  const by = top - 6;
+  const bh = 40;
+  strokeAt(ctx, 'rgba(52,38,63,0.4)', 1.6, () => {
+    ctx.moveTo(20, top - 12);
+    ctx.lineTo(bx + 6, by + 2);
+    ctx.moveTo(w - 20, top - 12);
+    ctx.lineTo(bx + bw - 6, by + 2);
+  });
+  fillAt(ctx, shade(s.a, -28), () => rr(ctx, bx - 2, by - 2, bw + 4, bh + 6, 8));
+  fillAt(ctx, s.a, () => rr(ctx, bx, by, bw, bh, 6));
+  fillAt(ctx, 'rgba(255,255,255,0.18)', () => rr(ctx, bx, by, bw, 12, 6));
+  fillAt(ctx, s.a, () => {
+    const n = 6;
+    for (let i = 0; i < n; i += 1) {
+      const cx = bx + (bw / n) * (i + 0.5);
+      ellipse(ctx, cx, by + bh, bw / n / 2 - 1, 6);
+    }
+  });
+  fillAt(ctx, shade(s.a, -28), () => {
+    const n = 6;
+    for (let i = 0; i < n; i += 1) {
+      const cx = bx + (bw / n) * (i + 0.5);
+      ellipse(ctx, cx, by + bh + 3, bw / n / 2 - 2, 3);
+    }
+  });
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '22px "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+  ctx.fillText(icon, bx + 22, by + bh / 2 + 1);
+  const signText = t(label || 'FRESH & TASTY').toUpperCase();
+  ctx.fillStyle = CREAM;
+  let signSize = 16;
+  const setSignFont = (): void => {
+    ctx.font = `800 ${signSize}px "Baloo 2", system-ui, sans-serif`;
+  };
+  setSignFont();
+  const maxW = bw - 52;
+  while (ctx.measureText(signText).width > maxW && signSize > 8) {
+    signSize -= 0.5;
+    setSignFont();
+  }
+  ctx.fillText(signText, bx + 34 + maxW / 2, by + bh / 2 + 1);
+
+  // Striped awning, raised high so there is an open serving window beneath
+  // it where the stall's vendor actually stands.
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(8, top + 44);
-  ctx.lineTo(w - 8, top + 44);
-  ctx.lineTo(w - 22, top + 76);
-  ctx.lineTo(22, top + 76);
+  ctx.moveTo(8, top + 40);
+  ctx.lineTo(w - 8, top + 40);
+  ctx.lineTo(w - 22, top + 68);
+  ctx.lineTo(22, top + 68);
   ctx.closePath();
   ctx.clip();
   const stripe = (w - 8) / 8;
   for (let i = 0; i < 8; i += 1) {
     ctx.fillStyle = i % 2 === 0 ? s.a : s.b;
-    ctx.fillRect(8 + i * stripe, top + 40, stripe + 1, 40);
+    ctx.fillRect(8 + i * stripe, top + 36, stripe + 1, 36);
   }
   ctx.restore();
   fillAt(ctx, s.a, () => {
     for (let i = 0; i < 8; i += 1) {
       const x = 8 + stripe * (i + 0.5);
-      ellipse(ctx, x, top + 76, stripe / 2 - 1, 7);
+      ellipse(ctx, x, top + 68, stripe / 2 - 1, 7);
     }
   });
-  fillAt(ctx, rgba('#34263f', 0.16), () => rr(ctx, 22, top + 72, w - 44, 4, 2));
+  fillAt(ctx, rgba('#34263f', 0.16), () => rr(ctx, 22, top + 64, w - 44, 4, 2));
 
-  fillAt(ctx, '#c89a6a', () => rr(ctx, 14, top + 78, w - 28, 16, 5));
-  fillAt(ctx, '#a97c51', () => rr(ctx, 20, top + 94, w - 40, 50, 6));
-  fillAt(ctx, '#f7e4c2', () => rr(ctx, 28, top + 100, w - 56, 38, 5));
-  fillAt(ctx, rgba('#ffffff', 0.4), () => rr(ctx, 28, top + 100, w - 56, 6, 3));
+  // Counter: a thick top board and a panelled front dressed with bunting and
+  // a little chalk menu, so no stall reads as an empty box.
+  fillAt(ctx, '#c89a6a', () => rr(ctx, 14, top + 112, w - 28, 14, 5));
+  fillAt(ctx, 'rgba(255,255,255,0.35)', () => rr(ctx, 14, top + 112, w - 28, 4, 2));
+  fillAt(ctx, '#a97c51', () => rr(ctx, 20, top + 126, w - 40, 50, 6));
+  fillAt(ctx, s.b, () => rr(ctx, 28, top + 132, w - 56, 38, 5));
+  strokeAt(ctx, rgba('#34263f', 0.08), 1.4, () => {
+    for (let x = 46; x < w - 30; x += 18) {
+      ctx.moveTo(x, top + 134);
+      ctx.lineTo(x, top + 168);
+    }
+  });
+  // Bunting sagging across the counter front.
+  strokeAt(ctx, 'rgba(52,38,63,0.35)', 1.2, () => {
+    ctx.moveTo(30, top + 136);
+    ctx.quadraticCurveTo(w / 2, top + 146, w - 30, top + 136);
+  });
+  const flagCols = [s.a, CORAL, SUN, MINT, SKY, GRAPE];
+  for (let i = 0; i < 7; i += 1) {
+    const ft = (i + 0.5) / 7;
+    const fx = 30 + (w - 60) * ft;
+    const fy = top + 136 + Math.sin(Math.PI * ft) * 9;
+    fillAt(ctx, flagCols[i % flagCols.length], () => {
+      ctx.moveTo(fx - 5, fy);
+      ctx.lineTo(fx + 5, fy);
+      ctx.lineTo(fx, fy + 9);
+      ctx.closePath();
+    });
+  }
+  // Chalk menu board on the counter front.
+  fillAt(ctx, '#3b2e44', () => rr(ctx, w / 2 - 34, top + 148, 68, 20, 4));
+  strokeAt(ctx, 'rgba(255,246,230,0.8)', 1.4, () => {
+    ctx.moveTo(w / 2 - 26, top + 155);
+    ctx.lineTo(w / 2 + 12, top + 155);
+    ctx.moveTo(w / 2 - 26, top + 161);
+    ctx.lineTo(w / 2 + 4, top + 161);
+  });
+  ctx.font = '11px "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+  ctx.fillText(icon, w / 2 + 22, top + 158);
 
+  // Counter treats cluster to the left and right, leaving the middle of the
+  // serving window clear for the vendor.
+  const ty = top + 44;
   if (s.item === 'pop') {
-    for (let i = 0; i < 3; i += 1) {
-      const x = 44 + i * 38;
+    for (const [i, x] of [40, 64, 150].entries()) {
       fillAt(ctx, i % 2 ? CREAM : CORAL, () => {
-        ctx.moveTo(x - 10, top + 78);
-        ctx.lineTo(x + 10, top + 78);
-        ctx.lineTo(x + 6, top + 56);
-        ctx.lineTo(x - 6, top + 56);
+        ctx.moveTo(x - 10, ty + 78);
+        ctx.lineTo(x + 10, ty + 78);
+        ctx.lineTo(x + 6, ty + 56);
+        ctx.lineTo(x - 6, ty + 56);
         ctx.closePath();
       });
-      fillAt(ctx, '#fff0b8', () => ellipse(ctx, x, top + 56, 8, 5));
+      fillAt(ctx, '#fff0b8', () => ellipse(ctx, x, ty + 56, 8, 5));
     }
   } else if (s.item === 'lemon') {
-    fillAt(ctx, 'rgba(255,255,255,0.55)', () => rr(ctx, 38, top + 44, 24, 36, 6));
+    fillAt(ctx, 'rgba(255,255,255,0.55)', () => rr(ctx, 38, ty + 44, 24, 36, 6));
     fillAt(ctx, '#ffd94a', () => {
-      ellipse(ctx, 50, top + 66, 9, 6);
-      ellipse(ctx, 56, top + 72, 7, 5, 0.5);
-      ellipse(ctx, 43, top + 73, 6, 4.5, -0.4);
+      ellipse(ctx, 50, ty + 66, 9, 6);
+      ellipse(ctx, 56, ty + 72, 7, 5, 0.5);
+      ellipse(ctx, 43, ty + 73, 6, 4.5, -0.4);
     });
-    fillAt(ctx, '#6fbf7e', () => ellipse(ctx, 56, top + 44, 4, 2, -0.6));
+    fillAt(ctx, '#6fbf7e', () => ellipse(ctx, 56, ty + 44, 4, 2, -0.6));
+    fillAt(ctx, 'rgba(255,255,255,0.55)', () => rr(ctx, 138, ty + 56, 16, 24, 4));
+    fillAt(ctx, '#ffd94a', () => ellipse(ctx, 146, ty + 72, 6, 4));
   } else if (s.item === 'ice') {
-    for (let i = 0; i < 3; i += 1) {
-      const x = 42 + i * 38;
+    for (const [i, x] of [40, 64, 150].entries()) {
       fillAt(ctx, '#d9a066', () => {
-        ctx.moveTo(x - 6, top + 58);
-        ctx.lineTo(x + 6, top + 58);
-        ctx.lineTo(x, top + 78);
+        ctx.moveTo(x - 6, ty + 58);
+        ctx.lineTo(x + 6, ty + 58);
+        ctx.lineTo(x, ty + 78);
         ctx.closePath();
       });
-      fillAt(ctx, ['#ffb3c1', '#a8e6cf', '#ffe29a'][i], () => ellipse(ctx, x, top + 52, 8, 9));
-      fillAt(ctx, '#ffffff', () => ellipse(ctx, x - 2, top + 49, 3, 2, -0.5));
+      fillAt(ctx, ['#ffb3c1', '#a8e6cf', '#ffe29a'][i], () => ellipse(ctx, x, ty + 52, 8, 9));
+      fillAt(ctx, '#ffffff', () => ellipse(ctx, x - 2, ty + 49, 3, 2, -0.5));
     }
   } else if (s.item === 'coffee') {
-    // Two steaming cups and a slice of cake on the counter.
-    for (const [i, x] of [54, 90].entries()) {
-      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x, top + 77, 13, 3));
-      fillAt(ctx, '#fffaf0', () => rr(ctx, x - 9, top + 59, 18, 16, 5));
-      strokeAt(ctx, '#fffaf0', 2.4, () => ctx.arc(x + 10, top + 67, 4.4, -Math.PI / 2, Math.PI / 2));
-      fillAt(ctx, '#8a5a3a', () => ellipse(ctx, x, top + 60, 8, 2.6));
-      fillAt(ctx, '#d9a06a', () => ellipse(ctx, x, top + 60, 5, 1.7));
+    for (const [i, x] of [46, 150].entries()) {
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x, ty + 77, 13, 3));
+      fillAt(ctx, '#fffaf0', () => rr(ctx, x - 9, ty + 59, 18, 16, 5));
+      strokeAt(ctx, '#fffaf0', 2.4, () => ctx.arc(x + 10, ty + 67, 4.4, -Math.PI / 2, Math.PI / 2));
+      fillAt(ctx, '#8a5a3a', () => ellipse(ctx, x, ty + 60, 8, 2.6));
+      fillAt(ctx, '#d9a06a', () => ellipse(ctx, x, ty + 60, 5, 1.7));
       strokeAt(ctx, 'rgba(255,255,255,0.75)', 1.6, () => {
         const sway = i === 0 ? -1 : 1;
-        ctx.moveTo(x - 4, top + 55);
-        ctx.quadraticCurveTo(x - 4 + sway * 6, top + 50, x - 4, top + 45);
-        ctx.moveTo(x + 3, top + 54);
-        ctx.quadraticCurveTo(x + 3 - sway * 5, top + 49, x + 3, top + 44);
+        ctx.moveTo(x - 4, ty + 55);
+        ctx.quadraticCurveTo(x - 4 + sway * 6, ty + 50, x - 4, ty + 45);
+        ctx.moveTo(x + 3, ty + 54);
+        ctx.quadraticCurveTo(x + 3 - sway * 5, ty + 49, x + 3, ty + 44);
       });
     }
     fillAt(ctx, '#fff4dc', () => {
-      ctx.moveTo(122, top + 78);
-      ctx.lineTo(144, top + 78);
-      ctx.lineTo(136, top + 58);
+      ctx.moveTo(132, ty + 78);
+      ctx.lineTo(154, ty + 78);
+      ctx.lineTo(146, ty + 58);
       ctx.closePath();
     });
     fillAt(ctx, '#ff9eb5', () => {
-      ctx.moveTo(131, top + 66);
-      ctx.lineTo(140, top + 68);
-      ctx.lineTo(136, top + 58);
+      ctx.moveTo(141, ty + 66);
+      ctx.lineTo(150, ty + 68);
+      ctx.lineTo(146, ty + 58);
       ctx.closePath();
     });
-    fillAt(ctx, '#d63d4f', () => ellipse(ctx, 136, top + 56, 3.4, 3.4));
-    fillAt(ctx, 'rgba(255,255,255,0.55)', () => ellipse(ctx, 128, top + 76, 6, 4, -0.3));
+    fillAt(ctx, '#d63d4f', () => ellipse(ctx, 146, ty + 56, 3.4, 3.4));
   } else if (s.item === 'dish') {
-    // A noodle bowl with steam beside a stacked burger.
     fillAt(ctx, '#fffaf0', () => {
-      ctx.moveTo(40, top + 60);
-      ctx.lineTo(88, top + 60);
-      ctx.quadraticCurveTo(86, top + 78, 64, top + 78);
-      ctx.quadraticCurveTo(42, top + 78, 40, top + 60);
+      ctx.moveTo(34, ty + 60);
+      ctx.lineTo(80, ty + 60);
+      ctx.quadraticCurveTo(78, ty + 78, 57, ty + 78);
+      ctx.quadraticCurveTo(36, ty + 78, 34, ty + 60);
       ctx.closePath();
     });
-    fillAt(ctx, '#e2574c', () => rr(ctx, 46, top + 69, 36, 4, 2));
+    fillAt(ctx, '#e2574c', () => rr(ctx, 40, ty + 69, 34, 4, 2));
     fillAt(ctx, '#ffd166', () => {
-      ellipse(ctx, 54, top + 59, 9, 4, 0.3);
-      ellipse(ctx, 66, top + 58, 9, 4, -0.2);
-      ellipse(ctx, 76, top + 59, 7, 3.5, 0.1);
+      ellipse(ctx, 47, ty + 59, 8, 4, 0.3);
+      ellipse(ctx, 58, ty + 58, 8, 4, -0.2);
+      ellipse(ctx, 68, ty + 59, 6, 3.5, 0.1);
     });
     fillAt(ctx, '#6fbf7e', () => {
-      ellipse(ctx, 58, top + 55, 3, 1.6);
-      ellipse(ctx, 72, top + 55, 3, 1.6);
+      ellipse(ctx, 51, ty + 55, 3, 1.6);
+      ellipse(ctx, 64, ty + 55, 3, 1.6);
     });
-    fillAt(ctx, '#fff6e6', () => ellipse(ctx, 64, top + 53, 4.4, 3.4));
     strokeAt(ctx, 'rgba(255,255,255,0.75)', 1.6, () => {
-      ctx.moveTo(56, top + 50);
-      ctx.quadraticCurveTo(52, top + 44, 57, top + 39);
-      ctx.moveTo(70, top + 50);
-      ctx.quadraticCurveTo(74, top + 44, 69, top + 39);
+      ctx.moveTo(49, ty + 50);
+      ctx.quadraticCurveTo(45, ty + 44, 50, ty + 39);
+      ctx.moveTo(63, ty + 50);
+      ctx.quadraticCurveTo(67, ty + 44, 62, ty + 39);
     });
-    // Burger on the right.
-    fillAt(ctx, '#d99a58', () => rr(ctx, 112, top + 69, 32, 9, 4));
-    fillAt(ctx, '#7a4a2e', () => rr(ctx, 110, top + 63, 36, 6, 3));
+    fillAt(ctx, '#d99a58', () => rr(ctx, 130, ty + 69, 32, 9, 4));
+    fillAt(ctx, '#7a4a2e', () => rr(ctx, 128, ty + 63, 36, 6, 3));
     fillAt(ctx, '#ffc857', () => {
-      ctx.moveTo(112, top + 63);
-      ctx.lineTo(144, top + 63);
-      ctx.lineTo(138, top + 68);
-      ctx.lineTo(126, top + 64);
-      ctx.lineTo(118, top + 68);
+      ctx.moveTo(130, ty + 63);
+      ctx.lineTo(162, ty + 63);
+      ctx.lineTo(156, ty + 68);
+      ctx.lineTo(144, ty + 64);
+      ctx.lineTo(136, ty + 68);
       ctx.closePath();
     });
-    fillAt(ctx, '#6fbf7e', () => ellipse(ctx, 128, top + 61, 17, 3.4));
-    fillAt(ctx, '#e0a35f', () => ellipse(ctx, 128, top + 56, 16, 9));
+    fillAt(ctx, '#6fbf7e', () => ellipse(ctx, 146, ty + 61, 17, 3.4));
+    fillAt(ctx, '#e0a35f', () => ellipse(ctx, 146, ty + 56, 16, 9));
     fillAt(ctx, '#fff3d0', () => {
-      ellipse(ctx, 121, top + 53, 1.6, 1);
-      ellipse(ctx, 128, top + 51, 1.6, 1);
-      ellipse(ctx, 135, top + 53, 1.6, 1);
+      ellipse(ctx, 139, ty + 53, 1.6, 1);
+      ellipse(ctx, 146, ty + 51, 1.6, 1);
+      ellipse(ctx, 153, ty + 53, 1.6, 1);
     });
   } else if (s.item === 'floss') {
-    for (let i = 0; i < 3; i += 1) {
-      const x = 52 + i * 48;
+    for (const x of [42, 66, 150]) {
       strokeAt(ctx, '#c89a6a', 2.4, () => {
-        ctx.moveTo(x, top + 78);
-        ctx.lineTo(x, top + 61);
+        ctx.moveTo(x, ty + 78);
+        ctx.lineTo(x, ty + 61);
       });
       fillAt(ctx, '#ffb3d1', () => {
-        ellipse(ctx, x - 6, top + 53, 10, 9);
-        ellipse(ctx, x + 6, top + 52, 10, 9);
-        ellipse(ctx, x, top + 46, 10, 10);
-        ellipse(ctx, x, top + 56, 9, 7);
+        ellipse(ctx, x - 6, ty + 53, 10, 9);
+        ellipse(ctx, x + 6, ty + 52, 10, 9);
+        ellipse(ctx, x, ty + 46, 10, 10);
+        ellipse(ctx, x, ty + 56, 9, 7);
       });
       fillAt(ctx, '#ffe0ec', () => {
-        ellipse(ctx, x - 4, top + 42, 4.6, 3.2, -0.4);
-        ellipse(ctx, x + 4, top + 50, 3.2, 2.4, 0.3);
+        ellipse(ctx, x - 4, ty + 42, 4.6, 3.2, -0.4);
+        ellipse(ctx, x + 4, ty + 50, 3.2, 2.4, 0.3);
       });
     }
   } else if (s.item === 'toffee') {
-    for (let i = 0; i < 4; i += 1) {
-      const x = 46 + i * 34;
+    for (const x of [38, 60, 140, 162]) {
       strokeAt(ctx, '#c89a6a', 2.6, () => {
-        ctx.moveTo(x, top + 78);
-        ctx.lineTo(x, top + 63);
+        ctx.moveTo(x, ty + 78);
+        ctx.lineTo(x, ty + 63);
       });
-      fillAt(ctx, '#e6384f', () => ellipse(ctx, x, top + 55, 10, 10));
-      fillAt(ctx, '#b3273c', () => ellipse(ctx, x + 3, top + 58, 5, 4, 0.4));
-      fillAt(ctx, 'rgba(255,255,255,0.7)', () => ellipse(ctx, x - 3.4, top + 51, 3.2, 4.4, -0.4));
+      fillAt(ctx, '#e6384f', () => ellipse(ctx, x, ty + 55, 10, 10));
+      fillAt(ctx, '#b3273c', () => ellipse(ctx, x + 3, ty + 58, 5, 4, 0.4));
+      fillAt(ctx, 'rgba(255,255,255,0.7)', () => ellipse(ctx, x - 3.4, ty + 51, 3.2, 4.4, -0.4));
     }
   } else if (s.item === 'pretzel') {
-    for (let i = 0; i < 3; i += 1) {
-      const x = 50 + i * 50;
+    for (const x of [48, 150]) {
       strokeAt(ctx, '#a8692a', 7, () => {
-        ellipse(ctx, x, top + 62, 15, 11);
-        ctx.moveTo(x - 9, top + 68);
-        ctx.quadraticCurveTo(x - 2, top + 52, x, top + 64);
-        ctx.quadraticCurveTo(x + 2, top + 52, x + 9, top + 68);
+        ellipse(ctx, x, ty + 62, 15, 11);
+        ctx.moveTo(x - 9, ty + 68);
+        ctx.quadraticCurveTo(x - 2, ty + 52, x, ty + 64);
+        ctx.quadraticCurveTo(x + 2, ty + 52, x + 9, ty + 68);
       });
       strokeAt(ctx, '#d99b4e', 4, () => {
-        ellipse(ctx, x, top + 62, 15, 11);
-        ctx.moveTo(x - 9, top + 68);
-        ctx.quadraticCurveTo(x - 2, top + 52, x, top + 64);
-        ctx.quadraticCurveTo(x + 2, top + 52, x + 9, top + 68);
+        ellipse(ctx, x, ty + 62, 15, 11);
+        ctx.moveTo(x - 9, ty + 68);
+        ctx.quadraticCurveTo(x - 2, ty + 52, x, ty + 64);
+        ctx.quadraticCurveTo(x + 2, ty + 52, x + 9, ty + 68);
       });
-      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x - 6, top + 56, 1.5, 1.1));
-      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 5, top + 54, 1.4, 1));
-      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 1, top + 67, 1.5, 1.1));
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x - 6, ty + 56, 1.5, 1.1));
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 5, ty + 54, 1.4, 1));
+      fillAt(ctx, '#fffaf0', () => ellipse(ctx, x + 1, ty + 67, 1.5, 1.1));
     }
   } else {
-    for (let i = 0; i < 4; i += 1) {
-      const x = 38 + i * 30;
+    for (const [i, x] of [36, 58, 142, 164].entries()) {
       const cols = [CORAL, SUN, MINT, SKY][i];
       strokeAt(ctx, 'rgba(52,38,63,0.3)', 1, () => {
-        ctx.moveTo(x, top + 78);
-        ctx.quadraticCurveTo(x + (i % 2 ? 8 : -8), top + 60, x + (i % 2 ? 4 : -4), top + 42);
+        ctx.moveTo(x, ty + 78);
+        ctx.quadraticCurveTo(x + (i % 2 ? 8 : -8), ty + 60, x + (i % 2 ? 4 : -4), ty + 42);
       });
-      fillAt(ctx, cols, () => ellipse(ctx, x + (i % 2 ? 4 : -4), top + 38, 8, 9));
-      fillAt(ctx, rgba('#ffffff', 0.4), () => ellipse(ctx, x + (i % 2 ? 2 : -6), top + 34, 2.6, 3, -0.4));
+      fillAt(ctx, cols, () => ellipse(ctx, x + (i % 2 ? 4 : -4), ty + 38, 8, 9));
+      fillAt(ctx, rgba('#ffffff', 0.4), () => ellipse(ctx, x + (i % 2 ? 2 : -6), ty + 34, 2.6, 3, -0.4));
     }
   }
-
-  const signText = t(label || 'FRESH & TASTY').toUpperCase();
-  fillAt(ctx, '#3b2e44', () => rr(ctx, w / 2 - 62, top + 30, 124, 24, 8));
-  fillAt(ctx, '#fff6e6', () => rr(ctx, w / 2 - 59, top + 32, 118, 19, 6));
-  ctx.fillStyle = INK;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  let signSize = 13;
-  const setSignFont = (): void => {
-    ctx.font = `800 ${signSize}px "Baloo 2", system-ui, sans-serif`;
-  };
-  setSignFont();
-  while (ctx.measureText(signText).width > 108 && signSize > 8) {
-    signSize -= 0.5;
-    setSignFont();
-  }
-  ctx.fillText(signText, w / 2, top + 42);
 }
 
 function flowers(ctx: Ctx, w: number, h: number, variant: number): void {
@@ -1008,7 +1076,7 @@ const SIZES: Record<string, [number, number]> = {
   tree: [160, 200],
   lamp: [44, 120],
   bench: [100, 64],
-  stall: [200, 180],
+  stall: [200, 212],
   flowers: [110, 76],
   topiary: [88, 140],
   fence: [140, 70],

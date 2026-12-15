@@ -888,5 +888,14 @@ export const ID: Record<string, string> = {
   'candy floss': 'arum manis',
   'a toffee apple': 'apel karamel',
   'a pretzel': 'pretzel',
+  'Step right up! Fresh and tasty.': 'Mampir, mampir! Segar dan lezat.',
+  'What can I get you today?': 'Mau pesan apa hari ini?',
+  'Best snacks in the park, right here.': 'Jajanan terbaik di taman, ya di sini.',
+  'Made fresh this morning, promise.': 'Dibuat segar pagi ini, janji.',
+  'Something sweet? Something warm?': 'Mau yang manis? Atau yang hangat?',
+  'Take your time — the queue is friendly.': 'Santai aja — antreannya ramah kok.',
+  'One bite and you will be back.': 'Sekali gigit, pasti balik lagi.',
+  'The smell is free. The snacks are not.': 'Aromanya gratis. Jajanannya nggak.',
+  'Enjoy!': 'Selamat menikmati!',
 
 };

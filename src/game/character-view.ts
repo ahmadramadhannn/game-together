@@ -66,6 +66,8 @@ export interface Actor {
   role?: number;
   /** Lawn activity shared with partnerId (badminton, frisbee, kite…). */
   activity?: string;
+  /** Kiosk id when this resident keeps a stall counter. */
+  vendor?: string;
   partnerId?: string;
   sceneId?: string;
   freeAt?: number;

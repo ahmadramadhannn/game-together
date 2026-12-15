@@ -2303,6 +2303,7 @@ class ParkScene extends Phaser.Scene {
     mounted?: boolean;
     activity?: string;
     partnerId?: string;
+    vendor?: string;
   }): Actor {
     const actor: Actor = {
       id: opts.id,
@@ -2316,6 +2317,7 @@ class ParkScene extends Phaser.Scene {
       vehicle: opts.look.vehicle ?? 'none',
       activity: opts.activity,
       partnerId: opts.partnerId,
+      vendor: opts.vendor,
       moving: false,
       // Riders roll at a cheerful clip; everyone else strolls.
       speed: vehicleWanderSpeed(opts.look.vehicle) || 62 + Math.random() * 34,
@@ -2483,6 +2485,7 @@ class ParkScene extends Phaser.Scene {
         x: s.spot[0],
         y: s.spot[1],
         dir: 'down',
+        vendor: s.vendor,
       });
       initLife(actor, this.time.now);
     });
@@ -3245,6 +3248,34 @@ class ParkScene extends Phaser.Scene {
     this.hooks.onAct('buy', t('Yum! {name} for {price}⭐', { name: t(ITEM_NAMES[kind]), price }));
     this.net?.sendAction('buy', target, item);
     this.self.view.eat(kind);
+    this.vendorServe(target, this.self.x, this.self.y);
+  }
+
+  /** The keeper of the stall a sale happened at waves the customer off. */
+  private vendorServe(target: string, buyerX: number, buyerY: number): void {
+    const kiosk = kioskById(target);
+    if (!kiosk) return;
+    let stall: { x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const p of PROPS) {
+      if (p.kind !== 'stall' || p.label !== kiosk.label) continue;
+      const d = Math.hypot(p.x - buyerX, p.y - buyerY);
+      if (d < bd) {
+        bd = d;
+        stall = p;
+      }
+    }
+    if (!stall || bd > 300) return;
+    for (const a of this.actors.values()) {
+      if (a.self || !a.npc) continue;
+      if (Math.hypot(a.x - stall.x, a.y - (stall.y - 44)) < 46) {
+        if (this.nearSelf(a.x, a.y)) {
+          a.view.emote('wave');
+          if (Math.random() < 0.7) a.view.say(t('Enjoy!'));
+        }
+        return;
+      }
+    }
   }
 
   // -------------------------------------------------------- ride games ---
@@ -5376,6 +5407,7 @@ class ParkScene extends Phaser.Scene {
     if (item) {
       if (actor && isSnackKind(item.kind)) {
         actor.view.eat(item.kind);
+        this.vendorServe(target, actor.x, actor.y);
       } else {
         const key = item.kind === 'fish' ? 'fish-' + item.variant : 'harvest-item-' + item.kind + '-' + item.variant;
         if (item.kind !== 'fish' && !this.textures.exists(key)) {

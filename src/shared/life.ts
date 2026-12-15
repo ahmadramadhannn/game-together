@@ -72,6 +72,9 @@ export interface LifeNpc {
   lineIdx?: number;
   role?: number;
   activity?: string;
+  /** Kiosk id when this resident keeps a stall: they never wander or join
+   *  scenes, they stand at their counter and call to passers-by. */
+  vendor?: string;
   partnerId?: string;
   sceneId?: string;
   freeAt?: number;
@@ -407,6 +410,16 @@ const LINES: Record<string, string[]> = {
     'A balloon makes any walk better.',
     'Balloon logic: up is a mood.',
     'Hold on tight, little sky-friend.',
+  ],
+  vendor: [
+    'Step right up! Fresh and tasty.',
+    'What can I get you today?',
+    'Best snacks in the park, right here.',
+    'Made fresh this morning, promise.',
+    'Something sweet? Something warm?',
+    'Take your time — the queue is friendly.',
+    'One bite and you will be back.',
+    'The smell is free. The snacks are not.',
   ],
 };
 
@@ -1020,7 +1033,7 @@ function processPlan(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void 
 function tryGreet(env: LifeEnv, npc: LifeNpc, now: number): boolean {
   if (now < (npc.greetAt ?? 0)) return false;
   for (const other of env.npcs) {
-    if (other === npc || other.plan || now < (other.greetAt ?? 0)) continue;
+    if (other === npc || other.plan || other.vendor || now < (other.greetAt ?? 0)) continue;
     const d = Math.hypot(other.x - npc.x, other.y - npc.y);
     if (d < 44 || d > 135) continue;
     if (Math.random() > 0.12) continue;
@@ -1049,6 +1062,24 @@ function tryGreet(env: LifeEnv, npc: LifeNpc, now: number): boolean {
     return true;
   }
   return false;
+}
+
+function vendorStep(env: LifeEnv, npc: LifeNpc, now: number): void {
+  npc.moving = false;
+  if (now < npc.waitUntil) return;
+  const roll = Math.random();
+  if (roll < 0.5) {
+    const line = pickFreshLine(env, npc, LINES.vendor, now);
+    if (line) env.emit(npc, { t: 'chat', text: line });
+    npc.dir = 'down';
+  } else if (roll < 0.72) {
+    env.emit(npc, { t: 'emote', emote: Math.random() < 0.6 ? 'wave' : 'heart' });
+    npc.dir = 'down';
+  } else {
+    // A glance down the lane, then back to the counter.
+    npc.dir = (['left', 'right', 'down'] as Dir[])[Math.floor(Math.random() * 3)];
+  }
+  npc.waitUntil = now + 7000 + Math.random() * 11000;
 }
 
 function wanderStep(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void {
@@ -1133,7 +1164,7 @@ function assignScene(scene: SceneDef, parts: LifeNpc[], now: number): void {
 }
 
 function tryStartActivity(env: LifeEnv, now: number): void {
-  const free = env.npcs.filter((n) => !n.plan && now >= (n.freeAt ?? 0));
+  const free = env.npcs.filter((n) => !n.plan && !n.vendor && now >= (n.freeAt ?? 0));
   if (!free.length) return;
   const busyScenes = new Set(env.npcs.map((n) => n.sceneId).filter(Boolean));
   const shuffled = [...SCENES].sort(() => Math.random() - 0.5).slice(0, 20);
@@ -1166,7 +1197,7 @@ function tryStartActivity(env: LifeEnv, now: number): void {
     // lawns — a four-person 2v2 should not need four neighbours standing by.
     const reach = football || scene.need === 4 ? 5400 : scene.kind === 'scarf' ? 2400 : 3800;
     const partners = free
-      .filter((cand) => cand !== leader && !(physical && wheeled(cand)))
+      .filter((cand) => cand !== leader && !cand.vendor && !(physical && wheeled(cand)))
       .map((cand) => ({ cand, d: Math.hypot(cand.x - scene.x, cand.y - scene.y) }))
       .filter(({ d }) => d < reach)
       .sort((a, b) => a.d - b.d)
@@ -1198,6 +1229,7 @@ export function initLife(npc: LifeNpc, now: number): void {
   npc.home = { x: npc.x, y: npc.y };
   npc.freeAt = now + 4000 + Math.random() * 30000;
   npc.greetAt = now + 15000 + Math.random() * 45000;
+  if (npc.vendor) npc.waitUntil = now + 2500 + Math.random() * 9000;
 }
 
 /** Advance every resident by dtMs of park time, emitting effects via env.emit. */
@@ -1206,7 +1238,8 @@ export function stepLife(env: LifeEnv, dtMs: number, now: number): void {
   const busy = env.npcs.reduce((n, npc) => n + (npc.plan ? 1 : 0), 0);
   if (busy < MAX_ACTIVE && Math.random() < 0.3) tryStartActivity(env, now);
   for (const npc of env.npcs) {
-    if (npc.plan) processPlan(env, npc, dt, now);
+    if (npc.vendor) vendorStep(env, npc, now);
+    else if (npc.plan) processPlan(env, npc, dt, now);
     else wanderStep(env, npc, dt, now);
   }
 }

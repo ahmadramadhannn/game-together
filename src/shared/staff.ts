@@ -6,6 +6,8 @@ export interface StaffMember {
   name: string;
   spot: [number, number];
   look: Look;
+  /** Kiosk id when this resident keeps a stall instead of wandering. */
+  vendor?: string;
 }
 
 export const STAFF: StaffMember[] = [
@@ -120,5 +122,91 @@ export const STAFF: StaffMember[] = [
     name: 'Freya',
     spot: [800, 5450],
     look: { ...DEFAULT_LOOK, skin: 0, hairStyle: 'long', hairColor: 8, hat: 'flower', hatColor: 3, outfit: 'sweater', outfitColor: 2, shoes: 'boots', shoeColor: 6, accessory: 'balloon' },
+  },
+  // The stall keepers: one vendor behind every snack counter (spots match the
+  // stall row in game/world.ts, standing just inside the serving window).
+  {
+    name: 'Pip',
+    spot: [1660, 1346],
+    vendor: 'stall-popcorn',
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'short', hairColor: 1, hat: 'cap', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'sneakers', shoeColor: 0, accessory: 'none' },
+  },
+  {
+    name: 'Marigold',
+    spot: [1870, 1346],
+    vendor: 'stall-lemonade',
+    look: { ...DEFAULT_LOOK, skin: 1, hairStyle: 'buns', hairColor: 4, hat: 'sunhat', hatColor: 1, outfit: 'uniform', outfitColor: 1, shoes: 'sandals', shoeColor: 2, accessory: 'none' },
+  },
+  {
+    name: 'Nico',
+    spot: [2080, 1346],
+    vendor: 'stall-ice-cream',
+    look: { ...DEFAULT_LOOK, skin: 4, hairStyle: 'curly', hairColor: 0, hat: 'cap', hatColor: 5, outfit: 'uniform', outfitColor: 5, shoes: 'sneakers', shoeColor: 3, accessory: 'none' },
+  },
+  {
+    name: 'Bea',
+    spot: [2290, 1346],
+    vendor: 'stall-cafe',
+    look: { ...DEFAULT_LOOK, skin: 3, hairStyle: 'bob', hairColor: 5, hat: 'none', hatColor: 0, outfit: 'uniform', outfitColor: 2, shoes: 'maryjanes', shoeColor: 1, accessory: 'glasses' },
+  },
+  {
+    name: 'Remy',
+    spot: [3620, 1346],
+    vendor: 'stall-candy-floss',
+    look: { ...DEFAULT_LOOK, skin: 5, hairStyle: 'wavy', hairColor: 7, hat: 'bow', hatColor: 5, outfit: 'uniform', outfitColor: 3, shoes: 'sandals', shoeColor: 4, accessory: 'none' },
+  },
+  {
+    name: 'Sable',
+    spot: [3930, 1346],
+    vendor: 'stall-toffee-apples',
+    look: { ...DEFAULT_LOOK, skin: 8, hairStyle: 'long', hairColor: 0, hat: 'beanie', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'boots', shoeColor: 1, accessory: 'none' },
+  },
+  {
+    name: 'Otto',
+    spot: [4850, 1346],
+    vendor: 'stall-pretzels',
+    look: { ...DEFAULT_LOOK, skin: 0, hairStyle: 'buzz', hairColor: 4, hat: 'cap', hatColor: 1, outfit: 'uniform', outfitColor: 1, shoes: 'boots', shoeColor: 2, accessory: 'none' },
+  },
+  {
+    name: 'Greta',
+    spot: [5450, 1346],
+    vendor: 'stall-restaurant',
+    look: { ...DEFAULT_LOOK, skin: 6, hairStyle: 'ponytail', hairColor: 3, hat: 'none', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'sneakers', shoeColor: 0, accessory: 'none' },
+  },
+  {
+    name: 'Hank',
+    spot: [6400, 1346],
+    vendor: 'stall-popcorn',
+    look: { ...DEFAULT_LOOK, skin: 2, hairStyle: 'spiky', hairColor: 6, hat: 'cap', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'hightops', shoeColor: 5, accessory: 'none' },
+  },
+  {
+    name: 'Ida',
+    spot: [7000, 1346],
+    vendor: 'stall-lemonade',
+    look: { ...DEFAULT_LOOK, skin: 1, hairStyle: 'long', hairColor: 8, hat: 'sunhat', hatColor: 1, outfit: 'uniform', outfitColor: 1, shoes: 'sandals', shoeColor: 3, accessory: 'none' },
+  },
+  {
+    name: 'Sol',
+    spot: [7900, 1346],
+    vendor: 'stall-ice-cream',
+    look: { ...DEFAULT_LOOK, skin: 4, hairStyle: 'short', hairColor: 2, hat: 'cap', hatColor: 5, outfit: 'uniform', outfitColor: 5, shoes: 'sneakers', shoeColor: 2, accessory: 'shades' },
+  },
+  {
+    name: 'Mona',
+    spot: [8500, 1346],
+    vendor: 'stall-candy-floss',
+    look: { ...DEFAULT_LOOK, skin: 3, hairStyle: 'buns', hairColor: 7, hat: 'bow', hatColor: 5, outfit: 'uniform', outfitColor: 3, shoes: 'maryjanes', shoeColor: 4, accessory: 'none' },
+  },
+  {
+    name: 'Wanda',
+    spot: [1750, 3666],
+    vendor: 'stall-popcorn',
+    look: { ...DEFAULT_LOOK, skin: 7, hairStyle: 'wavy', hairColor: 5, hat: 'beanie', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'boots', shoeColor: 3, accessory: 'none' },
+  },
+  {
+    name: 'Bo',
+    spot: [2900, 3666],
+    vendor: 'stall-ice-cream',
+    look: { ...DEFAULT_LOOK, skin: 5, hairStyle: 'curly', hairColor: 1, hat: 'cap', hatColor: 5, outfit: 'uniform', outfitColor: 5, shoes: 'sneakers', shoeColor: 1, accessory: 'none' },
   },
 ];

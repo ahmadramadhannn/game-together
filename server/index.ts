@@ -118,6 +118,7 @@ function makeNpcs(): void {
       waitUntil: Date.now() + 1500 + Math.random() * 5000,
       speed: vehicleWanderSpeed(member.look.vehicle) || 62 + Math.random() * 30,
       vehicle: member.look.vehicle,
+      vendor: member.vendor,
       alive: true,
     });
     const guest = guests.get(id);
