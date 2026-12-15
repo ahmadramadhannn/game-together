@@ -188,6 +188,7 @@ const POIS: Poi[] = [
   { x: POND.x, y: POND.y, icon: '🎣', name: 'Duck pond' },
   { x: 2150, y: 2500, icon: '🎵', name: 'Bandstand' },
   { x: 7600, y: 2200, icon: '🎵', name: 'Bandstand' },
+  { x: 2450, y: 2250, icon: '🤸', name: 'Trampoline' },
   ...Object.values(GAME_BOOTHS).map((d) => ({ x: d.x, y: d.y, icon: d.icon, name: d.name })),
   ...FOOD_TRUCKS.map((tr) => ({ x: tr.x, y: tr.y, icon: '🍦', name: 'Food truck' })),
 ];

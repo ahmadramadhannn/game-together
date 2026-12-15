@@ -41,10 +41,11 @@ export const BOOTH_W = 280;
 export const BOOTH_H = 270;
 
 /**
- * The five booths are spread across the park on purpose: races in the South
- * Gardens, the milk bar beside Milly's pen, and the plaza game on the fountain
- * square. Every `stand` point is a clear, walkable patch in front of the
- * counter rather than on top of the path or inside a prop.
+ * The booths are spread across the whole park on purpose: races and the milk
+ * bar in the South Gardens, hide & seek in the Deep South, star catch in the
+ * East Gardens, splash dash on the Far East lake and football on its own pitch.
+ * Every `stand` point is a clear, walkable patch in front of the counter
+ * rather than on top of the path or inside a prop.
  */
 export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
   'game-flag-dash': {
@@ -91,10 +92,11 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '🙈',
     accent: '#a78bfa',
     accentDeep: '#7c5cd6',
-    x: 1960,
-    y: 2310,
-    standX: 1960,
-    standY: 2378,
+    // Deep South Gardens, beside the first cross lane.
+    x: 2600,
+    y: 3650,
+    standX: 2600,
+    standY: 3720,
     radius: 104,
   },
   'game-cow': {
@@ -141,10 +143,11 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '💦',
     accent: '#58c7e8',
     accentDeep: '#2f9ec2',
-    x: 620,
-    y: 1320,
-    standX: 620,
-    standY: 1380,
+    // On the Far East lake's south-east bank.
+    x: 8075,
+    y: 3950,
+    standX: 8075,
+    standY: 4020,
     radius: 104,
   },
   'game-football': {
@@ -192,10 +195,11 @@ export const GAME_BOOTHS: Record<GameId, GameBoothDef> = {
     icon: '⭐',
     accent: '#ffd65e',
     accentDeep: '#d9a91f',
-    x: 1600,
-    y: 1150,
-    standX: 1620,
-    standY: 1220,
+    // East Gardens lawn, east of the pond and off the high street.
+    x: 4150,
+    y: 1260,
+    standX: 4150,
+    standY: 1330,
     radius: 104,
   },
 };
