@@ -16,6 +16,7 @@
     "typecheck:worker": "tsc -p tsconfig.worker.json"
   },
   "dependencies": {
+    "freebuff": "^0.2.38",
     "phaser": "^4.2.1",
     "tsx": "^4.23.15",
     "ws": "^8.23.1"
