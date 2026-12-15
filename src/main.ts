@@ -159,7 +159,7 @@ const HELP_BODY_EN = `
   <div class="help-panel" data-panel="rides" hidden>
     <ul>
       <li><strong>Pick a ride</strong> in the dressing room's <strong>🚲 Ride</strong> tab — bicycle, kick scooter, wheelchair, skateboard, tricycle, moped or park cart. The park is big, and <kbd>Shift</kbd> hurries on any of them — on a phone or tablet, pushing the joystick all the way also hurries. Your ride is parked while you sit, swim or board a park ride. Press <kbd>V</kbd> (or the 🚲 button) to park it and stroll on foot — it waits right where you left it, and <kbd>V</kbd> next to it hops you back on.</li>
-      <li>On a ride, stop the marker in the gold band with <kbd>Space</kbd>, <kbd>E</kbd> or the Stop button</li>
+      <li>On a ride, just sit back and enjoy it — it brings you back down automatically, or press <kbd>Esc</kbd> to head back early</li>
     </ul>
     <p><strong>Ride the rides:</strong> the Sky Wheel on the west lawn and the Skyline Run coaster at the north fence are both playable. Each has two ways to ride — a 🎟️ ticket ride that can win a prize and 10 coins, or a free ride just for the view. Ride the ticket ride for the prize, or take the free ride to practise the timing.</p>
   </div>

@@ -98,7 +98,6 @@ import {
   normalizeWallet,
   recordWin,
   spendCoins,
-  spendTicket,
   type Wallet,
 } from '../shared/wallet';
 import { closeModal, openModal } from '../ui/modal';
@@ -246,7 +245,7 @@ function guideLines(): string[] {
   ];
 }
 
-/** A playable ride: a timing game with a paid prize ride and a free ride. */
+/** A playable park ride: board, enjoy the spin, and it brings you back. */
 export type RideId = 'ferris' | 'coaster';
 
 interface RideDef {
@@ -333,7 +332,7 @@ const RIDES: Record<RideId, RideDef> = {
     icon: '🎡',
     x: 620,
     y: 1115,
-    blurb: 'Climb into a gondola and time the wheel as the park drifts below you.',
+    blurb: 'Climb into a gondola and take in the view as the wheel carries you over the park.',
   },
   coaster: {
     id: 'ride-coaster',
@@ -341,12 +340,12 @@ const RIDES: Record<RideId, RideDef> = {
     icon: '🎢',
     x: 1900,
     y: 700,
-    blurb: 'Climb the station stairs through the fence gate, jump into the front car and time the hills of the Skyline Run.',
+    blurb: 'Climb the station stairs through the fence gate, hop into the front car and ride the hills of the Skyline Run.',
   },
 };
 
-const RIDE_ROUNDS = 3;
-const RIDE_COST = 1;
+/** How long each ride carries the visitor before heading back. */
+const RIDE_DURATION_MS: Record<RideId, number> = { ferris: 19000, coaster: 15000 };
 
 /** Mount state shown on the HUD ride button. */
 export interface ParkVehicleState {
@@ -924,30 +923,22 @@ class ParkScene extends Phaser.Scene {
   /** Post-ready build queue: ambience/game paintwork runs a slice per frame
    *  after the gates open instead of blocking the loading screen. */
   private deferredJobs: Array<() => void> = [];
-  /** The ride timing game that is running right now, if any. */
+  /** The ride the visitor is on right now, if any. */
   private rideGame: {
     ride: RideId;
-    mode: 'paid' | 'free';
-    round: number;
-    hits: number;
-    /** Pulse-ring timing: 0..1 phase of the current beat + beat length (s). */
-    ringPhase: number;
-    ringInterval: number;
-    locked: boolean;
     /**
      * boarding  – vehicle is coming to a stop at the loading point
      * seating   – visitor is walking into the gondola / front car
-     * play      – rounds are being played while the ride travels
-     * returning – rounds done; vehicle is bringing the visitor back
+     * riding    – the vehicle carries the visitor around
+     * returning – vehicle is bringing the visitor back
      * leaving   – visitor is stepping back out onto the ground
      */
-    phase: 'boarding' | 'seating' | 'play' | 'returning' | 'leaving';
+    phase: 'boarding' | 'seating' | 'riding' | 'returning' | 'leaving';
     /** Sky Wheel gondola carrying the visitor (-1 on the coaster). */
     gondola: number;
-    result: string;
+    /** Park time when the ride started carrying the visitor. */
+    rideStart: number;
   } | null = null;
-  /** In-world pulse ring drawn around the rider during the timing rounds. */
-  private rideRing: Phaser.GameObjects.Graphics | null = null;
   /** True while a boarding/leaving walk tween is carrying the visitor. */
   private rideWalk = false;
 
@@ -2315,6 +2306,9 @@ class ParkScene extends Phaser.Scene {
     // the chat box. We never need the capture (the app shell is a fixed,
     // overflow-hidden viewport), so clear them all.
     kb.clearCaptures();
+    kb.on('keydown-ESC', () => {
+      if (this.rideGame) this.quitGame();
+    });
   }
 
   private addActor(opts: {
@@ -2711,7 +2705,6 @@ class ParkScene extends Phaser.Scene {
     this.updateQuests(dt, time);
     this.updateEvents(time, dt);
     this.updateSelf(dt, time);
-    this.updateRideGame(delta);
     this.updateRideVehicle();
     this.games?.update(dt, time);
     this.syncSelfParked();
@@ -3336,67 +3329,40 @@ class ParkScene extends Phaser.Scene {
     return best;
   }
 
-  /** Offers the ticket ride and the free ride, then starts the timing game. */
+  /** Invites the visitor aboard; a ride is just a ride — no rounds, no timing. */
   private openRide(id: RideId): void {
     if (this.rideGame) return;
     const ride = RIDES[id];
-    const tickets = this.wallet.tickets;
-    const canPay = tickets >= RIDE_COST;
     this.setStick(0, 0);
     this.self.moving = false;
     openModal({
       title: ride.icon + ' ' + t(ride.name),
-      body:
-        '<p>' + t(ride.blurb) + '</p>' +
-        '<p>' + t('Hit Stop the moment the gold ring closes around you. Three rounds, and a good stop counts each time.') + '</p>' +
-        '<p><strong>' + t('Ticket ride · {cost} 🎟️', { cost: RIDE_COST }) + '</strong> — ' + t('win a prize and coins with two or more good stops.') + '<br>' +
-        '<strong>' + t('Free ride') + '</strong> — ' + t('no ticket, no prize, just the view.') + '</p>' +
-        '<p>' + t('You have 🎟️ {tickets}. The ticket booth by the gates trades ⭐ coins for more tickets.', { tickets }) + '</p>',
+      body: '<p>' + t(ride.blurb) + '</p>',
       actions: [
         {
-          label: canPay ? t('🎟️ Ride with {cost} ticket', { cost: RIDE_COST }) : t('🎟️ Need a ticket for the prize ride'),
+          label: t('Ride the {name}', { name: t(ride.name) }),
           primary: true,
-          onClick: () => {
-            if (canPay) this.beginRide(id, 'paid');
-            else this.hooks.onToast(t('No tickets left — the ticket booth by the gates trades coins for them.'));
-          },
+          onClick: () => this.beginRide(id),
         },
-        { label: t('🆓 Ride for free'), onClick: () => this.beginRide(id, 'free') },
       ],
     });
   }
 
-  private beginRide(ride: RideId, mode: 'paid' | 'free'): void {
+  private beginRide(ride: RideId): void {
     if (this.rideGame) return;
-    if (mode === 'paid') {
-      const next = spendTicket(this.wallet, RIDE_COST);
-      if (!next) {
-        this.hooks.onToast(t('No tickets left — the ticket booth by the gates trades coins for them.'));
-        return;
-      }
-      this.setWallet(next);
-    }
     closeModal();
     this.setStick(0, 0);
     this.self.moving = false;
+    this.hooks.onGame(null);
     const game: NonNullable<ParkScene['rideGame']> = {
       ride,
-      mode,
-      round: 1,
-      hits: 0,
-      ringPhase: 0,
-      ringInterval: 1.5,
-      locked: false,
       phase: 'boarding',
       gondola: -1,
-      result: '',
+      rideStart: 0,
     };
     this.rideGame = game;
-    // Bring the vehicle to a stop at the loading point first — the rounds
-    // only start once the visitor is actually sitting in it.
     if (ride === 'ferris') game.gondola = this.ferris.requestAlign();
     else this.coaster.requestStopAtStation('idle');
-    this.publishGame();
     this.hooks.onToast(
       ride === 'ferris'
         ? t('The Sky Wheel is rolling a gondola up to the deck for you…')
@@ -3404,110 +3370,13 @@ class ParkScene extends Phaser.Scene {
     );
   }
 
-  private newRideRound(): void {
-    const g = this.rideGame;
-    if (!g) return;
-    g.phase = 'play';
-    g.locked = false;
-    g.ringPhase = Math.random();
-    g.ringInterval = 1.55 - (g.round - 1) * 0.2;
-    this.publishGame();
-  }
-
-  /** Called from the Stop button, the Space bar or the E key. */
-  stopRideRound(): void {
-    const g = this.rideGame;
-    if (!g || g.locked || g.phase !== 'play') return;
-    g.locked = true;
-    const frac = g.ringPhase % 1;
-    const offset = Math.min(frac, 1 - frac) * g.ringInterval;
-    const perfect = offset <= 0.09;
-    const good = offset <= 0.21;
-    if (good) g.hits += 1;
-    parkAudio.sfx(perfect ? 'win' : good ? 'coin' : 'oops');
-    this.hooks.onAct('play', perfect ? t('Perfect stop!') : good ? t('A good stop!') : t('Not quite…'));
-    this.time.delayedCall(perfect ? 620 : 760, () => {
-      const game = this.rideGame;
-      if (!game || game.phase !== 'play') return;
-      if (game.round >= RIDE_ROUNDS) {
-        this.finishRide();
-        return;
-      }
-      game.round += 1;
-      this.newRideRound();
-    });
-  }
-
   private finishRide(): void {
     const g = this.rideGame;
     if (!g) return;
-    g.locked = true;
     this.grantStamp('ride-' + g.ride);
-    const won = g.hits >= 2;
-    let result: string;
-    if (g.mode === 'paid' && won) {
-      const prizeKinds = ['plush', 'trophy', 'medal', 'kite'] as const;
-      const kind = prizeKinds[Math.floor(Math.random() * prizeKinds.length)];
-      const item: Item = { id: 'item-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind, variant: 'prize' };
-      this.myItems.push(item);
-      this.setWallet(recordWin(this.wallet));
-      this.earnCoins(10);
-      this.bumpTally('play', 1);
-      parkAudio.sfx('win');
-      this.celebrateWin();
-      result = t('You won {item} and 10 coins!', { item: t(ITEM_NAMES[kind]) });
-    } else if (g.mode === 'paid') {
-      parkAudio.sfx('oops');
-      result = t('{hits} of {rounds} good stops — a prize needs 2. Try again!', { hits: g.hits, rounds: RIDE_ROUNDS });
-    } else {
-      parkAudio.sfx(won ? 'win' : 'pop');
-      result = won ? t('A smooth free ride — the view was the prize.') : t('A bumpy free ride — try again!');
-    }
-    g.result = result;
-    if (won) recordLastWin(result);
-    this.hooks.onToast(result);
-    // The ride is not over until the vehicle brings the visitor back to
-    // the loading point and lets them step out again.
+    this.hooks.onToast(t('Thanks for riding!'));
     g.phase = 'returning';
     this.requestVehicleReturn(g);
-    this.publishGame();
-  }
-
-  private publishGame(): void {
-    const g = this.rideGame;
-    if (!g) return;
-    const ride = RIDES[g.ride];
-    if (g.phase === 'boarding' || g.phase === 'seating') {
-      this.hooks.onGame({
-        title: t(ride.name),
-        big: t('Boarding…'),
-        sub: g.ride === 'ferris' ? t('Rolling a gondola up to the deck for you.') : t('Rolling the train into the station for you.'),
-        pct: 0,
-        canStop: false,
-      });
-      return;
-    }
-    if (g.phase === 'returning') {
-      this.hooks.onGame({
-        title: t(ride.name),
-        big: g.hits >= 2 ? t('🏆 Great ride!') : t('Ride complete'),
-        sub: g.result,
-        pct: 1,
-        canStop: false,
-      });
-      return;
-    }
-    if (g.phase === 'leaving') {
-      this.hooks.onGame({ title: t(ride.name), big: t('Thanks for riding!'), sub: t('Mind the step as you hop out.'), pct: 1, canStop: false });
-      return;
-    }
-    this.hooks.onGame({
-      title: t(ride.name),
-      big: t('Round {round} / {rounds}', { round: g.round, rounds: RIDE_ROUNDS }),
-      sub: t('Stop as the ring closes · {hits} good so far', { hits: g.hits }),
-      pct: (g.round - 1) / RIDE_ROUNDS,
-      canStop: !g.locked,
-    });
   }
 
   // ------------------------------------------------- boarding the vehicle --
@@ -3597,7 +3466,6 @@ class ParkScene extends Phaser.Scene {
 
   private startSeating(g: NonNullable<ParkScene['rideGame']>): void {
     g.phase = 'seating';
-    this.publishGame();
     this.walkSelfTo(this.seatPos(g), 820, () => {
       if (this.rideGame === g) this.seatRider(g);
     });
@@ -3619,11 +3487,9 @@ class ParkScene extends Phaser.Scene {
     // Other visitors see the climb-in (and the seated pose that goes with it).
     this.net?.sendAction('play', RIDES[g.ride].id);
     this.sendMoveNow();
-    g.phase = 'play';
-    this.newRideRound();
-    this.hooks.onToast(
-      g.mode === 'paid' ? t('Ticket in hand — stop the marker in the gold band!') : t('Free ride — stop the marker in the gold band!'),
-    );
+    g.phase = 'riding';
+    g.rideStart = this.time.now;
+    this.hooks.onToast(t('Enjoy the ride!'));
   }
 
   /** Drop the rider pose and hand the vehicle back to its idle loop. */
@@ -3638,7 +3504,6 @@ class ParkScene extends Phaser.Scene {
 
   private startLeaving(g: NonNullable<ParkScene['rideGame']>): void {
     g.phase = 'leaving';
-    this.publishGame();
     this.tweens.add({
       targets: this.self,
       rideScale: 1,
@@ -3659,36 +3524,13 @@ class ParkScene extends Phaser.Scene {
     if (!g) return;
     if (g.phase === 'boarding') {
       if (this.vehicleStoppedAtLoad(g)) this.startSeating(g);
-    } else if (g.phase === 'play' || g.phase === 'returning') {
+    } else if (g.phase === 'riding') {
       this.updateRiderPosition(g);
-      if (g.phase === 'returning' && this.vehicleStoppedAtLoad(g)) this.startLeaving(g);
+      if (this.time.now - g.rideStart >= RIDE_DURATION_MS[g.ride]) this.finishRide();
+    } else if (g.phase === 'returning') {
+      this.updateRiderPosition(g);
+      if (this.vehicleStoppedAtLoad(g)) this.startLeaving(g);
     }
-  }
-
-  private updateRideGame(delta: number): void {
-    const g = this.rideGame;
-    if (!this.rideRing) this.rideRing = this.add.graphics().setDepth(8900);
-    if (!g || g.phase !== 'play') {
-      this.rideRing.clear();
-      return;
-    }
-    if (!g.locked) {
-      const dt = Math.min(delta, 50) / 1000;
-      g.ringPhase = (g.ringPhase + dt / g.ringInterval) % 1;
-    }
-    // In-world timing ring around the rider: it shrinks onto the target
-    // circle — press Stop when the two rings meet. Frozen while locked so
-    // the rider can see where their stop landed.
-    const frac = g.ringPhase % 1;
-    const onBeat = Math.min(frac, 1 - frac) * g.ringInterval <= 0.09;
-    const col = onBeat ? 0xffd166 : 0xffffff;
-    const cx = this.self.x;
-    const cy = this.self.y - 44;
-    this.rideRing.clear();
-    this.rideRing.lineStyle(4, col, 0.3 + frac * 0.55);
-    this.rideRing.strokeCircle(cx, cy, 78 - frac * 48);
-    this.rideRing.lineStyle(3, col, 0.9);
-    this.rideRing.strokeCircle(cx, cy, 30);
   }
 
   /** Marks an actor as sitting so the character view folds them onto the bench. */
@@ -4753,7 +4595,7 @@ class ParkScene extends Phaser.Scene {
     }
   }
 
-  /** Space/E/button during a game: stop the ride marker or squeeze the cow. */
+  /** Space/E/button during a game: squeeze the cow, kick the ball, etc. */
   pressGameAction(): void {
     if (this.trampGame) {
       this.trampPress();
@@ -4767,8 +4609,7 @@ class ParkScene extends Phaser.Scene {
       this.roomScene.press();
       return;
     }
-    if (this.rideGame) this.stopRideRound();
-    else this.games?.pressAction();
+    this.games?.pressAction();
   }
 
   private startFishing(): void {
@@ -5976,7 +5817,6 @@ class ParkScene extends Phaser.Scene {
       this.tweens.killTweensOf(this.self);
       this.leaveVehiclePose(g);
       g.phase = 'leaving';
-      this.publishGame();
       const gate = RIDES[g.ride];
       this.walkSelfTo({ x: gate.x, y: gate.y }, 700, () => this.endGame(false));
       return;
@@ -5984,12 +5824,10 @@ class ParkScene extends Phaser.Scene {
     // Seated (playing or already heading back): forfeit and ride back to
     // the station like a finished ride — never strand the visitor in
     // the gondola or the front car.
-    if (g.phase === 'play') {
+    if (g.phase === 'riding') {
       g.phase = 'returning';
-      g.locked = true;
-      g.result = t('Ride ended — heading back to the station.');
+      this.hooks.onToast(t('Ride ended — heading back to the station.'));
       this.requestVehicleReturn(g);
-      this.publishGame();
     }
   }
 
