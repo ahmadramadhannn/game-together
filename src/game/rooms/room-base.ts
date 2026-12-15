@@ -56,6 +56,8 @@ export interface RoomShellView {
   readonly player: Actor;
   hud(state: GameHudState): void;
   toast(text: string): void;
+  /** Close the room at once with no reward — the visitor walks out (through a door, say). */
+  leaveToPark(): void;
   setPlayerScale(x: number, y: number): void;
   finish(result: RoomResult, head: string, sub: string): void;
   readonly elapsed: number;

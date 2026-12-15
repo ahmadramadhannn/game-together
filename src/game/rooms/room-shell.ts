@@ -149,6 +149,11 @@ export class RoomScene extends Phaser.Scene implements RoomShellView {
     this.leaveRoom();
   }
 
+  leaveToPark(): void {
+    if (this.finished) return;
+    this.leaveRoom();
+  }
+
   private pressRoom(): void {
     if (this.finished) return;
     this.room.press();

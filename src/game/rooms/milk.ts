@@ -26,6 +26,13 @@ const BUCKET2 = { x: 797, y: 512 };
 const SEAT1 = { x: 318, y: 472 };
 const SEAT2 = { x: 758, y: 472 };
 const STOOL_Y = 548;
+/** The barn door in the west wall (painted x34–142, its base on the floor
+ * line y430) and the mat in front of it where the visitor steps out. */
+const DOOR = { x: 88, baseY: 430, halfW: 44, matBottom: 478 };
+/** Feet on the straw floor start at the wall/floor line: everything painted
+ * on the plank wall above it (shelves, sign, window, stall rails) is
+ * scenery standing behind the floor, never ground to walk on. */
+const WALL_BOTTOM = 430;
 /** Squeeze timing: a pulse ring shrinks onto Milly's udder once per
  *  beat — squeeze the moment it lands. Perfect ±90ms, good ±210ms. */
 const PERFECT_BEAT = 0.09;
@@ -225,6 +232,7 @@ export class MilkRoom extends RoomGame {
   private milkTop2!: Phaser.GameObjects.Image;
   private stream!: Phaser.GameObjects.Graphics;
   private ring!: Phaser.GameObjects.Graphics;
+  private doorCue!: Phaser.GameObjects.Graphics;
   private bram!: Actor;
   private label1!: Phaser.GameObjects.Text;
   private label2!: Phaser.GameObjects.Text;
@@ -241,6 +249,7 @@ export class MilkRoom extends RoomGame {
   private spentBeat = -1;
   private lastPressAt = 0;
   private ready = false;
+  private atDoorNow = false;
   private stream1Until = 0;
   private stream2Until = 0;
   private nextRivalAt = 0;
@@ -390,6 +399,19 @@ export class MilkRoom extends RoomGame {
         ctx.lineTo(122, 416);
       });
       fillAt(ctx, '#ffc93c', () => ellipse(ctx, 126, 330, 5, 5));
+
+      // A worn mat and daylight spill in front of the door — the way out.
+      fillAt(ctx, 'rgba(255, 246, 200, 0.35)', () => {
+        ctx.beginPath();
+        ctx.moveTo(44, 430);
+        ctx.lineTo(132, 430);
+        ctx.lineTo(152, 474);
+        ctx.lineTo(24, 474);
+        ctx.closePath();
+        ctx.fill();
+      });
+      fillAt(ctx, 'rgba(184, 92, 79, 0.85)', () => rr(ctx, 40, 436, 96, 36, 10));
+      fillAt(ctx, 'rgba(255, 246, 226, 0.5)', () => rr(ctx, 50, 444, 76, 20, 7));
 
       // Chalkboard of best milkers, by the door.
       fillAt(ctx, '#3d4a42', () => rr(ctx, 28, 84, 168, 108, 10));
@@ -599,6 +621,7 @@ export class MilkRoom extends RoomGame {
     scene.add.image(SEAT2.x, STOOL_Y, 'room-stool').setOrigin(0.5, 1).setDepth(STOOL_Y - 40);
     this.stream = scene.add.graphics().setDepth(560);
     this.ring = scene.add.graphics().setDepth(545);
+    this.doorCue = scene.add.graphics().setDepth(460);
 
     // The % above each bucket, so the race reads at a glance.
     const labelStyle: Phaser.Types.GameObjects.Text.TextStyle = {
@@ -634,23 +657,37 @@ export class MilkRoom extends RoomGame {
 
     scene.cameras.main.fadeIn(320, 24, 18, 12);
     this.hud();
-    this.shell.toast(t('Bram reckons he can milk faster than you. Walk to Milly’s stool and race him!'));
+    this.shell.toast(
+      t('Bram reckons he can milk faster than you. Walk to Milly’s stool and race him — or slip out the barn door on the left any time.'),
+    );
   }
 
   blockers(): RoomBlock[] {
     return [
+      // The whole plank wall, floor line up: the shelves, painted sign,
+      // window, chalkboard and stall rails up there are scenery behind
+      // the straw floor, so feet stop at the wall instead of climbing it.
+      { kind: 'rect', x: W / 2, y: WALL_BOTTOM / 2, w: W, h: WALL_BOTTOM },
       { kind: 'rect', x: COW1.x, y: 425, w: 230, h: 90 },
       { kind: 'rect', x: COW2.x, y: 425, w: 230, h: 90 },
       { kind: 'rect', x: 190, y: 540, w: 200, h: 70 },
       { kind: 'rect', x: BUCKET1.x, y: BUCKET1.y - 18, w: 54, h: 28 },
       { kind: 'rect', x: BUCKET2.x, y: BUCKET2.y - 18, w: 54, h: 28 },
+      // The crate of fresh bottles in the south-east corner.
+      { kind: 'rect', x: 958, y: 578, w: 104, h: 52 },
     ];
+  }
+
+  /** Standing on the mat in front of the barn door, ready to step outside. */
+  private atDoor(p: { x: number; y: number }): boolean {
+    return Math.abs(p.x - DOOR.x) <= DOOR.halfW && p.y >= DOOR.baseY && p.y <= DOOR.matBottom;
   }
 
   update(dt: number, time: number): void {
     const p = this.shell.player;
     if (this.stage === 'walk') {
       this.ready = Math.hypot(p.x - SEAT1.x, p.y - (STOOL_Y - 8)) < 68;
+      this.atDoorNow = this.atDoor(p);
       if (this.ready) {
         p.view.setDir('right');
         p.dir = 'right';
@@ -694,6 +731,24 @@ export class MilkRoom extends RoomGame {
       this.ring.strokeCircle(UDDER1.x, UDDER1.y + 12, 34);
     }
 
+    // Bobbing chevron over the barn door: the way back out to the park.
+    this.doorCue.clear();
+    if (this.stage === 'walk') {
+      const bob = Math.sin(time / 280) * 6;
+      this.doorCue.lineStyle(9, 0x5a3e2c, 0.16);
+      this.doorCue.beginPath();
+      this.doorCue.moveTo(DOOR.x - 16, 224 + bob);
+      this.doorCue.lineTo(DOOR.x, 212 + bob);
+      this.doorCue.lineTo(DOOR.x + 16, 224 + bob);
+      this.doorCue.strokePath();
+      this.doorCue.lineStyle(5, 0xffd166, this.atDoorNow ? 1 : 0.75);
+      this.doorCue.beginPath();
+      this.doorCue.moveTo(DOOR.x - 16, 224 + bob);
+      this.doorCue.lineTo(DOOR.x, 212 + bob);
+      this.doorCue.lineTo(DOOR.x + 16, 224 + bob);
+      this.doorCue.strokePath();
+    }
+
     // Bucket percentages.
     const l1 = Math.round(this.fill1);
     const l2 = Math.round(this.fill2);
@@ -726,7 +781,13 @@ export class MilkRoom extends RoomGame {
   press(): void {
     const time = this.shell.gameScene.time.now;
     if (this.stage === 'drink' || this.stage === 'done') return;
+    const p = this.shell.player;
     if (this.stage === 'walk') {
+      // At the barn door, Squeeze means "head outside" instead of racing.
+      if (this.atDoor(p)) {
+        this.shell.leaveToPark();
+        return;
+      }
       if (!this.ready) {
         this.shell.toast(t('Walk to the stool beside Milly first!'));
         return;
@@ -736,7 +797,6 @@ export class MilkRoom extends RoomGame {
     }
     if (time < this.lastPressAt + 320) return;
     this.lastPressAt = time;
-    const p = this.shell.player;
     const frac = this.beatPhase % 1;
     const d = Math.min(frac, 1 - frac) * this.beatInterval();
     if (d > GOOD_BEAT) {
@@ -968,12 +1028,18 @@ export class MilkRoom extends RoomGame {
       return { title: t(this.title), big: `${you}% – ${bram}%`, sub: t('Back to the park…'), pct: this.fill1 / 100, canStop: false };
     }
     if (this.stage === 'walk') {
+      const atDoor = this.atDoorNow;
       return {
         title: t(this.title),
         big: '30s',
-        sub: this.ready ? t('Press Squeeze to sit down and race Bram!') : t('Walk to the stool beside Milly.'),
+        sub: atDoor
+          ? t('Press Squeeze to head outside through the barn door.')
+          : this.ready
+            ? t('Press Squeeze to sit down and race Bram!')
+            : t('Walk to the stool beside Milly.'),
         pct: 0,
-        canStop: false,
+        canStop: atDoor || this.ready,
+        stopLabel: atDoor ? t('Head outside') : t('Squeeze!'),
       };
     }
     if (this.stage === 'drink') {
