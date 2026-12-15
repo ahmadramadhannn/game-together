@@ -77,6 +77,11 @@ export interface LifeNpc {
   greetAt?: number;
   syncReady?: boolean;
   syncExtends?: number;
+  /** Waypoint index currently claimed as this resident's walk target, so
+   *  two wanderers never pick the same lamp post at the same time. */
+  wpIdx?: number;
+  /** Where this resident belongs (their spawn); wandering leans home. */
+  home?: { x: number; y: number };
   sideParity?: number;
   detourX?: number;
   detourY?: number;
@@ -792,6 +797,8 @@ function endPlan(npc: LifeNpc, now: number): void {
   npc.sceneId = undefined;
   npc.syncReady = false;
   npc.stepKey = undefined;
+  npc.target = undefined;
+  npc.wpIdx = undefined;
   npc.waitUntil = now + 1200 + Math.random() * 2800;
   npc.freeAt = now + (wasGreet ? 9000 : 18000 + Math.random() * 30000);
 }
@@ -1054,14 +1061,53 @@ function wanderStep(env: LifeEnv, npc: LifeNpc, dt: number, now: number): void {
       return;
     }
     if (tryGreet(env, npc, now)) return;
-    const local = NPC_WAYPOINTS.filter(([x, y]) => Math.hypot(x - npc.x, y - npc.y) < 1700);
-    const pool = local.length && Math.random() < 0.72 ? local : NPC_WAYPOINTS;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    npc.target = { x: pick[0] + (Math.random() * 60 - 30), y: pick[1] + (Math.random() * 30 - 15) };
+    // Score a few waypoints instead of taking one at random. Travel distance
+    // matters, but other residents' current goals matter more: without the
+    // crowding penalty the plaza cast kept picking the same two lamp posts
+    // and arrived as a pack. Claimed waypoints are skipped outright.
+    const claimed = new Set(env.npcs.map((n) => n.wpIdx).filter((v): v is number => v !== undefined));
+    const home = npc.home ?? npc;
+    const near = (i: number, radius: number): boolean => {
+      const [x, y] = NPC_WAYPOINTS[i];
+      return Math.hypot(x - npc.x, y - npc.y) < radius;
+    };
+    const localIdx = NPC_WAYPOINTS.map((_, i) => i).filter((i) => !claimed.has(i) && near(i, 1700));
+    const globalIdx = NPC_WAYPOINTS.map((_, i) => i).filter(
+      (i) => !claimed.has(i) && Math.hypot(NPC_WAYPOINTS[i][0] - home.x, NPC_WAYPOINTS[i][1] - home.y) < 2300,
+    );
+    const pool = localIdx.length && Math.random() < 0.72 ? localIdx : globalIdx.length ? globalIdx : localIdx;
+    if (!pool.length) {
+      npc.waitUntil = now + 900;
+      return;
+    }
+    let best = pool[Math.floor(Math.random() * pool.length)];
+    let bestScore = Infinity;
+    for (let t = 0; t < Math.min(7, pool.length); t += 1) {
+      const i = pool[Math.floor(Math.random() * pool.length)];
+      const [x, y] = NPC_WAYPOINTS[i];
+      let crowd = 0;
+      for (const other of env.npcs) {
+        if (other === npc) continue;
+        const ox = other.target ? other.target.x : other.x;
+        const oy = other.target ? other.target.y : other.y;
+        const d = Math.hypot(ox - x, oy - y);
+        if (d < 130) crowd += 3;
+        else if (d < 280) crowd += 1;
+      }
+      const score = Math.hypot(x - npc.x, y - npc.y) * 0.55 + crowd * 240 + Math.random() * 340;
+      if (score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    npc.wpIdx = best;
+    const [bx, by] = NPC_WAYPOINTS[best];
+    npc.target = { x: bx + (Math.random() * 60 - 30), y: by + (Math.random() * 30 - 15) };
     return;
   }
   if (stepAlong(env, npc, npc.target.x, npc.target.y, dt)) {
     npc.target = undefined;
+    npc.wpIdx = undefined;
     npc.moving = false;
     npc.waitUntil = now + 800 + Math.random() * 3200;
   }
@@ -1082,6 +1128,7 @@ function assignScene(scene: SceneDef, parts: LifeNpc[], now: number): void {
     // 2v2 every player has a neighbour to face/sync with.
     npc.partnerId = parts.length > 1 ? parts[(role + 1) % parts.length].id : undefined;
     npc.target = undefined;
+    npc.wpIdx = undefined;
     npc.moving = false;
     npc.syncReady = false;
     void now;
@@ -1151,6 +1198,7 @@ function tryStartActivity(env: LifeEnv, now: number): void {
 /** Stagger each resident's first activity so the lawns don't all erupt at once. */
 export function initLife(npc: LifeNpc, now: number): void {
   npc.mode = 'wander';
+  npc.home = { x: npc.x, y: npc.y };
   npc.freeAt = now + 4000 + Math.random() * 30000;
   npc.greetAt = now + 15000 + Math.random() * 45000;
 }
