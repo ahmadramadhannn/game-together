@@ -157,7 +157,7 @@ const PITCH_MOUTH = 74;
 const PITCH_BALL_R = 14;
 const PITCH_MATCH_SECONDS = 75;
 /** The park-lawn trampoline and its little timing game. */
-const TRAMP = { x: 1900, y: 1700 } as const;
+const TRAMP = { x: 2450, y: 2250 } as const;
 const TRAMP_SECONDS = 15;
 const TRAMP_PERIOD = 900;
 const PITCH_TARGET_SCORE = 5;
@@ -3092,7 +3092,7 @@ class ParkScene extends Phaser.Scene {
     }
     {
       const d = Math.hypot(TRAMP.x - x, TRAMP.y - y);
-      if (d < 110) {
+      if (d < 135) {
         options.push({ d, prompt: { kind: 'play', label: t('Bounce on the trampoline'), target: 'trampoline', icon: '🤸' } });
       }
     }
