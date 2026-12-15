@@ -163,13 +163,13 @@ export const STAFF: StaffMember[] = [
   },
   {
     name: 'Otto',
-    spot: [4850, 1346],
+    spot: [4300, 1346],
     vendor: 'stall-pretzels',
     look: { ...DEFAULT_LOOK, skin: 0, hairStyle: 'buzz', hairColor: 4, hat: 'cap', hatColor: 1, outfit: 'uniform', outfitColor: 1, shoes: 'boots', shoeColor: 2, accessory: 'none' },
   },
   {
     name: 'Greta',
-    spot: [5450, 1346],
+    spot: [5550, 1746],
     vendor: 'stall-restaurant',
     look: { ...DEFAULT_LOOK, skin: 6, hairStyle: 'ponytail', hairColor: 3, hat: 'none', hatColor: 0, outfit: 'uniform', outfitColor: 0, shoes: 'sneakers', shoeColor: 0, accessory: 'none' },
   },

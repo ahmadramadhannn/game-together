@@ -324,9 +324,10 @@ const stalls: PropDef[] = [
   // East Gardens stalls continue the snack lane (variants cycle the schemes).
   { kind: 'stall', x: 3620, y: 1390, variant: 4, label: 'Candy floss' },
   { kind: 'stall', x: 3930, y: 1390, variant: 5, label: 'Toffee apples' },
-  // Far East Gardens stalls keep the high street's snack run going.
-  { kind: 'stall', x: 4850, y: 1390, variant: 4, label: 'Pretzels' },
-  { kind: 'stall', x: 5450, y: 1390, variant: 5, label: 'Restaurant' },
+  // Far East Gardens stalls keep the high street's snack run going, kept
+  // clear of the matchday pitch footprint so nothing overlaps the field.
+  { kind: 'stall', x: 4300, y: 1390, variant: 4, label: 'Pretzels' },
+  { kind: 'stall', x: 5550, y: 1790, variant: 5, label: 'Restaurant' },
   { kind: 'stall', x: 6400, y: 1390, variant: 6, label: 'Popcorn' },
   { kind: 'stall', x: 7000, y: 1390, variant: 7, label: 'Lemonade' },
   { kind: 'stall', x: 7900, y: 1390, variant: 8, label: 'Ice cream' },
