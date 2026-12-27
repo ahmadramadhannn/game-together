@@ -26,8 +26,9 @@ import { SPAWN, WORLD, isWalkable } from '../src/game/world';
 import { initLife, stepLife, type LifeFx, type LifeNpc } from '../src/shared/life';
 import { BUYABLE_KINDS } from '../src/shared/kiosks';
 
-const PORT = Number(process.env.PORT) || 8787;
+const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
+const IS_PROD = process.env.NODE_ENV === 'production';
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const TICK_MS = 160;
@@ -48,7 +49,7 @@ const startedAt = Date.now();
 let joinSeq = 0;
 
 /** The park keeps a shared tally of what everyone has been up to today. */
-const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
+const tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0, photo: 0 };
 
 
 
@@ -169,7 +170,7 @@ const FISH = ['kipper', 'goldie', 'blueboy', 'stripey', 'boot'];
 function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
   const now = Date.now();
   if (g.lastActionAt && now - g.lastActionAt < 800) return;
-  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy', 'toss'];
+  const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy', 'toss', 'photo'];
   if (!allowed.includes(msg.action)) return;
   if (typeof msg.target !== 'string' || msg.target.length > 24) return;
   g.lastActionAt = now;
@@ -179,6 +180,9 @@ function handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): v
     tally.fish += 1;
   } else if (msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'toss') {
     tally[msg.action] += 1;
+  } else if (msg.action === 'photo') {
+    item = { id: 'photo-' + now, kind: 'photo', variant: 'strip' };
+    tally.photo += 1;
   } else if (msg.action === 'play') {
     tally.play += 1;
   } else if (msg.action === 'swim') {
@@ -341,6 +345,9 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse): Promise<b
   }
 }
 
+type ViteDevServer = import('vite').ViteDevServer;
+let viteServer: ViteDevServer | undefined;
+
 const http = createServer((req, res) => {
   void (async () => {
     const url = new URL(req.url ?? '/', 'http://localhost');
@@ -358,6 +365,15 @@ const http = createServer((req, res) => {
         'access-control-allow-origin': '*',
       });
       res.end(body);
+      return;
+    }
+    if (viteServer) {
+      viteServer.middlewares(req, res, () => {
+        if (!res.headersSent) {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+          res.end('Not here. The park is at /');
+        }
+      });
       return;
     }
     if (await serveStatic(req, res)) return;
@@ -472,6 +488,7 @@ setInterval(broadcastCount, 8000);
 function shutdown(): void {
   console.log('\nClosing the park gates…');
   for (const g of guests.values()) if (!g.npc) g.socket?.close(4000, 'Park closing');
+  void viteServer?.close();
   http.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1200);
 }
@@ -479,7 +496,22 @@ function shutdown(): void {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-http.listen(PORT, HOST, () => {
-  console.log('🎡 Togetherland park server on http://localhost:' + PORT);
-  console.log('   ' + STAFF.length + ' park wanderers are already out for a stroll.');
+async function start(): Promise<void> {
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    viteServer = await createViteServer({
+      root: ROOT,
+      server: { middlewareMode: true, hmr: false, allowedHosts: true },
+      appType: 'spa',
+    });
+  }
+  http.listen(PORT, HOST, () => {
+    console.log('🎡 Togetherland park server on http://localhost:' + PORT);
+    console.log('   ' + STAFF.length + ' park wanderers are already out for a stroll.');
+  });
+}
+
+void start().catch((error) => {
+  console.error('Failed to start Togetherland server:', error);
+  process.exit(1);
 });

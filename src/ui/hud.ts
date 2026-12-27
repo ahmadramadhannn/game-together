@@ -1,5 +1,5 @@
 import { paintAvatar } from '../game/painter';
-import { EAST_POND, FOOD_TRUCKS, LAKE, PATHS, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
+import { EAST_POND, FOOD_TRUCKS, LAKE, PATHS, PHOTO_BOOTH, POND, WORLD, ZONE_NAMES, type Zone } from '../game/world';
 import { GAME_BOOTHS } from '../game/games/booths';
 import type { ParkSnapshot } from '../game/park';
 import { closeModal, isModalOpen, openModal } from './modal';
@@ -57,6 +57,7 @@ const ACTION_ICONS: Record<string, string> = {
   mount: '🚲',
   buy: '🛒',
   quest: '💬',
+  photo: '📷',
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -189,6 +190,7 @@ const POIS: Poi[] = [
   { x: 2150, y: 2500, icon: '🎵', name: 'Bandstand' },
   { x: 7600, y: 2200, icon: '🎵', name: 'Bandstand' },
   { x: 2450, y: 2250, icon: '🤸', name: 'Trampoline' },
+  { x: PHOTO_BOOTH.x, y: PHOTO_BOOTH.y, icon: '📷', name: 'Photo booth' },
   ...Object.values(GAME_BOOTHS).map((d) => ({ x: d.x, y: d.y, icon: d.icon, name: d.name })),
   ...FOOD_TRUCKS.map((tr) => ({ x: tr.x, y: tr.y, icon: '🍦', name: 'Food truck' })),
 ];
@@ -682,8 +684,9 @@ export class ParkHud {
     if (state.wallet.wins) bits.push(t('won {count}×', { count: state.wallet.wins }));
     if (state.tally.swim) bits.push(t('swam {count}×', { count: state.tally.swim }));
     if (state.tally.toss) bits.push(t('binned {count}×', { count: state.tally.toss }));
+    if (state.tally.photo) bits.push(t('photos {count}×', { count: state.tally.photo }));
     this.packStats.textContent = bits.length ? bits.join(' · ') : t('Nothing yet — go play');
-    const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play;
+    const empty = state.items.length === 0 && !seats && !state.tally.feed && !state.tally.balloon && !state.tally.play && !state.tally.photo;
     this.pack.hidden = empty;
     this.pack.classList.toggle('is-empty', empty);
   }

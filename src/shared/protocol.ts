@@ -59,7 +59,7 @@ export interface Person {
 }
 
 /** Things a visitor can actually do with the park's furniture. */
-export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy' | 'toss' | 'quest';
+export type ActionKind = 'sit' | 'stand' | 'fish' | 'pick' | 'feed' | 'balloon' | 'play' | 'swim' | 'buy' | 'toss' | 'quest' | 'photo';
 
 export const ACTION_LABELS: Record<ActionKind, string> = {
   sit: 'Sit down',
@@ -73,6 +73,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   buy: 'Buy a snack',
   toss: 'Toss a wrapper in the bin',
   quest: 'Help a friend',
+  photo: 'Take a snapshot',
 };
 
 export type ItemKind =
@@ -100,8 +101,9 @@ export type ItemKind =
   | 'candyfloss'
   | 'toffeeapple'
   | 'pretzel'
-  // Souvenirs from the matchday kiosk.
+  // Souvenirs from the matchday kiosk and the photo booth.
   | 'scarf'
+  | 'photo'
   // Prizes won at the game booths.
   | 'plush'
   | 'trophy'
@@ -134,6 +136,7 @@ export const ITEM_ICONS: Record<ItemKind, string> = {
   toffeeapple: '🍎',
   pretzel: '🥨',
   scarf: '🧣',
+  photo: '📷',
   plush: '🧸',
   trophy: '🏆',
   medal: '🏅',
@@ -166,6 +169,7 @@ export const ITEM_NAMES: Record<ItemKind, string> = {
   toffeeapple: 'a toffee apple',
   pretzel: 'a pretzel',
   scarf: 'a team scarf',
+  photo: 'a photo strip',
   plush: 'a plush bear',
   trophy: 'a trophy',
   medal: 'a medal',

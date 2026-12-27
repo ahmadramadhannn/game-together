@@ -26,6 +26,7 @@ export const COIN_REWARDS = {
   pick: 2,
   feed: 2,
   balloon: 1,
+  photo: 2,
 } as const;
 
 export interface TicketPack {

@@ -26,6 +26,7 @@ export type HarvestKind = Exclude<
   | 'toffeeapple'
   | 'pretzel'
   | 'scarf'
+  | 'photo'
 >;
 
 export interface HarvestDef {

@@ -48,6 +48,7 @@ export const STAMP_DEFS: StampDef[] = [
   { id: 'fish', group: G.bits, icon: '🎣', name: 'First catch' },
   { id: 'scarf', group: G.bits, icon: '🧣', name: 'Team scarf' },
   { id: 'help', group: G.bits, icon: '🤝', name: 'Helping hand' },
+  { id: 'photo-booth', group: G.bits, icon: '📷', name: 'First snapshot' },
 ];
 
 // Medal stamps (feedback 6.3): bronze/silver/gold per booth game,

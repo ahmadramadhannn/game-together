@@ -19,6 +19,8 @@ export const EAST_POND = { x: 3520, y: 1060, rx: 255, ry: 160 } as const;
 /** The Far East Gardens' lake, ringed by shore lanes in the south-east. */
 export const LAKE = { x: 7600, y: 3800, rx: 340, ry: 210 } as const;
 export const SPAWN = { x: 1300, y: 1700 } as const;
+/** The vintage carnival photo booth by the east rim of Fountain Plaza. */
+export const PHOTO_BOOTH = { id: 'photo-booth', x: 1610, y: 1110 } as const;
 /** Food trucks parked on the lawns — East Gardens, the Far East lake shore
  *  and the Deep South crossing. Their serving side faces the path. */
 export const FOOD_TRUCKS = [
@@ -424,6 +426,7 @@ const extras: PropDef[] = [
   { kind: 'bin', x: 1600, y: 1580 },
   { kind: 'bin', x: 1000, y: 1560 },
   { kind: 'ballooncart', x: 1520, y: 1660 },
+  { kind: 'photobooth', x: PHOTO_BOOTH.x, y: PHOTO_BOOTH.y },
   { kind: 'trampoline', x: 2450, y: 2250 },
   { kind: 'picnic', x: 880, y: 1330 },
   { kind: 'picnic', x: 2160, y: 1710 },
@@ -661,6 +664,7 @@ export const COLLIDERS: Collider[] = [
   { kind: 'rect', x: 1118, y: 1905, w: 66, h: 90 },
   { kind: 'rect', x: 1482, y: 1905, w: 66, h: 90 },
   { kind: 'rect', x: 1520, y: 1648, w: 78, h: 44 },
+  { kind: 'rect', x: PHOTO_BOOTH.x, y: PHOTO_BOOTH.y - 24, w: 124, h: 64 },
   { kind: 'rect', x: 880, y: 1318, w: 104, h: 46 },
   { kind: 'rect', x: 2160, y: 1698, w: 104, h: 46 },
   { kind: 'rect', x: 960, y: 1648, w: 104, h: 46 },

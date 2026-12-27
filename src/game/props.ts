@@ -774,6 +774,95 @@ function balloonCart(ctx: Ctx, w: number, h: number): void {
   }
 }
 
+function photoBooth(ctx: Ctx, w: number, h: number): void {
+  const base = h - 10;
+  shadow(ctx, w, h, 64, 14);
+
+  // Woven welcome mat right at the booth doorway
+  fillAt(ctx, '#e14d4d', () => rr(ctx, w / 2 - 42, base - 10, 84, 16, 6));
+  fillAt(ctx, '#fff3dc', () => rr(ctx, w / 2 - 36, base - 8, 72, 12, 4));
+  fillAt(ctx, '#ff6b6b', () => rr(ctx, w / 2 - 22, base - 5, 44, 6, 3));
+
+  // Main wooden cabinet body
+  const left = 14;
+  const bodyW = w - 28;
+  const bodyTop = 44;
+  const bodyH = base - bodyTop - 6;
+  fillAt(ctx, '#6e4c36', () => rr(ctx, left - 2, bodyTop - 2, bodyW + 4, bodyH + 4, 12));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, left, bodyTop, bodyW, bodyH, 10));
+
+  // Side accent stripes on the left camera panel
+  fillAt(ctx, '#ff6b6b', () => rr(ctx, left + 4, bodyTop + 12, 50, bodyH - 18, 6));
+  fillAt(ctx, '#fff6e6', () => rr(ctx, left + 10, bodyTop + 18, 38, bodyH - 30, 5));
+
+  // Camera lens bezel + glowing READY light + coin slot
+  fillAt(ctx, '#34263f', () => ellipse(ctx, left + 29, bodyTop + 36, 12, 12));
+  fillAt(ctx, '#80bfff', () => ellipse(ctx, left + 29, bodyTop + 36, 7.5, 7.5));
+  fillAt(ctx, '#ffffff', () => ellipse(ctx, left + 26.5, bodyTop + 33.5, 2.5, 2.5));
+  fillAt(ctx, '#5fd3ad', () => ellipse(ctx, left + 29, bodyTop + 56, 4, 4));
+  fillAt(ctx, '#c79a6a', () => rr(ctx, left + 18, bodyTop + 67, 22, 14, 3));
+  fillAt(ctx, '#34263f', () => rr(ctx, left + 27, bodyTop + 70, 3, 8, 1));
+
+  // Photo strip dispenser chute + tiny peeking souvenir strip
+  fillAt(ctx, '#34263f', () => rr(ctx, left + 15, bodyTop + 92, 28, 22, 4));
+  fillAt(ctx, '#fffaf0', () => rr(ctx, left + 21, bodyTop + 95, 16, 26, 2));
+  fillAt(ctx, '#ff9f9b', () => rr(ctx, left + 23, bodyTop + 97, 12, 6, 1));
+  fillAt(ctx, '#ffc857', () => rr(ctx, left + 23, bodyTop + 105, 12, 6, 1));
+  fillAt(ctx, '#80bfff', () => rr(ctx, left + 23, bodyTop + 113, 12, 6, 1));
+
+  // Right side: open booth doorway with warm peach interior & stool
+  const doorX = left + 58;
+  const doorW = bodyW - 66;
+  const doorY = bodyTop + 14;
+  const doorH = bodyH - 18;
+  fillAt(ctx, '#47304d', () => rr(ctx, doorX, doorY, doorW, doorH, 8));
+  fillAt(ctx, '#ffe2cc', () => rr(ctx, doorX + 3, doorY + 3, doorW - 6, doorH - 6, 6));
+  // Tiny posing stool inside
+  fillAt(ctx, '#8a6748', () => {
+    rr(ctx, doorX + 18, doorY + doorH - 22, 24, 6, 3);
+    rr(ctx, doorX + 21, doorY + doorH - 17, 4, 14, 2);
+    rr(ctx, doorX + 35, doorY + doorH - 17, 4, 14, 2);
+  });
+  // Pleated velvet coral curtain pulled softly to the right
+  fillAt(ctx, '#e14d4d', () => {
+    ctx.moveTo(doorX + 2, doorY + 4);
+    ctx.lineTo(doorX + doorW - 4, doorY + 4);
+    ctx.lineTo(doorX + doorW - 4, doorY + doorH - 6);
+    ctx.lineTo(doorX + doorW - 18, doorY + doorH - 6);
+    ctx.quadraticCurveTo(doorX + doorW - 14, doorY + doorH * 0.52, doorX + doorW - 26, doorY + 4);
+    ctx.closePath();
+  });
+  fillAt(ctx, '#ff6b6b', () => rr(ctx, doorX + doorW - 14, doorY + 4, 8, doorH - 10, 3));
+  fillAt(ctx, '#ffc857', () => rr(ctx, doorX + doorW - 18, doorY + doorH * 0.55, 14, 5, 2));
+  // Brass curtain rod
+  fillAt(ctx, '#ffc857', () => rr(ctx, doorX, doorY + 1, doorW, 5, 2.5));
+
+  // Scalloped awning strip
+  fillAt(ctx, '#ff6b6b', () => rr(ctx, left - 6, bodyTop - 6, bodyW + 12, 16, 6));
+  for (let i = 0; i < 6; i += 1) {
+    const cx = left - 2 + ((bodyW + 4) / 6) * (i + 0.5);
+    fillAt(ctx, i % 2 === 0 ? '#ff6b6b' : '#fff3dc', () => ellipse(ctx, cx, bodyTop + 10, 10, 6));
+  }
+
+  // Top marquee sign with warm carnival bulbs
+  const mx = 18;
+  const mw = w - 36;
+  const my = 8;
+  const mh = 32;
+  fillAt(ctx, '#34263f', () => rr(ctx, mx - 2, my - 2, mw + 4, mh + 4, 10));
+  fillAt(ctx, '#e14d4d', () => rr(ctx, mx, my, mw, mh, 8));
+  for (let i = 0; i < 7; i += 1) {
+    const bx = mx + 10 + (i / 6) * (mw - 20);
+    fillAt(ctx, '#fff3b8', () => ellipse(ctx, bx, my + 4, 2.4, 2.4));
+    fillAt(ctx, '#fff3b8', () => ellipse(ctx, bx, my + mh - 4, 2.4, 2.4));
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fffaf0';
+  ctx.font = '800 13.5px "Baloo 2", system-ui, sans-serif';
+  ctx.fillText('📷 ' + t('PHOTO'), w / 2, my + mh / 2 + 1);
+}
+
 function picnic(ctx: Ctx, w: number, h: number): void {
   shadow(ctx, w, h, 44, 10);
   const base = h - 8;
@@ -1119,6 +1208,7 @@ const DRAWERS: Record<string, Drawer> = {
   hereboard: (ctx, w, h, _variant, label) => hereBoard(ctx, w, h, label),
   bin: (ctx, w, h) => bin(ctx, w, h),
   ballooncart: (ctx, w, h) => balloonCart(ctx, w, h),
+  photobooth: (ctx, w, h) => photoBooth(ctx, w, h),
   picnic: (ctx, w, h) => picnic(ctx, w, h),
   foodtruck: (ctx, w, h, variant) => foodTruck(ctx, w, h, variant ?? 0),
 };
@@ -1139,6 +1229,7 @@ const SIZES: Record<string, [number, number]> = {
   hereboard: [300, 190],
   bin: [44, 56],
   ballooncart: [96, 120],
+  photobooth: [152, 196],
   picnic: [130, 84],
   foodtruck: [280, 190],
   badmintoncourt: [340, 190],

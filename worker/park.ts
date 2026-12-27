@@ -69,7 +69,7 @@ export class Park extends DurableObject<ParkEnv> {
 
   /** The park keeps a shared tally of what everyone has been up to today. */
   private readonly tally: Record<ActionKind, number> = {
-    sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0,
+    sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0, photo: 0,
   };
 
   /** Last 'move' snapshot broadcast per resident, so idle NPCs stay quiet. */
@@ -305,7 +305,7 @@ export class Park extends DurableObject<ParkEnv> {
   private handleAction(g: Guest, msg: Extract<ClientMessage, { t: 'action' }>): void {
     const now = Date.now();
     if (g.lastActionAt && now - g.lastActionAt < 800) return;
-    const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy', 'toss'];
+    const allowed: ActionKind[] = ['sit', 'stand', 'fish', 'pick', 'feed', 'balloon', 'play', 'swim', 'buy', 'toss', 'photo'];
     if (!allowed.includes(msg.action)) return;
     if (typeof msg.target !== 'string' || msg.target.length > 24) return;
     g.lastActionAt = now;
@@ -315,6 +315,9 @@ export class Park extends DurableObject<ParkEnv> {
       this.tally.fish += 1;
     } else if (msg.action === 'feed' || msg.action === 'balloon' || msg.action === 'toss') {
       this.tally[msg.action] += 1;
+    } else if (msg.action === 'photo') {
+      item = { id: 'photo-' + now, kind: 'photo', variant: 'strip' };
+      this.tally.photo += 1;
     } else if (msg.action === 'play') {
       this.tally.play += 1;
     } else if (msg.action === 'swim') {

@@ -47,6 +47,7 @@ import {
 } from '../shared/harvest';
 import {
   FOOD_TRUCKS,
+  PHOTO_BOOTH,
   POND,
   PROPS,
   type PropDef,
@@ -58,6 +59,7 @@ import {
   zoneAt,
   type Zone,
 } from './world';
+import { openPhotoBooth, type PhotoPerson } from './photobooth';
 import {
   ITEM_ICONS,
   ITEM_NAMES,
@@ -782,7 +784,8 @@ class ParkScene extends Phaser.Scene {
   private picnicFood: Phaser.GameObjects.Text[] = [];
   private facing: Dir = 'up';
   private prompt: ActionPrompt | null = null;
-  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0 };
+  private tally: Record<ActionKind, number> = { sit: 0, stand: 0, fish: 0, pick: 0, feed: 0, balloon: 0, play: 0, swim: 0, buy: 0, toss: 0, quest: 0, photo: 0 };
+  private lastPhotoCoinAt = 0;
   /** Props for lawn activities (shuttlecocks, frisbees, kites, rackets). */
   private lifeFx = new Map<string, {
     proj?: Phaser.GameObjects.Image;
@@ -3090,6 +3093,15 @@ class ParkScene extends Phaser.Scene {
       }
     }
     {
+      const d = Math.hypot(PHOTO_BOOTH.x - x, PHOTO_BOOTH.y + 12 - y);
+      if (d < 142) {
+        options.push({
+          d: d - 42,
+          prompt: { kind: 'photo', label: t('Take a snapshot'), target: PHOTO_BOOTH.id, icon: '📷' },
+        });
+      }
+    }
+    {
       const d = Math.hypot(TRAMP.x - x, TRAMP.y - y);
       if (d < 135) {
         options.push({ d, prompt: { kind: 'play', label: t('Bounce on the trampoline'), target: 'trampoline', icon: '🤸' } });
@@ -3186,6 +3198,7 @@ class ParkScene extends Phaser.Scene {
     else if (kind === 'pick') this.pickHarvest();
     else if (kind === 'feed') this.feedDucks();
     else if (kind === 'balloon') this.takeBalloon();
+    else if (kind === 'photo') this.openPhotoBoothAtStation();
     else if (kind === 'buy') this.openSnackMenu(this.prompt?.target ?? '');
     else if (kind === 'quest') this.useQuestPrompt();
     else if (kind === 'swim') {
@@ -4784,6 +4797,96 @@ class ParkScene extends Phaser.Scene {
     });
   }
 
+  private playBoothFlash(): void {
+    const fx = PHOTO_BOOTH.x - 24;
+    const fy = PHOTO_BOOTH.y - 96;
+    const glow = this.add.circle(fx, fy, 18, 0xfff8dc, 0.92).setDepth(PHOTO_BOOTH.y + 60);
+    this.tweens.add({
+      targets: glow,
+      scale: 4.8,
+      alpha: 0,
+      duration: 420,
+      ease: 'Quad.out',
+      onComplete: () => glow.destroy(),
+    });
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      const star = this.add.text(fx, fy, i % 2 ? '✨' : '⭐', { fontSize: '20px' })
+        .setOrigin(0.5)
+        .setDepth(PHOTO_BOOTH.y + 62);
+      this.tweens.add({
+        targets: star,
+        x: fx + Math.cos(a) * (46 + Math.random() * 24),
+        y: fy + Math.sin(a) * (36 + Math.random() * 18) - 22,
+        alpha: 0,
+        scale: 0.7,
+        duration: 720,
+        ease: 'Cubic.out',
+        onComplete: () => star.destroy(),
+      });
+    }
+  }
+
+  private openPhotoBoothAtStation(): void {
+    if (Math.hypot(PHOTO_BOOTH.x - this.self.x, PHOTO_BOOTH.y + 12 - this.self.y) > 165) return;
+    if (this.self.seated) this.toggleSeat();
+    this.setChatting(true);
+
+    const selfEntry: PhotoPerson = {
+      id: this.self.id,
+      name: this.self.name,
+      look: this.self.look,
+      self: true,
+      npc: false,
+      dist: 0,
+    };
+
+    const friends: PhotoPerson[] = [];
+    for (const actor of this.actors.values()) {
+      if (actor.self) continue;
+      friends.push({
+        id: actor.id,
+        name: actor.name,
+        look: actor.look,
+        self: false,
+        npc: actor.npc,
+        dist: Math.hypot(actor.x - PHOTO_BOOTH.x, actor.y - PHOTO_BOOTH.y),
+      });
+    }
+    // Real visitors near the booth come first, then nearby residents, then everyone else.
+    friends.sort((a, b) => {
+      const aNear = a.dist <= 260 ? 0 : 1;
+      const bNear = b.dist <= 260 ? 0 : 1;
+      if (aNear !== bNear) return aNear - bNear;
+      if (a.npc !== b.npc) return a.npc ? 1 : -1;
+      return a.dist - b.dist;
+    });
+
+    openPhotoBooth({
+      self: selfEntry,
+      friends,
+      onSnap: (names, layout) => {
+        this.playBoothFlash();
+        this.self.view.emote('laugh');
+        const item: Item = { id: 'photo-' + ++this.itemSeq + '-' + Math.random().toString(36).slice(2, 6), kind: 'photo', variant: layout };
+        this.myItems.push(item);
+        this.bumpTally('photo', 1);
+        const now = Date.now();
+        if (now - this.lastPhotoCoinAt > 10000) {
+          this.lastPhotoCoinAt = now;
+          this.earnCoins(COIN_REWARDS.photo);
+        }
+        this.grantStamp('photo-booth');
+        const who = names.length > 1 ? names.join(', ') : this.self.name;
+        this.hooks.onAct('photo', t('Snap! Souvenir saved with {names}', { names: who }));
+        this.net?.sendAction('photo', PHOTO_BOOTH.id, item);
+      },
+      onClose: () => {
+        this.setChatting(false);
+      },
+    });
+  }
+
   /** Keeps every balloon bobbing along behind its visitor. */
   private updateBalloon(time: number): void {
     const sway = Math.sin(time / 520) * 6;
@@ -5419,6 +5522,13 @@ class ParkScene extends Phaser.Scene {
         const key = 'balloon-' + colour.replace('#', '');
         if (!this.textures.exists(key)) this.textures.addCanvas(key, balloonTexture(colour));
         this.remoteBalloons.set(id, this.add.image(actor.x + 34, actor.y - 52, key).setOrigin(0.5, 1).setDepth(actor.y + 3).setScale(1.3));
+      }
+    }
+    if (action === 'photo') {
+      this.playBoothFlash();
+      actor?.view.emote('laugh');
+      if (Math.hypot(PHOTO_BOOTH.x - this.self.x, PHOTO_BOOTH.y - this.self.y) < 480) {
+        parkAudio.sfx('shutter');
       }
     }
     if (action === 'feed') {
