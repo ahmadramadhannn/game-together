@@ -855,8 +855,10 @@ class ParkScene extends Phaser.Scene {
   private weatherTimer = 0;
   private weatherDrops: Phaser.GameObjects.Image[] = [];
   private bubbles: BubbleDrop[] = [];
+  private bubblePointerHandler?: (p: Phaser.Input.Pointer) => void;
   private frameCount = 0;
   private cullTimer = 0;
+  private readonly cullBounds = new Phaser.Geom.Rectangle();
   private guidePin: Phaser.GameObjects.Text | null = null;
   private enteredAtMs = 0;
   private sitChatIcon: Phaser.GameObjects.Text | null = null;
@@ -1064,6 +1066,11 @@ class ParkScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.net?.close();
       this.scale.off('resize', this.handleResize, this);
+      if (this.bubblePointerHandler) {
+        this.input.off('pointerdown', this.bubblePointerHandler);
+        this.bubblePointerHandler = undefined;
+      }
+      this.deferredJobs.length = 0;
     });
     this.scale.on('resize', this.handleResize, this);
   }
@@ -1349,7 +1356,8 @@ class ParkScene extends Phaser.Scene {
       .rectangle(0, 0, cam.width, cam.height, 0x93a7bd, 0)
       .setOrigin(0, 0)
       .setScrollFactor(0)
-      .setDepth(85000);
+      .setDepth(85000)
+      .setVisible(false);
     this.refreshParkHour();
   }
 
@@ -1470,14 +1478,17 @@ class ParkScene extends Phaser.Scene {
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
       this.textures.addCanvas('bubble', c);
     }
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      for (const b of [...this.bubbles]) {
+    if (this.bubblePointerHandler) this.input.off('pointerdown', this.bubblePointerHandler);
+    this.bubblePointerHandler = (p: Phaser.Input.Pointer) => {
+      for (let i = this.bubbles.length - 1; i >= 0; i -= 1) {
+        const b = this.bubbles[i];
         if (Math.hypot(b.img.x - p.worldX, b.img.y - p.worldY) < b.r + 14) {
           this.popBubble(b);
           break;
         }
       }
-    });
+    };
+    this.input.on('pointerdown', this.bubblePointerHandler);
   }
 
   private spawnBubble(): void {
@@ -1746,10 +1757,16 @@ class ParkScene extends Phaser.Scene {
       this.layoutRainTint();
     }
     if (!this.rainTint) return;
-    const k = 1 - Math.exp(-dt * 1.5);
     const target = this.weather === 'rain' ? 0.17 : 0;
-    const alpha = this.rainTint.fillAlpha + (target - this.rainTint.fillAlpha) * k;
-    this.rainTint.setFillStyle(0x93a7bd, alpha);
+    const prev = this.rainTint.fillAlpha;
+    if (prev === target) return;
+    const k = 1 - Math.exp(-dt * 1.5);
+    let next = prev + (target - prev) * k;
+    if (Math.abs(target - next) <= 0.002) next = target;
+    if (Math.abs(next - prev) > 0.001 || next === target) {
+      this.rainTint.setFillStyle(0x93a7bd, next);
+      this.rainTint.setVisible(next > 0.002);
+    }
   }
 
   /**
@@ -2357,6 +2374,11 @@ class ParkScene extends Phaser.Scene {
     const actor = this.actors.get(id);
     if (!actor || actor.self) return;
     this.removeRemoteParked(id);
+    const balloon = this.remoteBalloons.get(id);
+    if (balloon) {
+      balloon.destroy();
+      this.remoteBalloons.delete(id);
+    }
     actor.view.destroy();
     this.actors.delete(id);
     this.soloNpcs.delete(id);
@@ -2519,6 +2541,11 @@ class ParkScene extends Phaser.Scene {
     for (const [id, actor] of [...this.actors]) {
       if (actor.self || this.soloNpcs.has(id) || this.vendorByActor.has(id) || id === 'pitch-host') continue;
       this.removeRemoteParked(actor.id);
+      const balloon = this.remoteBalloons.get(actor.id);
+      if (balloon) {
+        balloon.destroy();
+        this.remoteBalloons.delete(actor.id);
+      }
       actor.view.destroy();
       this.actors.delete(id);
     }
@@ -2697,7 +2724,16 @@ class ParkScene extends Phaser.Scene {
     this.updateGuideBeacon(time);
     // Sitting together suggests a chat (feedback 8): a bobbing 💬 over
     // the visitor whenever a neighbour shares the bench.
-    if (this.self.seated && [...this.actors.values()].some((a) => !a.self && a.seated && Math.hypot(a.x - this.self.x, a.y - this.self.y) < 150)) {
+    let hasSeatNeighbour = false;
+    if (this.self.seated) {
+      for (const a of this.actors.values()) {
+        if (!a.self && a.seated && Math.hypot(a.x - this.self.x, a.y - this.self.y) < 150) {
+          hasSeatNeighbour = true;
+          break;
+        }
+      }
+    }
+    if (hasSeatNeighbour) {
       if (!this.sitChatIcon) {
         this.sitChatIcon = this.add.text(this.self.x, this.self.y - 140, '💬', { fontSize: '26px' }).setOrigin(0.5, 1).setDepth(90002);
       }
@@ -5282,16 +5318,21 @@ class ParkScene extends Phaser.Scene {
       duration: 430,
       ease: 'Quad.out',
       onUpdate: () => {
+        if (!ball.active) return;
         ball.setPosition(fromX + (tx - fromX) * proxy.t, fromY + (ty - fromY) * proxy.t - Math.sin(proxy.t * Math.PI) * 40);
         ball.setRotation(proxy.t * 5);
         ball.setDepth(ball.y);
       },
       onComplete: () => {
+        if (!ball.active) return;
         if (miss) {
           this.tweens.add({ targets: ball, y: ball.y - 7, duration: 130, yoyo: true });
-          this.time.delayedCall(3400, () => this.tweens.add({ targets: ball, alpha: 0, duration: 500, onComplete: () => ball.destroy() }));
+          this.time.delayedCall(3400, () => {
+            if (!ball.active) return;
+            this.tweens.add({ targets: ball, alpha: 0, duration: 500, onComplete: () => { if (ball.active) ball.destroy(); } });
+          });
         } else {
-          this.tweens.add({ targets: ball, y: ball.y + 12, scale: 0.3, alpha: 0, duration: 200, onComplete: () => ball.destroy() });
+          this.tweens.add({ targets: ball, y: ball.y + 12, scale: 0.3, alpha: 0, duration: 200, onComplete: () => { if (ball.active) ball.destroy(); } });
         }
       },
     });
@@ -5985,9 +6026,9 @@ class ParkScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     const margin = 500;
     for (const obj of this.children.list) {
-      if (!(obj instanceof Phaser.GameObjects.Image)) continue;
+      if (!(obj instanceof Phaser.GameObjects.Image) || !obj.active) continue;
       if (obj.depth >= 80000) continue;
-      const b = obj.getBounds();
+      const b = obj.getBounds(this.cullBounds);
       const inside =
         b.right > view.x - margin &&
         b.left < view.x + view.width + margin &&
@@ -6199,6 +6240,8 @@ class ParkScene extends Phaser.Scene {
 
   leave(): void {
     this.hooks.onHudIdle?.(false);
+    this.deferredJobs.length = 0;
+    parkAudio.stopMusic();
     this.net?.close();
   }
 }
@@ -6259,10 +6302,10 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
   // Safety net for phones: if the WebGL context is lost and never restored
   // (GPU process gave up under texture memory), reload the page once instead
   // of staring at a black canvas. Phaser's own restore cancels the reload.
+  let reloadTimer = 0;
   game.events.once(Phaser.Core.Events.READY, () => {
     const canvas = game.canvas;
     if (!canvas) return;
-    let reloadTimer = 0;
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault();
       const key = 'togetherland-ctxlost';
@@ -6340,6 +6383,8 @@ export function createPark(visitor: Visitor, mode: 'online' | 'solo', hooks: Par
       }
     },
     leave: () => {
+      if (reloadTimer) window.clearTimeout(reloadTimer);
+      reloadTimer = 0;
       if (hires) window.removeEventListener('resize', onWindowResize);
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('keydown', onFpsKey);

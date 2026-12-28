@@ -912,15 +912,17 @@ export class ParkHud {
   }
 
   toast(text: string): void {
+    const compact = window.innerWidth <= 760 || window.innerHeight <= 560;
     const node = document.createElement('div');
     node.className = 'toast';
     node.textContent = text;
     this.toasts.appendChild(node);
-    while (this.toasts.children.length > 3) this.toasts.removeChild(this.toasts.firstElementChild!);
+    const maxToasts = compact ? 2 : 3;
+    while (this.toasts.children.length > maxToasts) this.toasts.removeChild(this.toasts.firstElementChild!);
     window.setTimeout(() => {
       node.classList.add('is-leaving');
       window.setTimeout(() => node.remove(), 320);
-    }, 4600);
+    }, compact ? 3400 : 4600);
   }
 
   private drawMap(): void {

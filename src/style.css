@@ -1595,15 +1595,19 @@ h1 {
 .chat-entry.is-fading { opacity: 0; }
 
 .toast-stack {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
-  right: 0;
+  position: fixed;
+  bottom: 184px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(380px, calc(100vw - 320px));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   pointer-events: none;
+  z-index: 25;
 }
 
 .toast {
@@ -2208,10 +2212,25 @@ kbd {
   .hud-controls-hint { display: none; }
   .hud-emotes { bottom: 72px; right: 10px; gap: 5px; }
   .hud-emotes button { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
-  .chat-dock { width: calc(100vw - 20px); bottom: 10px; }
-  .chat-open { font-size: 11px; padding: 7px 14px; }
-  .toast-stack { bottom: calc(100% + 82px); }
-  .toast { font-size: 11px; }
+  .chat-dock { width: calc(100vw - 20px); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
+  .chat-open { font-size: 11px; padding: 6px 12px; }
+  .chat-log { max-height: 48px; gap: 3px; mask-image: linear-gradient(to top, transparent, #000 18%); }
+  .chat-entry { font-size: 10.5px; padding: 4px 9px; border-radius: 10px; line-height: 1.25; max-width: 100%; }
+  .chat-entry:nth-last-child(n+3) { display: none; }
+  .toast-stack {
+    position: fixed;
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(320px, calc(100vw - 24px));
+    gap: 4px;
+    z-index: 25;
+  }
+  .toast { font-size: 10.5px; line-height: 1.25; padding: 6px 11px; border-radius: 14px; max-width: 100%; }
+  .toast-stack .toast:nth-last-child(n+3) { display: none; }
 }
 
 @media (max-width: 1060px) and (min-width: 761px) {
@@ -3263,6 +3282,47 @@ kbd {
   white-space: nowrap;
 }
 .zone-banner.show { animation: zone-banner 2.6s ease forwards; }
+
+/* Landscape phones (short viewport): keep toasts, chat bubbles, and zone
+   banners compact along the edges so they never block the center play area. */
+@media (max-height: 560px), (max-width: 760px) {
+  .zone-banner {
+    top: calc(max(8px, env(safe-area-inset-top)) + 98px);
+    font-size: 14px;
+    padding: 5px 14px;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 761px) {
+  .chat-dock {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(300px, calc(100vw - 260px));
+    gap: 4px;
+  }
+  .chat-open { font-size: 11px; padding: 6px 12px; }
+  .chat-log { max-height: 48px; gap: 3px; mask-image: linear-gradient(to top, transparent, #000 18%); }
+  .chat-entry { font-size: 10.5px; padding: 4px 9px; border-radius: 10px; line-height: 1.25; max-width: 100%; }
+  .chat-entry:nth-last-child(n+3) { display: none; }
+  .toast-stack {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(320px, calc(100vw - 420px));
+    gap: 4px;
+    z-index: 25;
+  }
+  .toast { font-size: 10.5px; line-height: 1.25; padding: 5px 11px; border-radius: 14px; max-width: 100%; }
+  .toast-stack .toast:nth-last-child(n+3) { display: none; }
+  .zone-banner {
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+    font-size: 14px;
+    padding: 5px 14px;
+  }
+}
 @keyframes zone-banner {
   0% { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.94); }
   12% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }

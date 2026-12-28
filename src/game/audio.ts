@@ -86,16 +86,24 @@ class ParkAudio {
   }
 
   private startScheduler(): void {
-    if (!this.ctx || this.timer) return;
+    if (!this.ctx || this.timer !== undefined) return;
     this.nextBeat = this.ctx.currentTime + 0.12;
     this.step = 0;
     const tick = (): void => {
-      if (!this.ctx || !this.enabled) return;
-      const horizon = this.ctx.currentTime + 0.8;
-      while (this.nextBeat < horizon) {
+      if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      // After tab throttling, OS sleep, or audio-context resume, jump ahead
+      // instead of synchronously scheduling hundreds of overdue beats.
+      if (this.nextBeat < now - 0.5 || this.nextBeat > now + 2) {
+        this.nextBeat = now + 0.05;
+      }
+      const horizon = now + 0.8;
+      let guard = 0;
+      while (this.nextBeat < horizon && guard < 4) {
         this.scheduleBeat(this.nextBeat, this.step);
         this.nextBeat += this.beatLen();
         this.step = (this.step + 1) % STEPS;
+        guard += 1;
       }
     };
     tick();
@@ -103,23 +111,28 @@ class ParkAudio {
   }
 
   private stopScheduler(): void {
-    if (this.timer) window.clearInterval(this.timer);
+    if (this.timer !== undefined) window.clearInterval(this.timer);
     this.timer = undefined;
   }
 
   private note(freq: number, at: number, duration: number, type: OscillatorType, gain: number, dest: AudioNode): void {
-    if (!this.ctx) return;
+    if (!this.ctx || this.ctx.state !== 'running' || !Number.isFinite(at)) return;
+    const startAt = Math.max(at, this.ctx.currentTime);
     const osc = this.ctx.createOscillator();
     const env = this.ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, at);
-    env.gain.setValueAtTime(0.0001, at);
-    env.gain.exponentialRampToValueAtTime(gain, at + 0.02);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    osc.frequency.setValueAtTime(freq, startAt);
+    env.gain.setValueAtTime(0.0001, startAt);
+    env.gain.exponentialRampToValueAtTime(gain, startAt + 0.02);
+    env.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
     osc.connect(env);
     env.connect(dest);
-    osc.start(at);
-    osc.stop(at + duration + 0.03);
+    osc.onended = () => {
+      osc.disconnect();
+      env.disconnect();
+    };
+    osc.start(startAt);
+    osc.stop(startAt + duration + 0.03);
   }
 
   private scheduleBeat(at: number, step: number): void {

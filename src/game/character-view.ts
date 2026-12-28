@@ -143,14 +143,32 @@ function makeTag(name: string, self: boolean): HTMLCanvasElement {
   return canvas;
 }
 
+let bubbleMeasureCtx: CanvasRenderingContext2D | null = null;
+
+function getBubbleMeasureCtx(): CanvasRenderingContext2D {
+  if (!bubbleMeasureCtx) {
+    bubbleMeasureCtx = document.createElement('canvas').getContext('2d')!;
+  }
+  return bubbleMeasureCtx;
+}
+
+function isCompactViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth <= 760 || window.innerHeight <= 560;
+}
+
 function makeBubble(text: string): HTMLCanvasElement {
   const dpr = 2;
-  const sc = textScale();
-  const font = `600 ${21 * sc}px "Nunito", system-ui, sans-serif`;
-  const pad = 12 * sc;
-  const maxW = 185 * sc;
-  const maxLines = 4;
-  const measure = document.createElement('canvas').getContext('2d')!;
+  const compact = isCompactViewport();
+  const sc = textScale() * (compact ? 0.68 : 1);
+  const fontSize = Math.round(21 * sc);
+  const font = `600 ${fontSize}px "Nunito", system-ui, sans-serif`;
+  const pad = (compact ? 8 : 12) * (textScale());
+  const maxW = (compact ? 140 : 185) * textScale();
+  const maxLines = compact ? 2 : 4;
+  const radius = compact ? 12 : 18;
+  const tailH = compact ? 8 : 12;
+  const measure = getBubbleMeasureCtx();
   measure.font = font;
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -174,34 +192,37 @@ function makeBubble(text: string): HTMLCanvasElement {
   }
   const textW = Math.max(...lines.map((l) => measure.measureText(l).width));
   const w = Math.ceil(textW + pad * 2);
-  const lh = 26 * sc;
-  const h = lines.length * lh + pad * 2 + 10;
+  const lh = Math.round(26 * sc);
+  const h = lines.length * lh + pad * 2 + (compact ? 4 : 10);
+  const boxX = compact ? 5 : 7;
+  const boxY = compact ? 3 : 5;
   const canvas = document.createElement('canvas');
-  canvas.width = (w + 16) * dpr;
-  canvas.height = (h + 16) * dpr;
+  canvas.width = (w + boxX * 2 + 2) * dpr;
+  canvas.height = (h + boxY + tailH + 4) * dpr;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(dpr, dpr);
   ctx.fillStyle = 'rgba(52, 38, 63, 0.14)';
-  roundRect(ctx, 9, 9, w, h, 18);
+  roundRect(ctx, boxX + 2, boxY + 4, w, h, radius);
   ctx.fill();
   ctx.fillStyle = '#fffaf0';
-  roundRect(ctx, 7, 5, w, h, 18);
+  roundRect(ctx, boxX, boxY, w, h, radius);
   ctx.fill();
   ctx.strokeStyle = 'rgba(52, 38, 63, 0.18)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = compact ? 1.5 : 2;
   ctx.stroke();
+  const cx = boxX + w / 2;
   ctx.fillStyle = '#fffaf0';
   ctx.beginPath();
-  ctx.moveTo(w / 2 - 8, h + 4);
-  ctx.lineTo(w / 2 + 8, h + 4);
-  ctx.lineTo(w / 2, h + 16);
+  ctx.moveTo(cx - (compact ? 6 : 8), boxY + h - 1);
+  ctx.lineTo(cx + (compact ? 6 : 8), boxY + h - 1);
+  ctx.lineTo(cx, boxY + h + tailH);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#34263f';
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  lines.forEach((l, i) => ctx.fillText(l, w / 2, pad + 5 + lh * (i + 0.5)));
+  lines.forEach((l, i) => ctx.fillText(l, cx, boxY + pad + (compact ? 2 : 5) + lh * (i + 0.5)));
   return canvas;
 }
 
@@ -257,6 +278,7 @@ export class CharacterView {
   private bubble?: Phaser.GameObjects.Image;
   private bubbleUntil = 0;
   private bubbleKey?: string;
+  private fadingBubble?: { img: Phaser.GameObjects.Image; key?: string };
   /** Resting height of this actor's bubble above their feet. Staggered by id
    *  so partners chatting side by side don't plaster over each other. */
   private bubbleLift = 132;
@@ -480,8 +502,19 @@ export class CharacterView {
       .setAlpha(0);
   }
 
+  private clearBubble(img?: Phaser.GameObjects.Image, key?: string): void {
+    if (img) {
+      this.scene.tweens?.killTweensOf(img);
+      if (img.active) img.destroy();
+    }
+    if (key && this.scene.textures?.exists(key)) this.scene.textures.remove(key);
+  }
+
   private finishEat(): void {
-    this.eatHeld?.destroy();
+    if (this.eatHeld) {
+      this.scene.tweens?.killTweensOf(this.eatHeld);
+      if (this.eatHeld.active) this.eatHeld.destroy();
+    }
     this.eatHeld = undefined;
     this.eatKind = null;
   }
@@ -514,12 +547,18 @@ export class CharacterView {
 
   say(text: string, ms?: number): void {
     const canvas = makeBubble(text);
-    if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
+    this.clearBubble(this.bubble, this.bubbleKey);
+    this.bubble = undefined;
+    this.bubbleKey = undefined;
+    if (this.fadingBubble) {
+      this.clearBubble(this.fadingBubble.img, this.fadingBubble.key);
+      this.fadingBubble = undefined;
+    }
     this.bubbleKey = 'bubble-' + this.hash + '-' + tagSeed++;
     this.scene.textures.addCanvas(this.bubbleKey, canvas);
-    this.bubble?.destroy();
+    const compact = isCompactViewport();
     const idStagger = [...this.actor.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 2;
-    this.bubbleLift = 132 + idStagger * 26;
+    this.bubbleLift = (compact ? 118 : 132) + idStagger * (compact ? 16 : 26);
     this.bubble = this.scene.add
       .image(this.actor.x, this.actor.y - this.bubbleLift + 8, this.bubbleKey)
       .setOrigin(0.5, 1)
@@ -529,14 +568,20 @@ export class CharacterView {
     this.scene.tweens.add({ targets: this.bubble, alpha: 1, y: this.actor.y - this.bubbleLift, duration: 180, ease: 'Back.out' });
     // Short lines linger briefly; long ones get reading time. The chat log
     // keeps the full text either way.
-    const dur = ms ?? Math.min(6500, Math.max(3200, 2400 + text.length * 60));
+    const defaultDur = compact
+      ? Math.min(4200, Math.max(2400, 1800 + text.length * 42))
+      : Math.min(6500, Math.max(3200, 2400 + text.length * 60));
+    const dur = ms ?? defaultDur;
     this.bubbleUntil = this.scene.time.now + dur;
   }
 
   emote(kind: EmoteKind): void {
     this.hop();
     const icon = EMOTE_ICONS[kind] ?? '✨';
-    this.emoteIcon?.destroy();
+    if (this.emoteIcon) {
+      this.scene.tweens?.killTweensOf(this.emoteIcon);
+      if (this.emoteIcon.active) this.emoteIcon.destroy();
+    }
     const t = this.scene.add
       .text(this.actor.x, this.actor.y - 132 - (this.actor.flyAlt ?? 0), icon, { fontSize: '34px' })
       .setOrigin(0.5, 1)
@@ -550,7 +595,7 @@ export class CharacterView {
       duration: 1100,
       ease: 'Cubic.out',
       onComplete: () => {
-        t.destroy();
+        if (t.active) t.destroy();
         if (this.emoteIcon === t) this.emoteIcon = undefined;
       },
     });
@@ -742,14 +787,26 @@ export class CharacterView {
 
     if (this.bubble) {
       if (time > this.bubbleUntil) {
+        if (this.fadingBubble) {
+          this.clearBubble(this.fadingBubble.img, this.fadingBubble.key);
+          this.fadingBubble = undefined;
+        }
         const b = this.bubble;
+        const key = this.bubbleKey;
+        const fading = { img: b, key };
+        this.fadingBubble = fading;
         this.bubble = undefined;
+        this.bubbleKey = undefined;
+        this.scene.tweens.killTweensOf(b);
         this.scene.tweens.add({
           targets: b,
           alpha: 0,
           y: b.y - 10,
           duration: 220,
-          onComplete: () => b.destroy(),
+          onComplete: () => {
+            this.clearBubble(fading.img, fading.key);
+            if (this.fadingBubble === fading) this.fadingBubble = undefined;
+          },
         });
       } else {
         // Follow the speaker, nudged inside the camera view when they're near
@@ -766,7 +823,8 @@ export class CharacterView {
         const y = Math.max(baseY, view.y + this.bubble.displayHeight + 12);
         const onScreen = a.x > view.x - 30 && a.x < view.right + 30 && a.y > view.y - 30 && a.y < view.bottom + 30;
         const displaced = Math.abs(x - a.x) > 70 || Math.abs(y - baseY) > 60;
-        this.bubble.setVisible(onScreen && !displaced);
+        const nearOnPhone = !isCompactViewport() || a.self || a.id === 'guide' || Math.hypot(a.x - this.focusX, a.y - this.focusY) < 340;
+        this.bubble.setVisible(onScreen && !displaced && nearOnPhone);
         this.bubble.setPosition(x, y);
       }
     }
@@ -775,12 +833,21 @@ export class CharacterView {
 
   destroy(): void {
     this.finishEat();
+    this.clearBubble(this.bubble, this.bubbleKey);
+    this.bubble = undefined;
+    this.bubbleKey = undefined;
+    if (this.fadingBubble) {
+      this.clearBubble(this.fadingBubble.img, this.fadingBubble.key);
+      this.fadingBubble = undefined;
+    }
+    if (this.emoteIcon) {
+      this.scene.tweens?.killTweensOf(this.emoteIcon);
+      if (this.emoteIcon.active) this.emoteIcon.destroy();
+      this.emoteIcon = undefined;
+    }
     this.sprite.destroy();
     this.shadow.destroy();
     this.tag.destroy();
-    this.bubble?.destroy();
-    this.emoteIcon?.destroy();
-    if (this.tagKey && this.scene.textures.exists(this.tagKey)) this.scene.textures.remove(this.tagKey);
-    if (this.bubbleKey && this.scene.textures.exists(this.bubbleKey)) this.scene.textures.remove(this.bubbleKey);
+    if (this.tagKey && this.scene.textures?.exists(this.tagKey)) this.scene.textures.remove(this.tagKey);
   }
 }
